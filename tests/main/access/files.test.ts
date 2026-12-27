@@ -17,7 +17,9 @@
  * `files.list` (P11.34) names a client, and gives the client's files to
  * those who may see the client and to nobody else. `files.add` (P11.36)
  * names a client too, and copies the files chosen in the file dialog's
- * stand-in into that client's folder.
+ * stand-in into that client's folder. `files.open` and `files.show`
+ * (P11.38) name a file by its record, and `files.openFolder` names a
+ * client; what opens a file is a stand-in.
  *
  * The tags' records are written as the scan and setTags() write them, and
  * need no file on a disk. The channels that name a client's files work on a
@@ -155,6 +157,28 @@ proveClientScoping({
       diskFile(kit, await readyPlace(kit), kit.clientId, 'Accounts/Accounts 2026.pdf')
       chooses('Engagement letter.pdf')
       return { clientId: kit.clientId }
+    },
+    shows: 'refused'
+  },
+  'files.open': {
+    arrange: async (kit) => {
+      fakePlatform()
+      return { id: diskFile(kit, await readyPlace(kit), kit.clientId, 'Accounts/Accounts 2026.pdf') }
+    },
+    shows: 'refused'
+  },
+  'files.show': {
+    arrange: async (kit) => {
+      fakePlatform()
+      return { id: diskFile(kit, await readyPlace(kit), kit.clientId, 'Accounts/Accounts 2026.pdf') }
+    },
+    shows: 'refused'
+  },
+  'files.openFolder': {
+    arrange: async (kit) => {
+      fakePlatform()
+      diskFile(kit, await readyPlace(kit), kit.clientId, 'Accounts/Accounts 2026.pdf')
+      return { clientId: kit.clientId, subFolder: 'Accounts' }
     },
     shows: 'refused'
   }

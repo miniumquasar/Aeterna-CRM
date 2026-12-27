@@ -23,7 +23,7 @@
  */
 import { randomUUID } from 'node:crypto'
 import { rmSync } from 'node:fs'
-import type { AddFilesResult, ClientFiles, FileLocation, FileLocationToConfirm, FileScanSummary, FileTag, FileTagRemoved, FileTagSummary } from '@shared/contracts/files'
+import type { AddFilesResult, ClientFiles, FileLocation, FileLocationToConfirm, FileScanSummary, FileTag, FileTagRemoved, FileTagSummary, OpenFileResult } from '@shared/contracts/files'
 import { FILE_LOCATION_STEPS, type FileScanCause } from '@shared/domain/files'
 import { roleAtLeast, type Actor } from '@shared/domain/roles'
 import { recordChange } from '../access/audit'
@@ -39,6 +39,7 @@ import type { FileScansRow } from '../db/schema.generated'
 import type { Emit } from '../events'
 import { countClientFiles, countFilesAddedBy, ensureFolderRow } from '../files/folders'
 import { listClientFiles } from '../files/listing'
+import { openClientFolder, openFile, showFile, type OpenDeps } from '../files/open'
 import { checkLocation, locationState, markerFile, newLocationId, practiceLocation, readPcPath, recordPracticeLocation, writeMarker, writePcPath, type LocationState } from '../files/location'
 import { scanLocation, type ScanOutcome, type ScanRequest } from '../files/scan'
 import { filesSwitches, requireClientFolders } from '../files/switch'
@@ -47,6 +48,7 @@ import { watchLocation, type WatchOptions } from '../files/watch'
 import type { Logger } from '../app/logger'
 import { intervalJob, registerJob, type Job } from '../jobs'
 import { registerClientChangeListener, registerClientDeleteCheck } from '../records/clients'
+import type { DocumentDeps } from '../records/comms/documents'
 import { commsPlatform } from '../records/comms/platform'
 import type { HandlerContext } from './context'
 import { conflict, invalid, UserFacingError } from './errors'
@@ -165,6 +167,12 @@ async function readyPlace(db: Db): Promise<AddDeps> {
   // A place is ready only through this PC's own folder, so the data folder's paths are set.
   return { root: found.path, dataRoot: dataPaths().root }
 }
+
+/** What the documents store needs, for a sealed file: its folders are the app's own, so no place has to be ready. */
+const documentDeps = (): DocumentDeps => ({ documentsRoot: dataPaths().documents, dataRoot: dataPaths().root, platform: commsPlatform() })
+
+/** What opening and showing need. The place is asked for only when a file in a folder is to be reached, and the documents store only for a sealed file. */
+const openDeps = (db: Db): OpenDeps => ({ place: () => readyPlace(db), platform: commsPlatform(), documents: documentDeps })
 
 /** Tells open screens that the records of these clients' files changed. */
 const filesChanged = (ctx: HandlerContext, clientIds: readonly number[]): void => ctx.emit('files.changed', { clientIds: [...new Set(clientIds)].sort((a, b) => a - b), at: ctx.now().toISOString() })
@@ -582,5 +590,20 @@ export function registerFilesHandlers(): void {
     const result = await addFiles(ctx.db, actor, target, chosen, 'app', deps, ctx.now())
     if (result.added.length > 0) filesChanged(ctx, [target.clientId])
     return result
+  })
+
+  handle('files.open', async (req, ctx): Promise<OpenFileResult> => {
+    requireClientFolders()
+    return openFile(ctx.db, ctx.requireActor(), req, openDeps(ctx.db))
+  })
+
+  handle('files.show', async (req, ctx): Promise<void> => {
+    requireClientFolders()
+    await showFile(ctx.db, ctx.requireActor(), req, openDeps(ctx.db))
+  })
+
+  handle('files.openFolder', async (req, ctx): Promise<void> => {
+    requireClientFolders()
+    await openClientFolder(ctx.db, ctx.requireActor(), req, openDeps(ctx.db))
   })
 }

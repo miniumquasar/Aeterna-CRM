@@ -377,6 +377,18 @@ export interface FilesContract {
    * the client.
    */
   'files.add': ChannelSpec<{ clientId: number; subFolder?: string | null }, AddFilesResult>
+  /**
+   * Opens a file in its own program, where it is, so what the person changes
+   * is kept. A file of a type the app doesn't open (anything that could be
+   * software) is shown in its folder instead, and so is a Mac alias. A
+   * sealed file opens as a read-only copy, as a stored document does. The
+   * file is named by its record, never by a path.
+   */
+  'files.open': ChannelSpec<{ id: number }, OpenFileResult>
+  /** Shows a file selected in its folder, in File Explorer or Finder. */
+  'files.show': ChannelSpec<{ id: number }, void>
+  /** Opens a client's folder, or one of its sub-folders by name, in File Explorer or Finder. */
+  'files.openFolder': ChannelSpec<{ clientId: number; subFolder?: string | null }, void>
 }
 
 export const filesChannels = {
@@ -389,5 +401,8 @@ export const filesChannels = {
   'fileTags.save': { kind: 'write' },
   'fileTags.remove': { kind: 'write' },
   'files.list': { kind: 'read' },
-  'files.add': { kind: 'write' }
+  'files.add': { kind: 'write' },
+  'files.open': { kind: 'read' },
+  'files.show': { kind: 'read' },
+  'files.openFolder': { kind: 'read' }
 } as const satisfies ChannelTable<FilesContract>
