@@ -16,6 +16,7 @@
  * says so in its answer. The channels arrive task by task (docs/06_Plan.md,
  * block 11B); this file starts with the first.
  */
+import type { DocumentCategory } from '../domain/comms'
 import type { ClientFileSource, ClientFileState, FileScanCause, FileTagColour, FileTagKind } from '../domain/files'
 import type { ChannelSpec, ChannelTable } from '../ipc/spec'
 import type { PersonRef } from './clients'
@@ -514,6 +515,26 @@ export interface FilesContract {
    * deletes no file from a client's folder.
    */
   'files.forget': ChannelSpec<{ id: number }, void>
+  /**
+   * Seals files (08 §5.5): each is encrypted into the app's own store as a
+   * document, and its plain file is taken out of the client's folder; at
+   * most 200 at a time. A sealed file opens only through the app, as a
+   * read-only copy. Each is stored under `category`, or, when none is
+   * named, under the category of the sub-folder it is in. A request that
+   * names a file of a client the person may not see is refused as a whole.
+   * A file that can't be sealed is listed with why, and is where it was.
+   * For anyone who may see the client.
+   */
+  'files.seal': ChannelSpec<{ ids: number[]; category?: DocumentCategory | null }, SealFilesResult>
+  /**
+   * Unseals files, for managers and partners: each is put back in the
+   * sub-folder named of its client's folder as a plain file, which anyone
+   * who can open the folder can read, and its stored document is removed;
+   * at most 200 at a time. An identity document stays sealed unless
+   * `confirmIdentity` is true. A file that can't be unsealed is listed with
+   * why, and is still sealed.
+   */
+  'files.unseal': ChannelSpec<{ ids: number[]; subFolder: string; confirmIdentity?: boolean | null }, UnsealFilesResult>
 }
 
 export const filesChannels = {
@@ -534,5 +555,7 @@ export const filesChannels = {
   'files.update': { kind: 'write' },
   'files.move': { kind: 'write' },
   'files.tag': { kind: 'write' },
-  'files.forget': { kind: 'write' }
+  'files.forget': { kind: 'write' },
+  'files.seal': { kind: 'write' },
+  'files.unseal': { kind: 'write' }
 } as const satisfies ChannelTable<FilesContract>

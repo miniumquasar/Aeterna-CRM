@@ -25,7 +25,10 @@
  * another client, whom the person must be let see as well. `files.tag`
  * (P11.42) names files by their records and tags by theirs, and needs no
  * file on a disk. `files.forget` (P11.43a) names a missing file's record,
- * and is a partner's alone.
+ * and is a partner's alone. `files.seal` (P11.46) names files by their
+ * records and moves each into the encrypted store; `files.unseal` names
+ * sealed ones, puts each back in the folder, and is for managers and
+ * partners. Both run on the app's own encryption, with the test's key.
  *
  * The tags' records are written as the scan and setTags() write them, and
  * need no file on a disk. The channels that name a client's files work on a
@@ -38,9 +41,10 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { FileTag } from '@shared/contracts/files'
-import { dataPathsFor, setDataPaths } from '@main/app/paths'
+import { dataPaths, dataPathsFor, setDataPaths } from '@main/app/paths'
 import type { Db } from '@main/db/connection'
 import { newLocationId, recordPracticeLocation, writeMarker, writePcPath } from '@main/files/location'
+import { sealFiles } from '@main/files/seal'
 import { setFilesSwitches } from '@main/files/switch'
 import { setTags } from '@main/files/tags'
 import { createSession } from '@main/auth/service'
@@ -48,9 +52,10 @@ import { bindSession, clearSessionBindings } from '@main/ipc/context'
 import { clearHandlers } from '@main/ipc/registry'
 import { clearJobs } from '@main/jobs'
 import { clearClientChangeListeners, clearClientDeleteChecks } from '@main/records/clients'
+import { setDocumentsKey } from '@main/records/comms/documents'
 import { setCommsPlatform } from '@main/records/comms/platform'
 import { proveClientScoping, scopeKit, type ScopeKit } from '../../helpers/access'
-import { actorFor } from '../../helpers/db'
+import { TEST_DB_KEY, actorFor } from '../../helpers/db'
 import { createTestIpc, registerAllForTest } from '../../helpers/ipc'
 import { fakePlatform } from '../comms/helpers'
 
@@ -75,6 +80,7 @@ afterEach(() => {
   clearClientChangeListeners()
   clearClientDeleteChecks()
   setCommsPlatform(null)
+  setDocumentsKey(undefined)
   rmSync(scratch, { recursive: true, force: true })
 })
 
@@ -106,6 +112,17 @@ function diskFile(kit: ScopeKit, place: string, clientId: number, relPath: strin
   writeFileSync(onDisk, content)
   const fileName = relPath.slice(relPath.lastIndexOf('/') + 1)
   return Number(kit.db.prepare('INSERT INTO client_files (folder_id, rel_path, file_name, size_bytes) VALUES (?, ?, ?, ?)').run(folder, relPath, fileName, Buffer.byteLength(content)).lastInsertRowid)
+}
+
+/** A file of the client's that a partner has sealed: it is in the encrypted store, and no longer in the folder. */
+async function sealedFile(kit: ScopeKit, relPath: string): Promise<number> {
+  const place = await readyPlace(kit)
+  const id = diskFile(kit, place, kit.clientId, relPath)
+  setDocumentsKey(TEST_DB_KEY)
+  const documents = () => ({ documentsRoot: dataPaths().documents, dataRoot: dataPaths().root, platform: fakePlatform() })
+  const answer = await sealFiles(kit.db, actorFor('partner'), { ids: [id] }, { place: async () => ({ root: place }), documents }, kit.now())
+  if (answer.sealed.length !== 1) throw new Error(`The file was not sealed: ${answer.notSealed[0]?.reason}`)
+  return id
 }
 
 /** A made-up file outside the place, which the file dialog's stand-in will say the person chose. */
@@ -219,6 +236,19 @@ proveClientScoping({
     },
     shows: 'refused',
     minRole: 'partner'
+  },
+  'files.seal': {
+    arrange: async (kit) => {
+      setDocumentsKey(TEST_DB_KEY)
+      return { ids: [diskFile(kit, await readyPlace(kit), kit.clientId, 'Accounts/Accounts 2026.pdf')], category: 'accounts' }
+    },
+    shows: 'refused'
+  },
+  // Managers and partners only: a member of staff is refused whoever's client it is.
+  'files.unseal': {
+    arrange: async (kit) => ({ ids: [await sealedFile(kit, 'Accounts/Accounts 2026.pdf')], subFolder: 'Accounts' }),
+    shows: 'refused',
+    minRole: 'manager'
   }
 })
 
