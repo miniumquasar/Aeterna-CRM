@@ -615,7 +615,8 @@ export function registerFilesHandlers(): void {
     const clientId = clientIdOf(req)
     // Whether the person may see the client is settled before the place is looked at.
     assertClientAccess(ctx.db, actor, clientId)
-    return listClientFiles(ctx.db, actor, clientId, { location: await locationState(ctx.db, { pcFolder: placePaths()?.pcFolder }) })
+    // A stored document with no record yet is given one as the list is read, at the app's own time (sealed-index.ts).
+    return listClientFiles(ctx.db, actor, clientId, { location: await locationState(ctx.db, { pcFolder: placePaths()?.pcFolder }), now: ctx.now() })
   })
 
   handle('files.add', async (req, ctx): Promise<AddFilesResult> => {

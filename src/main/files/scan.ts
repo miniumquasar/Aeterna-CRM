@@ -4,7 +4,9 @@
  * scanLocation() brings the index up to date with the disk: it makes and
  * adopts the folders (folders.ts), walks each client's folder (walk.ts),
  * matches what it found to the index (match.ts), writes the result
- * (index-store.ts) and records the run in `file_scans`.
+ * (index-store.ts) and records the run in `file_scans`. A full scan first
+ * gives every stored document its record, sealed (sealed-index.ts): the
+ * documents store tells nobody when a document is added or renamed.
  *
  * It only ever runs against the practice's own place, there and marked: the
  * marker is read before anything else, again whenever a walk could not read
@@ -75,6 +77,7 @@ import { fileIndex, IndexRefusal, type IndexedFile } from './index-store'
 import { codeOf, practiceLocation, REACH_LIMIT_MS, readMarker, within } from './location'
 import { matchFound, openRecords, settleRead, type FoundFolder, type Matched, type MatchResult, type Placed } from './match'
 import { foldName } from './names'
+import { reconcileSealed } from './sealed-index'
 import { filesUnder, modifiedInstant, type WalkedFile, type WalkOptions } from './walk'
 
 /** How many runs are kept in `file_scans`. */
@@ -234,6 +237,8 @@ async function run(db: Db, root: string, request: ScanRequest, now: Date, deps: 
   }
 
   try {
+    // Every client's stored documents are in the index before the folders are walked; a scan of a few folders leaves that to the next full one.
+    if (!request.only) reconcileSealed(db, null, now, touched)
     const index = fileIndex(db)
     const folderOf = new Map<number, ClientFolder>()
     /** Records found where and as they were: settled, and no file elsewhere can be one of them. */
