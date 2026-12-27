@@ -3,7 +3,8 @@
  * docs/04_TRD.md §9.19, "Renaming and notes"). Owned by the files domain.
  *
  * updateFile() gives a file another name where it is, and keeps a note on
- * it. A screen names the file by its record, never by a path.
+ * it. moveFiles() moves files into a sub-folder of their client's folder, or
+ * of another client's. A screen names a file by its record, never by a path.
  *
  * The name a person types is used as typed or refused in words: it is never
  * quietly made into another. One thing is added to it: the file's own
@@ -26,15 +27,28 @@
  * be changed. A sealed file is its stored document's: the documents store
  * renames it, and the record follows.
  *
- * Every change is on the client's history (`files.update`; a sealed file's
- * is the document's own entry). Nothing says a path, and no fault's own
- * words are passed on, only its code.
+ * A move is a rename too, into another folder of the same disk, so the file
+ * keeps the system's ID for it, and its record keeps everything it had. A
+ * name taken where it goes gets a number. A request is refused as a whole,
+ * before any file is moved, for a file or a client the person may not see
+ * and for a folder that is not there to move into; after that each file is
+ * moved by itself, and one that can't be is reported while the rest carry
+ * on. Only files that are present move: a missing file is nowhere, and a
+ * sealed one is in the encrypted store. Nothing is copied and nothing is
+ * deleted, so a file can't be moved to another drive here.
+ *
+ * Every change is on the client's history (`files.update`, `files.move`; a
+ * sealed file's is the document's own entry). A move to another client is on
+ * both clients' histories, and neither names the other client: a person who
+ * may read one history may not be let see the other client. Nothing says a
+ * path, and no fault's own words are passed on, only its code.
  */
 import { readdir } from 'node:fs/promises'
 import { basename, dirname, extname, join } from 'node:path'
-import type { UpdatedFile } from '@shared/contracts/files'
+import type { FileNotMoved, MovedFile, MoveFilesResult, UpdatedFile } from '@shared/contracts/files'
 import type { Actor } from '@shared/domain/roles'
 import { recordChange } from '../access/audit'
+import { assertClientAccess } from '../access/policy'
 import type { Db } from '../db/connection'
 import { UserFacingError, conflict, invalid, notFound } from '../ipc/errors'
 import { optionalText, record, requiredId } from '../ipc/input'
@@ -44,7 +58,7 @@ import { fileIndex, type FileFacts, type FileIndex, type FilePlace } from './ind
 import { codeOf, REACH_LIMIT_MS, within } from './location'
 import { foldName } from './names'
 import { fileFor, goneWords, notAFileWords, type FileOfClient } from './open'
-import { fileOnDisk, folderOnDisk, isKept, moveTo, NOT_REACHED, type OnDisk, type PlaceDeps } from './place'
+import { fileOnDisk, folderOnDisk, freeName, isKept, moveTo, NOT_REACHED, subFolderName, subFolderOnDisk, takenIn, type FolderOnDisk, type OnDisk, type PlaceDeps, type SubFolderOnDisk } from './place'
 
 /** The longest note, as a stored document's. */
 export const MOST_NOTE = 2_000
@@ -73,6 +87,24 @@ export const stillRecordedWords = (name: string): string => `Another file is sti
 export const missingWords = (name: string): string => `${name} is missing from the client’s folder, so it can’t be renamed until it is found again. Its note can still be changed.`
 /** A rename the disk refused, with the system's own code where it gave one: never its words, which can hold a path. */
 const notRenamed = (name: string, err: unknown): string => `${name} couldn’t be renamed${codeOf(err) ? ` (${codeOf(err)})` : ''}. If it is open in a program, close it there, then try again.`
+
+/** The most files one request moves. */
+export const MOST_FILES_MOVED = 500
+/** What is said when more are named, and when none is. */
+export const TOO_MANY_TO_MOVE = 'Move at most 500 files at a time.'
+export const NONE_TO_MOVE = 'Choose at least one file to move.'
+
+/** Why a file was not moved, in words. */
+export const NOT_MOVED = {
+  missing: 'The file is missing from the client’s folder, so it can’t be moved until it is found again.',
+  sealed: 'A sealed file is kept in the encrypted store, not in a folder. Unseal it to move it.',
+  alreadyThere: 'The file is already in that sub-folder.',
+  otherDrive: 'The file is on another drive from the folder it was to move to. Move it with File Explorer or Finder: AETERNA CRM follows it there.',
+  notRecorded: 'The file’s new place couldn’t be recorded, so it was put back. Try again.',
+  notUndone: 'The file was moved, but its record couldn’t be updated. Scan the client folders to put the record right.'
+} as const
+/** A move the disk refused, with the system's own code where it gave one. */
+const notMovedWords = (err: unknown): string => `The file couldn’t be moved${codeOf(err) ? ` (${codeOf(err)})` : ''}. If it is open in a program, close it there, then try again.`
 
 /** What changing a file needs of this PC. */
 export interface ChangeDeps {
@@ -104,9 +136,9 @@ export function nameFrom(typed: unknown, current: string): string {
   return name
 }
 
-/** The file on this PC's disk, with what a look at it gave. Refused in words when it has gone, or something else has its place. */
-async function onDiskOf(db: Db, file: FileOfClient, place: PlaceDeps): Promise<Extract<OnDisk, { is: 'file' }>> {
-  const found = await fileOnDisk(await folderOnDisk(db, file.client_id, place), file.rel_path, place)
+/** The file in its client's folder on this PC's disk, with what a look at it gave. Refused in words when it has gone, or something else has its place. */
+async function onDiskOf(file: FileOfClient, folder: FolderOnDisk, place: PlaceDeps): Promise<Extract<OnDisk, { is: 'file' }>> {
+  const found = await fileOnDisk(folder, file.rel_path, place)
   if (found.is === 'gone') throw notFound(goneWords(file.file_name))
   if (found.is === 'not_a_file') throw conflict(notAFileWords(file.file_name))
   return found
@@ -167,7 +199,7 @@ export async function updateFile(db: Db, actor: Actor, req: unknown, deps: Chang
   if (file.state === 'missing') throw new UserFacingError('conflict', missingWords(file.file_name), 'fileName')
   const place = await deps.place()
   const limitMs = place.limitMs ?? REACH_LIMIT_MS
-  const found = await onDiskOf(db, file, place)
+  const found = await onDiskOf(file, await folderOnDisk(db, file.client_id, place), place)
   const dir = dirname(found.path)
   const self = basename(found.path)
   let names: string[]
@@ -207,4 +239,124 @@ export async function updateFile(db: Db, actor: Actor, req: unknown, deps: Chang
     throw conflict(back ? NOT_RECORDED : NOT_UNDONE)
   }
   return { id: file.id, fileName, note }
+}
+
+/**
+ * The files a request names by their records, each once, for someone who may
+ * see the client of every one: at least one, and at most `most`. Refused as
+ * a whole otherwise: `invalid` on `ids`, `not_found` for a record that
+ * doesn't exist, `forbidden` for a file of a client that isn't theirs.
+ */
+export function filesNamed(db: Db, actor: Actor, ids: unknown, most: number, words: { none: string; tooMany: string }): FileOfClient[] {
+  if (!Array.isArray(ids) || ids.length === 0) throw invalid(words.none, 'ids')
+  if (ids.length > most) throw invalid(words.tooMany, 'ids')
+  return [...new Set(ids.map((id) => requiredId(id, 'ids', 'The file')))].map((id) => fileFor(db, actor, id))
+}
+
+/** Where files are moved to: a sub-folder of a client's folder, with the names taken there. */
+interface Destination {
+  clientId: number
+  folder: FolderOnDisk
+  sub: SubFolderOnDisk
+  taken: Set<string>
+}
+
+/**
+ * Moves files into a sub-folder: `{ ids, subFolder, clientId? }`. Each goes
+ * into that sub-folder of its own client's folder, or, with `clientId`, of
+ * that client's. Answers which were moved, under what name, and which were
+ * not and why.
+ */
+export async function moveFiles(db: Db, actor: Actor, req: unknown, deps: ChangeDeps, now: Date = new Date()): Promise<MoveFilesResult> {
+  const body = record(req)
+  const toClient = body.clientId === undefined || body.clientId === null ? null : requiredId(body.clientId, 'clientId', 'The client')
+  if (toClient !== null) assertClientAccess(db, actor, toClient)
+  const files = filesNamed(db, actor, body.ids, MOST_FILES_MOVED, { none: NONE_TO_MOVE, tooMany: TOO_MANY_TO_MOVE })
+  const wanted = subFolderName(body.subFolder)
+  const moved: MovedFile[] = []
+  const notMoved: FileNotMoved[] = []
+  const present = files.filter((file) => file.state === 'present')
+  // Only a file in a folder is reached on the disk: with none to move, no place has to be ready.
+  const place = present.length > 0 ? await deps.place() : { root: '' }
+
+  /** Each client's folder is looked for once, and what was found, or why not, serves every file of that client. */
+  const folders = new Map<number, Promise<FolderOnDisk>>()
+  const folderOf = (clientId: number): Promise<FolderOnDisk> => {
+    const known = folders.get(clientId)
+    if (known) return known
+    const looked = folderOnDisk(db, clientId, place)
+    folders.set(clientId, looked)
+    return looked
+  }
+  // Every folder that files are to move into is found before any file moves: one that is not there refuses the whole request.
+  const destinations = new Map<number, Destination>()
+  for (const file of present) {
+    const clientId = toClient ?? file.client_id
+    if (destinations.has(clientId)) continue
+    const folder = await folderOf(clientId)
+    const sub = await subFolderOnDisk(folder.dir, wanted, place)
+    destinations.set(clientId, { clientId, folder, sub, taken: await takenIn(db, folder.folder.id, sub, place) })
+  }
+
+  const index = fileIndex(db, actor.id)
+  for (const file of files) {
+    const skip = (reason: string): void => void notMoved.push({ id: file.id, name: file.file_name, reason })
+    if (file.state !== 'present') {
+      skip(file.state === 'sealed' ? NOT_MOVED.sealed : NOT_MOVED.missing)
+      continue
+    }
+    const to = destinations.get(toClient ?? file.client_id) as Destination
+    const otherClient = to.clientId !== file.client_id
+    /** The folder the file is in, inside its client's folder: '' at the top. */
+    const from = file.rel_path.slice(0, Math.max(0, file.rel_path.length - file.file_name.length - 1))
+    if (!otherClient && foldName(from) === foldName(to.sub.name)) {
+      skip(NOT_MOVED.alreadyThere)
+      continue
+    }
+    let found: Extract<OnDisk, { is: 'file' }>
+    try {
+      found = await onDiskOf(file, await folderOf(file.client_id), place)
+    } catch (err) {
+      // Each of these refuses in words of the app's own (place.ts), and in no other way.
+      skip((err as UserFacingError).message)
+      continue
+    }
+    let name = freeName(file.file_name, to.taken)
+    try {
+      while (!(await moveTo(found.path, join(to.sub.path, name), place))) {
+        // Taken since the listing: by another PC, or by a file put there outside the app.
+        to.taken.add(foldName(name))
+        name = freeName(file.file_name, to.taken)
+      }
+    } catch (err) {
+      skip(codeOf(err) === 'EXDEV' ? NOT_MOVED.otherDrive : notMovedWords(err))
+      continue
+    }
+    // The file is in its new place, and its record is written now, before anything else is waited for: a scan that the change starts finds the two agreeing.
+    try {
+      db.transaction(() => {
+        if (!recordPlace(db, index, file, { folderId: to.folder.folder.id, relPath: `${to.sub.name}/${name}` }, found.facts, now)) throw conflict(CHANGED_MEANWHILE)
+        const renamed = name !== file.file_name
+        const before = { ...(otherClient ? { clientId: file.client_id } : {}), folder: from || null, ...(renamed ? { fileName: file.file_name } : {}) }
+        const after = { ...(otherClient ? { clientId: to.clientId } : {}), folder: to.sub.name, ...(renamed ? { fileName: name } : {}) }
+        const entry = { action: 'files.move', entity: 'client_file', entityId: file.id, before, after }
+        if (otherClient) {
+          // On both histories, and neither names the other client.
+          recordChange(db, actor, { ...entry, clientId: file.client_id, summary: `Moved the file ${file.file_name} to another client’s folder` }, now)
+          recordChange(db, actor, { ...entry, clientId: to.clientId, summary: `Moved the file ${name} here from another client’s folder, into ${to.sub.name}` }, now)
+        } else {
+          const summary = `Moved the file ${file.file_name} from ${from || 'the top of the client’s folder'} to ${to.sub.name}${renamed ? `, as ${name}` : ''}`
+          recordChange(db, actor, { ...entry, clientId: file.client_id, summary }, now)
+        }
+      })()
+    } catch {
+      // Not recorded: the file is put back. If that can't be done either it stays where it is, and a scan follows it there.
+      const back = await moveTo(join(to.sub.path, name), found.path, place).catch(() => false)
+      skip(back ? NOT_MOVED.notRecorded : NOT_MOVED.notUndone)
+      continue
+    }
+    to.taken.add(foldName(name))
+    moved.push({ id: file.id, fileName: name, subFolder: to.sub.name, clientId: to.clientId })
+  }
+  return { moved, notMoved }
 }

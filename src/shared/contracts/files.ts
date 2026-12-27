@@ -309,6 +309,29 @@ export interface UpdatedFile {
   note: string | null
 }
 
+/** A file that was moved. */
+export interface MovedFile {
+  id: number
+  /** Its name where it now is: its own, or with a number when that was taken there. */
+  fileName: string
+  subFolder: string
+  /** The client whose folder it is now in. */
+  clientId: number
+}
+
+/** A file that was not moved, and why, in words. */
+export interface FileNotMoved {
+  id: number
+  name: string
+  reason: string
+}
+
+/** What a move came to. */
+export interface MoveFilesResult {
+  moved: MovedFile[]
+  notMoved: FileNotMoved[]
+}
+
 /** What opening a file came to. */
 export interface OpenFileResult {
   /** True when the file was shown in its folder instead of opened: its type is not one the app opens, or it is a Mac alias. */
