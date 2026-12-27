@@ -307,6 +307,54 @@ describe('giving a file the app has just written its name', () => {
     expect(tries).toBe(1)
   })
 
+  it('has the caller record the file the moment it has its name, before the working name goes', async () => {
+    const seen: string[][] = []
+    const record = (): void => void seen.push(readdirSync(dir()).sort())
+    expect(await placeNew(working(), join(dir(), 'Letter.pdf'), {}, record)).toBe(true)
+    // Linked: both names are there when the record is written.
+    expect(seen).toEqual([['Letter.pdf', 'Letter.pdf.3f2a.partial']])
+    expect(readdirSync(dir())).toEqual(['Letter.pdf'])
+
+    writeFileSync(working(), 'a second letter')
+    let removed = 0
+    const noLinks = { steps: { link: () => Promise.reject(errorWith('EPERM')), unlink: () => (removed++, Promise.resolve()) } }
+    expect(await placeNew(working(), join(dir(), 'Second.pdf'), noLinks, record)).toBe(true)
+    // Renamed: the working name has become the file's own, so there is none to remove.
+    expect(seen[1]).toEqual(['Letter.pdf', 'Second.pdf'])
+    expect(removed).toBe(0)
+  })
+
+  it('records nothing for a name that is taken', async () => {
+    writeFileSync(join(dir(), 'Letter.pdf'), 'the letter already there')
+    let recorded = 0
+    expect(await placeNew(working(), join(dir(), 'Letter.pdf'), {}, () => void recorded++)).toBe(false)
+    expect(await placeNew(working(), join(dir(), 'Letter.pdf'), { steps: { link: () => Promise.reject(errorWith('EPERM')) } }, () => void recorded++)).toBe(false)
+    expect(recorded).toBe(0)
+  })
+
+  it('gives the name up again when the file can’t be recorded, and passes the fault on', async () => {
+    const fails = (): void => {
+      throw new Error('made-up fault in the record')
+    }
+    await expect(placeNew(working(), join(dir(), 'Letter.pdf'), {}, fails)).rejects.toThrow('made-up fault in the record')
+    expect(readdirSync(dir())).toEqual(['Letter.pdf.3f2a.partial'])
+    expect(readFileSync(working(), 'utf8')).toBe('made-up letter')
+
+    const noLinks = { steps: { link: () => Promise.reject(errorWith('EPERM')) } }
+    await expect(placeNew(working(), join(dir(), 'Letter.pdf'), noLinks, fails)).rejects.toThrow('made-up fault in the record')
+    expect(readdirSync(dir())).toEqual(['Letter.pdf.3f2a.partial'])
+    expect(readFileSync(working(), 'utf8')).toBe('made-up letter')
+  })
+
+  it('still passes the fault on when the name can’t be given up', async () => {
+    const stuck = { steps: { unlink: () => Promise.reject(errorWith('EBUSY')) } }
+    await expect(
+      placeNew(working(), join(dir(), 'Letter.pdf'), stuck, () => {
+        throw new Error('made-up fault in the record')
+      })
+    ).rejects.toThrow('made-up fault in the record')
+  })
+
   it('passes on a disk that doesn’t answer when it looks for the name, and renames nothing', async () => {
     let renamed = false
     const noLinks = { steps: { link: () => Promise.reject(errorWith('EPERM')), rename: () => ((renamed = true), Promise.resolve()) } }

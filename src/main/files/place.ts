@@ -35,7 +35,9 @@
  * folder reads the same on every PC. A file the app has just written is
  * given its name by a hard link, which the system refuses when the name is
  * taken, and its working name then goes; where a disk has no hard links (FAT,
- * some shares) the name is looked for and then taken by a rename. A file
+ * some shares) the name is looked for and then taken by a rename. Its record
+ * is written the moment it has its name, so that a scan can't record it
+ * first (placeNew()). A file
  * that is already someone's is only ever renamed, after the name was looked
  * for: a rename fails cleanly while a program has the file open, where a
  * link would leave it under both names. Between the look and the rename
@@ -278,20 +280,36 @@ async function isFree(path: string, limitMs: number): Promise<boolean> {
  * Gives a file the app has just written, under a working name in the same
  * folder, its own name. Answers false, with the working file left as it
  * was, when the name is taken; the caller then tries the next name.
+ *
+ * `record` is what the caller writes of the file: its row in the index. It
+ * is run the moment the file has its name, before anything else is waited
+ * for, so nothing else can record the file first: a scan that a change in
+ * the folder has just started would otherwise find the file while its
+ * working name was still being removed, and record it as found in the
+ * folder, added by nobody. If `record` throws, the name is given up again,
+ * the working file is left for the caller to remove, and the fault is
+ * passed on.
  */
-export async function placeNew(working: string, to: string, deps: StepDeps): Promise<boolean> {
+export async function placeNew(working: string, to: string, deps: StepDeps, record: () => void = () => undefined): Promise<boolean> {
   const limitMs = limitOf(deps)
   const steps = stepsOf(deps)
+  let linked = true
   try {
     await within(limitMs, () => steps.link(working, to))
   } catch {
     // The name is taken, or this disk has no hard links: look for the name, and take it if it is free.
     if (!(await isFree(to, limitMs))) return false
     await patiently(() => within(limitMs, () => steps.rename(working, to)))
-    return true
+    linked = false
   }
-  // The file has both names now, and the working one goes. If it can't be removed it is left: the file is whole under its own name, and the scan passes a working name over.
-  await patiently(() => within(limitMs, () => steps.unlink(working))).catch(() => undefined)
+  try {
+    record()
+  } catch (err) {
+    await within(limitMs, () => (linked ? steps.unlink(to) : steps.rename(to, working))).catch(() => undefined)
+    throw err
+  }
+  // Linked, the file has both names and the working one goes. If it can't be removed it is left: the file is whole under its own name, and the scan passes a working name over.
+  if (linked) await patiently(() => within(limitMs, () => steps.unlink(working))).catch(() => undefined)
   return true
 }
 
