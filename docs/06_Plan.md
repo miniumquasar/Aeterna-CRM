@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `feat/files-actions`, from the integration branch at `6fe8cf7`; the app's code is as at `477e413` · **Last recorded pass:** 375, on `e12a2a4` (the full check of `feat/files-tags`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `feat/files-actions`, from the integration branch at `6fe8cf7`; the app's code is as at `6eef17b` · **Last recorded pass:** 375, on `e12a2a4` (the full check of `feat/files-tags`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
@@ -45,8 +45,8 @@
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 139 of 139 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 331 of 339 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A, 9B and 9D now (OD-113), 9G, the Mac app, now (OD-132), the later blocks when the owner says yes; *(13 Dec 2026, OD-144)* 9G's P9.61 to P9.68c were built and ticked on `chore/merge-9g`, which never merges here; 9G's Close, P9.69 and every later Mac task are done in Aeterna-CRM-MAC. *(pass 365, F1)* Was: "9G and every later Mac task are built in Aeterna-CRM-MAC" | 73 of 101 done |
-| 11 | Client files, messages and onboarding (the owner's approval of 25 Dec 2026, OD-146; `08_Client_Files_Messages_Onboarding.md`): block 11A, clear the way; then client folders and tags (11B, filed 25 Dec 2026 by P11.6), enquiries and the review list (11C), email in and out (11D), group reminders by email (11E), the WhatsApp link after its trial (11F), onboarding (11G), proposals and letters (11H) and Microsoft 365 mailboxes (11I), each block filed by its own design task | 78 of 131 done |
-| **All** | | **1654 of 1745 done** |
+| 11 | Client files, messages and onboarding (the owner's approval of 25 Dec 2026, OD-146; `08_Client_Files_Messages_Onboarding.md`): block 11A, clear the way; then client folders and tags (11B, filed 25 Dec 2026 by P11.6), enquiries and the review list (11C), email in and out (11D), group reminders by email (11E), the WhatsApp link after its trial (11F), onboarding (11G), proposals and letters (11H) and Microsoft 365 mailboxes (11I), each block filed by its own design task | 79 of 131 done |
+| **All** | | **1655 of 1745 done** |
 | Build order | The owner's actions A1–A26 and the stage steps S2.1–S7.3 and S11.1 (*Build order*). *(25 Dec 2026, OD-146)* Was: "A1–A20", 16 of 44. *(25 Dec 2026, P11.6)* Was: "A1–A25 and the stage steps S2.1–S7.3", 16 of 49 | 16 of 51 done |
 
 ---
@@ -273,7 +273,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 500 (496 done) | Stage 5 done | S6.5 |
 | **7. Income Tax live** | HMRC's approval after SDST's answer, the production scope, a release and a reconnect; shadow mode and the pilot | 2 | SDST confirms (A4 a) | S7.3 |
 | **8. Later** | 07's C12: Income Tax filing, the Assist APIs, the Self Assessment account, each after its own design pass (parked list) | — | HMRC availability; owner decisions | — |
-| **11. Phase 11: client files, messages and onboarding** | The owner's approval of 25 Dec 2026 (OD-146; `08_Client_Files_Messages_Onboarding.md`). Block 11A clears the way: the decisions, the unzipper override (OD-134 as changed), what else the audits report, the plan tools, the Close of `fix/key-and-temp-store` and block 11B's design. Then blocks 11B to 11I in 08 §11's order, each filed by its own design task and switched on by its own task. *(25 Dec 2026, P11.6)* Block 11B, client folders and tags, is filed: P11.7 to P11.72, on twelve branches | 131 (78 done) | Now (the owner's approval of 25 Dec 2026, OD-146) | Each block's switch-on task and its Installer pass (A21 to A26). For block 11B: P11.71, after A21 and A26 |
+| **11. Phase 11: client files, messages and onboarding** | The owner's approval of 25 Dec 2026 (OD-146; `08_Client_Files_Messages_Onboarding.md`). Block 11A clears the way: the decisions, the unzipper override (OD-134 as changed), what else the audits report, the plan tools, the Close of `fix/key-and-temp-store` and block 11B's design. Then blocks 11B to 11I in 08 §11's order, each filed by its own design task and switched on by its own task. *(25 Dec 2026, P11.6)* Block 11B, client folders and tags, is filed: P11.7 to P11.72, on twelve branches | 131 (79 done) | Now (the owner's approval of 25 Dec 2026, OD-146) | Each block's switch-on task and its Installer pass (A21 to A26). For block 11B: P11.71, after A21 and A26 |
 
 ### The order in full
 
@@ -18600,7 +18600,7 @@ What only real PCs can show is listed by P11.68 and checked by the owner as A26,
   - Documents in the same commit: `02_AppFlow.md` §11.17
   - Note: `477e413`. src/shared/contracts/files.ts: `files.makeFolder` (`{ clientId }` → `ClientFolderStatus`), `{ kind: 'write' }`. src/main/ipc/files.ts: the handler (the switch, the person, clientIdOf(), assertClientAccess(), readyPlace(), then remakeFolder(db, root, clientId, actor, now); filesChanged() for the client; the answer `{ name, state: 'made', path: join(root, name) }`). tests/main/access/files.test.ts: the fixture `files.makeFolder` (a client with no folder record, in a ready scratch place; shows `refused`). Docs: 02_AppFlow §11.17, with the audit actions (`files.folder.record`, `.make`, `.adopt`, `.follow`, `.find`) and that a folder taken with files already in it shows them once it has been scanned (the next scan, or Scan now). The plan's entry P11.38b filed and placed (1,745 tasks; the branch's row 19). Checks: tests/main/access/files.test.ts 13 passed; tests/docs and tests/repo 225 passed; typecheck and lint clean; the commit's hook ran the related tests. With P11.38b's test, tried before it was committed: 25 wrong edits to the four handlers and their declarations (each channel's kind, the switch, which function a channel calls, what is passed on, the place taken without being found ready, the documents store's folder, access left out or asked after the place, the time, the person, the event, each part of the answer), and each failed a test. It always sends `files.changed`, also when nothing had to be made: the owner's to change. Not checked: a real PC, a share.
 
-- [ ] P11.38b Test the opening and make-folder channels through the registry
+- [x] P11.38b Test the opening and make-folder channels through the registry — 6eef17b
   - Why: P11.38's and P11.38a's three code files each are the contract, the handlers and the fixtures (plan rule 2). What the four channels do beyond keeping staff to their clients is held here, through the registry, as `add-channel.test.ts` holds `files.add` (P11.36a).
   - Files: `tests/main/files/open-channels.test.ts` (new)
   - Depends on: P11.38a
@@ -18608,6 +18608,7 @@ What only real PCs can show is listed by P11.68 and checked by the owner as A26,
   - Verify: `npm run gate`; `npm test -- tests/main/files/open-channels.test.ts`
   - Branch: `feat/files-actions`
   - Commit: `test(files): hold the opening and make-folder channels through the registry`
+  - Note: `6eef17b`. tests/main/files/open-channels.test.ts (13 tests, 324 lines), signed in at the test's own time, with fakePlatform() as what opens a file. It holds what the acceptance lists. Checks: 13 passed; with tests/main/access/files.test.ts and tests/main/licence/handlers.test.ts they fail for each of 25 wrong edits to the four handlers and their declarations, tried one at a time in a scratch copy of the tree before P11.38a was committed (P11.38a's note lists them); typecheck and lint clean. Not checked: File Explorer, Finder, a real PC, a share.
 
 - [ ] P11.39 Rename a file and keep a note on it
   - Why: 08 §5.4: rename it.
