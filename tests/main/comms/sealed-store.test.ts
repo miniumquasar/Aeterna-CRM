@@ -1,18 +1,21 @@
 /**
- * P11.44: a file of a client's folder taken into the documents store to be
- * sealed (storeSealedFile(), src/main/records/comms/documents.ts; 08 §5.5;
- * docs/04_TRD.md §9.19).
+ * P11.44 and P11.45: a file of a client's folder taken into the documents
+ * store to be sealed (storeSealedFile()), and a stored document taken out of
+ * it again to be unsealed (releaseSealedFile()); both in
+ * src/main/records/comms/documents.ts; 08 §5.5; docs/04_TRD.md §9.19.
  *
  * The copy is made as a chosen file's is, and then more is asked of it,
  * because the file itself is about to go: it is never kept plain, it is read
  * back whole and compared with what was read before it is given its place,
  * its folder is made durable, and nothing is recorded until the caller
- * writes the record inside its own change.
+ * writes the record inside its own change. The way out is the same care
+ * the other way: the plain file is written, synced and read back before the
+ * record goes, and the encrypted file goes last.
  *
  * Real files in a scratch folder and a real database. The encryption is the
  * app's own; a stand-in wraps it only to act as a copy that does not read
- * back, a file that grew, and a system that can't sync a folder. Clients,
- * people, names and content are made up.
+ * back, a file that grew, a system that can't sync a folder, and a disk that
+ * is full. Clients, people, names and content are made up.
  */
 import type * as Fs from 'node:fs'
 import type * as FsPromises from 'node:fs/promises'
@@ -24,16 +27,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type * as Crypto from '@main/backup/crypto'
 import { decryptFile, documentKeys } from '@main/backup/crypto'
 import type { Db } from '@main/db/connection'
-import { MAX_DOCUMENT_BYTES, NOT_READ_BACK, addDocuments, setDocumentsKey, storeGeneratedDocument, storeSealedFile, type DocumentDeps } from '@main/records/comms/documents'
+import { MAX_DOCUMENT_BYTES, NOT_READ_BACK, addDocuments, deleteDocument, openDocument, releaseSealedFile, setDocumentsKey, showDocumentInFolder, storeGeneratedDocument, storeSealedFile, type DocumentDeps } from '@main/records/comms/documents'
 import type { CommsPlatform } from '@main/records/comms/platform'
 import { TEST_DB_KEY, actorFor, addClient, createTestDb } from '../../helpers/db'
 
-/** Stand-ins for the encryption: what reading the copy back gives, what happens just before it is read back, and how much the first read says it read. */
+/** Stand-ins for the encryption: what reading the copy back gives, what happens just before it is read back, how much the first read says it read, and what reading a plain file gives. */
 const crypto = vi.hoisted(() => ({
   readBack: null as null | ((real: { sha256: string; bytes: number }) => { sha256: string; bytes: number }),
   beforeReadBack: null as null | ((path: string) => void),
   bytesRead: null as null | number,
-  readBackOf: [] as string[]
+  readBackOf: [] as string[],
+  hashOf: null as null | ((path: string, real: { sha256: string; bytes: number }) => { sha256: string; bytes: number })
 }))
 vi.mock('@main/backup/crypto', async (original) => {
   const real = await original<typeof Crypto>()
@@ -49,11 +53,18 @@ vi.mock('@main/backup/crypto', async (original) => {
     const read = await real.decryptFile(keys, purpose, source, sink)
     return crypto.readBack ? crypto.readBack(read) : read
   }
-  return { ...real, encryptFile, decryptFile }
+  const hashFile: typeof real.hashFile = async (path) => {
+    const read = await real.hashFile(path)
+    return crypto.hashOf ? crypto.hashOf(path, read) : read
+  }
+  return { ...real, encryptFile, decryptFile, hashFile }
 })
 
-/** A stand-in for the system's own opening of a folder: which folders were synced and what was in each then, and a system that opens no folder. And a file the disk won't let go. */
-const disk = vi.hoisted(() => ({ synced: [] as Array<{ dir: string; names: string[] }>, refusesFolders: false, keeps: null as string | null }))
+/**
+ * A stand-in for the system's own opening of a folder: which folders were synced and what was in each then, and a system that opens no folder. A file the disk won't let go.
+ * And one file that is watched: how it was opened and how much it held when it was synced, in order, and a disk with no room for it.
+ */
+const disk = vi.hoisted(() => ({ synced: [] as Array<{ dir: string; names: string[] }>, refusesFolders: false, keeps: null as string | null, watch: null as string | null, events: [] as string[], full: false }))
 vi.mock('node:fs', async (original) => {
   const real = await original<typeof Fs>()
   const rmSync = ((path, options) => {
@@ -66,7 +77,18 @@ vi.mock('node:fs/promises', async (original) => {
   const real = await original<typeof FsPromises>()
   const open = (async (...args: Parameters<typeof real.open>) => {
     const path = String(args[0])
-    if (!statSync(path, { throwIfNoEntry: false })?.isDirectory()) return real.open(...args)
+    if (!statSync(path, { throwIfNoEntry: false })?.isDirectory()) {
+      const file = await real.open(...args)
+      if (path !== disk.watch) return file
+      disk.events.push(`open ${String(args[1])}`)
+      const syncFile = file.sync.bind(file)
+      file.sync = async () => {
+        disk.events.push(`sync at ${statSync(path).size} bytes`)
+        return syncFile()
+      }
+      if (disk.full) file.write = (async () => Promise.reject(Object.assign(new Error('ENOSPC: no space left on device'), { code: 'ENOSPC' }))) as typeof file.write
+      return file
+    }
     if (disk.refusesFolders) throw Object.assign(new Error('EISDIR: illegal operation on a directory'), { code: 'EISDIR' })
     const handle = await real.open(...args)
     const sync = handle.sync.bind(handle)
@@ -113,9 +135,13 @@ afterEach(() => {
   crypto.beforeReadBack = null
   crypto.bytesRead = null
   crypto.readBackOf.length = 0
+  crypto.hashOf = null
   disk.synced.length = 0
   disk.refusesFolders = false
   disk.keeps = null
+  disk.watch = null
+  disk.events.length = 0
+  disk.full = false
   rmSync(scratch, { recursive: true, force: true })
 })
 
@@ -142,6 +168,7 @@ function storeHolds(dir = documentsRoot, under = ''): string[] {
 }
 const documents = (): Row[] => db.prepare('SELECT id, client_id, file_name, rel_path, category, size_bytes, note, added_by, created_at, updated_at, created_by, updated_by FROM documents ORDER BY id').all() as Row[]
 const audits = (): Row[] => db.prepare('SELECT action, entity, entity_id, client_id, actor_id, summary, after_json FROM audit_log ORDER BY id').all() as Row[]
+const SIZE = Buffer.byteLength(CONTENT)
 /** What a refused call was refused with. */
 async function refusal(call: Promise<unknown>): Promise<{ code?: string; message: string }> {
   try {
@@ -381,5 +408,187 @@ describe('a file chosen in the dialog, which shares the store’s steps with a s
     await expect(addDocuments(db, staff, { clientId: alder, category: 'accounts' }, chosen(plain('Accounts 2026.pdf')), NOW)).rejects.toThrow('no record just now')
     expect(storeHolds()).toEqual([])
     expect(audits()).toEqual([])
+  })
+})
+
+describe('a stored document taken out of the store again', () => {
+  const DAMAGED = '“Passport.pdf” couldn’t be taken out of the encrypted store: the stored file has been changed or damaged outside the app.'
+  const MISSING = '“Passport.pdf” is missing from the documents folder. It may have been moved or deleted outside the app.'
+  /** A file sealed and recorded, as the files domain leaves one: the document's id. */
+  async function sealed(who = staff, clientId = alder): Promise<number> {
+    const stored = await seal(plain(), who, clientId)
+    return db.transaction(() => stored.record('identity', 'Seen with the original', NOW))()
+  }
+  /** A file chosen in the dialog while the database had no key, so stored as it is: the document's id. */
+  async function storedPlain(): Promise<number> {
+    setDocumentsKey(undefined)
+    const platform = { chooseDocuments: async () => [plain()] } as unknown as CommsPlatform
+    const { added } = await addDocuments(db, staff, { clientId: alder, category: 'identity' }, { ...deps(), platform }, NOW)
+    return added[0]?.id ?? 0
+  }
+  const release = (id: number, who = partner) => releaseSealedFile(db, who, id, { documentsRoot })
+  /** Where the caller wants the plain file: a working name in a folder of the client's. */
+  const target = (): string => join(folder, 'Passport.pdf.0a1b2c3d.partial')
+  const stored = (): string => inStore('CL0041', 'Passport.pdf')
+
+  it('is looked up, and nothing more: the call itself changes nothing', async () => {
+    const id = await sealed()
+    const out = release(id)
+    expect({ fileName: out.fileName, category: out.category, note: out.note, sizeBytes: out.sizeBytes }).toEqual({ fileName: 'Passport.pdf', category: 'identity', note: 'Seen with the original', sizeBytes: SIZE })
+    expect(storeHolds()).toEqual(['CL0041/Passport.pdf'])
+    expect(documents().map((row) => row.id)).toEqual([id])
+    expect(audits().map((row) => row.action)).toEqual(['documents.add'])
+    expect(readdirSync(folder)).toEqual(['Passport.pdf'])
+  })
+
+  it('is written out plain where the caller says: synced whole, then read back, before the caller is answered', async () => {
+    const id = await sealed()
+    disk.watch = target()
+
+    const written = await release(id).writeTo(target())
+
+    expect(written).toEqual({ sha256: sha256Of(CONTENT), bytes: SIZE })
+    expect(readFileSync(target(), 'utf8')).toBe(CONTENT)
+    expect(disk.events).toEqual(['open wx', `sync at ${SIZE} bytes`, 'open r'])
+    // A file of the client's folder, to be read and changed there as any other.
+    expect(statSync(target()).mode & 0o600).toBe(0o600)
+    // The store and its record are as they were: taking them away is the caller's, later.
+    expect(storeHolds()).toEqual(['CL0041/Passport.pdf'])
+    expect(await storedText(stored())).toBe(CONTENT)
+    expect(documents().map((row) => row.id)).toEqual([id])
+    expect(audits()).toHaveLength(1)
+  })
+
+  it('is copied out as it is when it was stored plain, with or without a key since, and held to the same', async () => {
+    const id = await storedPlain()
+    expect(readFileSync(stored(), 'utf8')).toBe(CONTENT)
+    disk.watch = target()
+    expect(await release(id).writeTo(target())).toEqual({ sha256: sha256Of(CONTENT), bytes: SIZE })
+    expect(readFileSync(target(), 'utf8')).toBe(CONTENT)
+    expect(disk.events).toEqual(['open wx', `sync at ${SIZE} bytes`, 'open r'])
+
+    setDocumentsKey(TEST_DB_KEY)
+    const second = join(folder, 'Passport.pdf.4e5f6a7b.partial')
+    expect(await release(id).writeTo(second)).toEqual({ sha256: sha256Of(CONTENT), bytes: SIZE })
+    expect(readFileSync(second, 'utf8')).toBe(CONTENT)
+    expect(readFileSync(stored(), 'utf8')).toBe(CONTENT)
+  })
+
+  it('never writes over a file that has the name: it is refused, and that file is left as it was', async () => {
+    const id = await sealed()
+    writeFileSync(target(), 'another program’s file')
+    expect(await refusal(release(id).writeTo(target()))).toMatchObject({ code: 'EEXIST' })
+    expect(readFileSync(target(), 'utf8')).toBe('another program’s file')
+  })
+
+  it.each<[string, (id: number) => void, { code: string; message?: string }]>([
+    ['its stored file is gone', () => rmSync(stored()), { code: 'not_found', message: MISSING }],
+    ['the documents’ key can’t be read', () => setDocumentsKey(null), { code: 'unavailable' }],
+    ['its stored file was changed outside the app', () => {
+      const raw = readFileSync(stored())
+      raw[raw.length - 1] = (raw[raw.length - 1] ?? 0) ^ 1
+      writeFileSync(stored(), raw)
+    }, { code: 'conflict', message: DAMAGED }],
+    ['its stored file is cut short', () => truncateSync(stored(), statSync(stored()).size - 5), { code: 'conflict', message: DAMAGED }],
+    ['what was written reads back as another content', () => void (crypto.hashOf = (path, real) => (path === target() ? { ...real, sha256: 'f'.repeat(64) } : real)), { code: 'conflict', message: DAMAGED }],
+    ['what was written reads back as another length', () => void (crypto.hashOf = (path, real) => (path === target() ? { ...real, bytes: real.bytes + 1 } : real)), { code: 'conflict', message: DAMAGED }],
+    ['what was written reads back as another and was taken away meanwhile', () => void (crypto.hashOf = (path, real) => {
+      if (path !== target()) return real
+      rmSync(target())
+      return { ...real, sha256: 'f'.repeat(64) }
+    }), { code: 'conflict', message: DAMAGED }],
+    ['it is smaller than its record says', (id) => void db.prepare('UPDATE documents SET size_bytes = size_bytes + 1 WHERE id = ?').run(id), { code: 'conflict', message: DAMAGED }],
+    ['it is larger than its record says', (id) => void db.prepare('UPDATE documents SET size_bytes = size_bytes - 1 WHERE id = ?').run(id), { code: 'conflict', message: DAMAGED }],
+    ['the disk has no room for it', () => void ((disk.watch = target()), (disk.full = true)), { code: 'ENOSPC' }]
+  ])('leaves nothing where it was to go when %s', async (_how, arrange, refusedWith) => {
+    const id = await sealed()
+    arrange(id)
+    expect(await refusal(release(id).writeTo(target()))).toMatchObject(refusedWith)
+    expect(readdirSync(folder)).toEqual(['Passport.pdf'])
+    // The document is still the store's, and still recorded.
+    expect(documents().map((row) => row.id)).toEqual([id])
+    expect(audits()).toHaveLength(1)
+  })
+
+  it('leaves nothing there either when a document stored plain reads back as another', async () => {
+    const id = await storedPlain()
+    crypto.hashOf = (path, real) => (path === target() ? { ...real, sha256: 'f'.repeat(64) } : real)
+    expect(await refusal(release(id).writeTo(target()))).toEqual({ code: 'conflict', message: DAMAGED })
+    expect(readdirSync(folder)).toEqual(['Passport.pdf'])
+    expect(readFileSync(stored(), 'utf8')).toBe(CONTENT)
+  })
+
+  it('has its record removed when the caller says so, with its own entry on the client’s history', async () => {
+    const id = await sealed()
+    const out = release(id)
+    await out.writeTo(target())
+
+    db.transaction(() => out.release(new Date('2026-12-28T09:00:00.000Z')))()
+
+    expect(documents()).toEqual([])
+    const entry = db.prepare("SELECT action, entity, entity_id, client_id, actor_id, summary, before_json, after_json, created_at FROM audit_log WHERE action = 'documents.release'").get() as Row
+    expect(entry).toMatchObject({ entity: 'document', entity_id: String(id), client_id: alder, actor_id: partner.id, summary: 'Took the document “Passport.pdf” out of the encrypted store for Alder Joinery Ltd', after_json: null })
+    expect(entry.created_at).toBe('2026-12-28T09:00:00.000Z')
+    expect(JSON.parse(String(entry.before_json))).toMatchObject({ id, client_id: alder, file_name: 'Passport.pdf', rel_path: 'CL0041/Passport.pdf', category: 'identity', size_bytes: SIZE, note: 'Seen with the original' })
+    expect(audits().map((row) => row.action)).toEqual(['documents.add', 'documents.release'])
+    // The encrypted file is the last to go: it is still there until the caller's change is made.
+    expect(storeHolds()).toEqual(['CL0041/Passport.pdf'])
+  })
+
+  it('is not released when its record went meanwhile: nothing is written on the history', async () => {
+    const id = await sealed()
+    const out = release(id)
+    deleteDocument(db, partner, { id }, { ...deps(), platform: {} as CommsPlatform }, NOW)
+    expect(() => out.release(NOW)).toThrow(expect.objectContaining({ code: 'not_found' }))
+    expect(audits().map((row) => row.action)).toEqual(['documents.add', 'documents.delete'])
+  })
+
+  it('has its encrypted file removed last, and does not fail the caller when the disk won’t let it go', async () => {
+    const kept = release(await sealed())
+    disk.keeps = stored()
+    expect(() => kept.discard()).not.toThrow()
+    expect(storeHolds()).toEqual(['CL0041/Passport.pdf'])
+
+    disk.keeps = null
+    kept.discard()
+    expect(storeHolds()).toEqual([])
+    // Twice does no harm.
+    expect(() => kept.discard()).not.toThrow()
+  })
+
+  it('is given only to someone who may see its client', async () => {
+    const id = await sealed(partner, birch)
+    expect(() => release(id, staff)).toThrow(expect.objectContaining({ code: 'forbidden' }))
+    expect(() => release(9_999)).toThrow(expect.objectContaining({ code: 'not_found' }))
+    expect(release(id).fileName).toBe('Passport.pdf')
+  })
+})
+
+describe('the documents’ own steps that share words and a step with the way out', () => {
+  const own = (): DocumentDeps => ({ ...deps(), platform: {} as CommsPlatform })
+  async function recorded(): Promise<number> {
+    const stored = await seal(plain())
+    return db.transaction(() => stored.record('identity', null, NOW))()
+  }
+
+  it('say a stored file that is gone is missing, in the same words, when it is opened or shown', async () => {
+    const id = await recorded()
+    rmSync(inStore('CL0041', 'Passport.pdf'))
+    const words = '“Passport.pdf” is missing from the documents folder. It may have been moved or deleted outside the app.'
+    expect(await refusal(openDocument(db, staff, { id }, own()))).toEqual({ code: 'not_found', message: words })
+    expect(await refusal(showDocumentInFolder(db, staff, { id }, own()))).toEqual({ code: 'not_found', message: words })
+  })
+
+  it('delete a document’s record even when the disk won’t let its file go', async () => {
+    const id = await recorded()
+    disk.keeps = inStore('CL0041', 'Passport.pdf')
+    expect(() => deleteDocument(db, partner, { id }, own(), NOW)).not.toThrow()
+    expect(documents()).toEqual([])
+    expect(storeHolds()).toEqual(['CL0041/Passport.pdf'])
+
+    disk.keeps = null
+    const second = await recorded()
+    deleteDocument(db, partner, { id: second }, own(), NOW)
+    expect(storeHolds()).toEqual(['CL0041/Passport.pdf'])
   })
 })

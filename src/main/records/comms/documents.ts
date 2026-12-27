@@ -44,21 +44,25 @@
  *              its folder is made durable. Nothing is recorded until the
  *              files domain writes the record inside its own change, so the
  *              document and the file's record in the index are written
- *              together (storeSealedFile()). This file stays the one writer
- *              of the documents table
+ *              together (storeSealedFile()). Unsealing is the same the
+ *              other way (releaseSealedFile()): the document is written out
+ *              plain where the files domain says and read back, its record
+ *              is removed inside that domain's change, and the encrypted
+ *              file goes last. This file stays the one writer of the
+ *              documents table
  *
  * Owned by the comms domain.
  */
 import { randomBytes } from 'node:crypto'
-import { chmodSync, copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs'
-import { open } from 'node:fs/promises'
+import { chmodSync, copyFileSync, createReadStream, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { open, unlink } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, dirname, extname, isAbsolute, join, relative, resolve } from 'node:path'
 import type { AddDocumentsResult, ClientDocument, ClientDocuments, DocumentCategory, OpenDocumentResult } from '@shared/contracts/comms'
 import { DOCUMENT_CATEGORIES, DOCUMENT_CATEGORY_LABELS, MAX_DOCUMENT_BYTES } from '@shared/domain/comms'
 import { roleAtLeast, type Actor } from '@shared/domain/roles'
 import { assertClientAccess, requirePartnerToDelete } from '../../access/policy'
-import { decryptFile, documentKeys, encryptFile, isStoredDocument, sealBuffer, type ContentKeys } from '../../backup/crypto'
+import { BackupCryptoError, decryptFile, documentKeys, encryptFile, hashFile, isStoredDocument, sealBuffer, type ContentKeys } from '../../backup/crypto'
 import { backupEnvironment } from '../../backup/environment'
 import type { Db } from '../../db/connection'
 import { UserFacingError, conflict, invalid, notFound } from '../../ipc/errors'
@@ -334,8 +338,20 @@ function rowOf(db: Db, id: number): DocRow {
   return row
 }
 
+/** The words for a stored file that is not where its record says. */
+const missingWords = (fileName: string): string => `“${fileName}” is missing from the documents folder. It may have been moved or deleted outside the app.`
+
+/** Removes a stored file if the disk lets it go. One that stays is no longer recorded, and is tidied by hand. */
+function removeIfLetGo(path: string): void {
+  try {
+    removeWithRetry(path)
+  } catch {
+    /* stays */
+  }
+}
+
 /** The stored document, if the person may see it and its file is still inside the documents folder. */
-function documentFor(db: Db, actor: Actor, id: number, deps: DocumentDeps): { row: DocRow; path: string } {
+function documentFor(db: Db, actor: Actor, id: number, deps: Pick<DocumentDeps, 'documentsRoot'>): { row: DocRow; path: string } {
   const row = rowOf(db, id)
   assertClientAccess(db, actor, row.client_id)
   const path = absolutePath(deps.documentsRoot, row.rel_path)
@@ -389,8 +405,8 @@ function whyNotStored(source: string, dataRoot: string): string | null {
 /** Where a new stored file goes. */
 type Destination = ReturnType<typeof destinationFor>
 
-/** Makes a folder's own list of names durable, where the system lets a folder be synced. Windows doesn't, and keeps a journal of its own. */
-async function syncFolder(dir: string): Promise<void> {
+/** Makes a folder's own list of names durable, where the system lets a folder be synced. Windows doesn't, and keeps a journal of its own. Never fails. */
+export async function syncFolder(dir: string): Promise<void> {
   try {
     const folder = await open(dir, 'r')
     try {
@@ -594,20 +610,82 @@ export async function storeSealedFile(db: Db, actor: Actor, file: { clientId: nu
     sha256: read.sha256 as string,
     sizeBytes: read.bytes,
     record: (category, note, now) => recordStored(db, actor, client, dest, { category: oneOf(category, DOCUMENT_CATEGORIES, 'category', 'The category'), sizeBytes: read.bytes, note }, now),
-    discard: () => {
+    discard: () => removeIfLetGo(dest.absolute)
+  }
+}
+
+/** A stored document about to leave the store, and the three steps that take it out, in the order they are taken. */
+export interface SealedToRelease {
+  fileName: string
+  category: DocumentCategory
+  note: string | null
+  sizeBytes: number
+  /** Writes the document out plain to `target`, which must not exist yet; syncs it, reads it back, and holds it to what was written and to the size on record. A failure leaves nothing there. */
+  writeTo(target: string): Promise<{ sha256: string; bytes: number }>
+  /** Removes the document's record, with its audit entry. For the change that makes the file's own record a present file's again: a record that still names the document goes with it. */
+  release(now: Date): void
+  /** Removes the stored file, once that change is made. One the disk won't let go stays, unrecorded. */
+  discard(): void
+}
+
+/**
+ * A stored document to be put back in a client's folder as a plain file
+ * (unsealing, 08 §5.5), for someone who may see its client. Who may unseal,
+ * and where the plain file goes, are the files domain's to settle. The call
+ * itself changes nothing.
+ */
+export function releaseSealedFile(db: Db, actor: Actor, id: number, deps: Pick<DocumentDeps, 'documentsRoot'>): SealedToRelease {
+  const { row, path } = documentFor(db, actor, id, deps)
+  const damaged = (): UserFacingError => conflict(`“${row.file_name}” couldn’t be taken out of the encrypted store: the stored file has been changed or damaged outside the app.`)
+  return {
+    fileName: row.file_name,
+    category: row.category,
+    note: row.note,
+    sizeBytes: row.size_bytes,
+    async writeTo(target) {
+      if (!existsSync(path)) throw notFound(missingWords(row.file_name))
+      const encrypted = await isEncryptedAtRest(path)
+      const keys = encrypted ? atRestKeys(db) : null
+      if (encrypted && !keys) throw new UserFacingError('unavailable', KEY_UNREADABLE)
+      // A name that is taken is refused here, before anything of this call's is there to remove.
+      const out = await open(target, 'wx')
       try {
-        removeWithRetry(dest.absolute)
-      } catch {
-        /* already gone */
+        let written: { sha256: string; bytes: number }
+        try {
+          if (keys) {
+            written = await decryptFile(keys, 'stored', path, async (plain) => {
+              await out.write(plain)
+            })
+          } else {
+            // A file stored plain, while the database had no key, is the document as it is.
+            await out.writeFile(createReadStream(path))
+            written = await hashFile(path)
+          }
+          await out.sync()
+        } finally {
+          await out.close()
+        }
+        const back = await hashFile(target)
+        if (back.sha256 !== written.sha256 || back.bytes !== written.bytes || written.bytes !== row.size_bytes) throw damaged()
+        return written
+      } catch (err) {
+        await unlink(target).catch(() => undefined)
+        throw err instanceof BackupCryptoError ? damaged() : err
       }
-    }
+    },
+    release(now) {
+      if (db.prepare('DELETE FROM documents WHERE id = ?').run(id).changes !== 1) throw notFound('That document no longer exists.')
+      const summary = `Took the document “${row.file_name}” out of the encrypted store for ${row.client_name}`
+      auditChange(db, actor, { action: 'documents.release', entity: 'document', entityId: id, clientId: row.client_id, summary, before: row as unknown as Row }, now)
+    },
+    discard: () => removeIfLetGo(path)
   }
 }
 
 export async function openDocument(db: Db, actor: Actor, req: unknown, deps: DocumentDeps): Promise<OpenDocumentResult> {
   const id = requiredId(record(req).id, 'id', 'The document')
   const { row, path } = documentFor(db, actor, id, deps)
-  if (!existsSync(path)) throw new UserFacingError('not_found', `“${row.file_name}” is missing from the documents folder. It may have been moved or deleted outside the app.`)
+  if (!existsSync(path)) throw notFound(missingWords(row.file_name))
   const readable = await readableCopy(db, row, path)
   if (!opensDirectly(readable)) {
     await deps.platform.showInFolder(readable)
@@ -621,7 +699,7 @@ export async function openDocument(db: Db, actor: Actor, req: unknown, deps: Doc
 export async function showDocumentInFolder(db: Db, actor: Actor, req: unknown, deps: DocumentDeps): Promise<void> {
   const id = requiredId(record(req).id, 'id', 'The document')
   const { row, path } = documentFor(db, actor, id, deps)
-  if (!existsSync(path)) throw new UserFacingError('not_found', `“${row.file_name}” is missing from the documents folder. It may have been moved or deleted outside the app.`)
+  if (!existsSync(path)) throw notFound(missingWords(row.file_name))
   // The stored file is encrypted, so the person is shown its readable copy.
   await deps.platform.showInFolder(await readableCopy(db, row, path))
 }
@@ -691,13 +769,7 @@ export function deleteDocument(db: Db, actor: Actor, req: unknown, deps: Documen
     db.prepare('DELETE FROM documents WHERE id = ?').run(id)
     auditChange(db, actor, { action: 'documents.delete', entity: 'document', entityId: id, clientId: before.client_id, summary: `Deleted the document “${before.file_name}” for ${before.client_name}`, before: before as unknown as Row }, now)
   })()
-  if (isInside(deps.documentsRoot, path) && existsSync(path)) {
-    try {
-      removeWithRetry(path)
-    } catch {
-      // The record is gone; a file that stays behind is tidied by hand.
-    }
-  }
+  if (isInside(deps.documentsRoot, path) && existsSync(path)) removeIfLetGo(path)
 }
 
 /** How many documents are held for a client (the clients domain's delete check). */
