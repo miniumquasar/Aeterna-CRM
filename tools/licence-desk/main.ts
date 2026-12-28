@@ -1,0 +1,142 @@
+/**
+ * AETERNA Licence Desk: the vendor's licence tool in a window
+ * (docs/04_TRD.md §12.9). For Bitopi only; it never ships inside AETERNA CRM
+ * and shares no folder with it.
+ *
+ * This file is the Electron side and nothing more: one hardened window, the
+ * licensing folder, and the handlers of contract.ts's channels, each of which
+ * hands its work to service.ts. A passphrase arrives with one request, goes
+ * to the service for that call and is held in no variable here.
+ *
+ *   the licensing folder   LICENCE_HOME, else the folder last chosen in the
+ *                          window, else ~/.aeterna-licensing (the commands'
+ *                          own folder, so both share one register)
+ *   the Desk's own data    one settings file holding that path, in the Desk's
+ *                          own user-data folder (LICENCE_DESK_DATA moves it,
+ *                          for the end-to-end run)
+ */
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { homedir } from 'node:os'
+import { join, resolve } from 'node:path'
+import { BrowserWindow, Menu, app, clipboard, dialog, ipcMain, session, shell, type IpcMainInvokeEvent } from 'electron'
+import { todayInLondon } from '../../src/shared/domain/dates'
+import { CHANNELS, type DeskStatus, type LicenceList, type RunRequest, type RunResult } from './contract'
+import { deskStatus, licenceRows, runAction, saveTrustFile } from './service'
+
+const NAME = 'AETERNA Licence Desk'
+const SETTINGS_FILE = 'licence-desk.json'
+/** The longest text the window may put on the clipboard: an HMRC block's message is a few thousand characters. */
+const MAX_COPY = 20_000
+
+// Its own name and data folder, set before anything reads them: run from source, Electron would otherwise use the app's.
+app.setName(NAME)
+app.setPath('userData', process.env.LICENCE_DESK_DATA ? resolve(process.env.LICENCE_DESK_DATA) : join(app.getPath('appData'), NAME))
+
+let win: BrowserWindow | null = null
+
+const settingsPath = (): string => join(app.getPath('userData'), SETTINGS_FILE)
+
+/** The folder last chosen in the window, if the settings file names one. */
+function chosenFolder(): string | null {
+  try {
+    const saved = JSON.parse(readFileSync(settingsPath(), 'utf8')) as { home?: unknown }
+    return typeof saved.home === 'string' && saved.home ? saved.home : null
+  } catch {
+    return null
+  }
+}
+
+let home = resolve(process.env.LICENCE_HOME || chosenFolder() || join(homedir(), '.aeterna-licensing'))
+
+function rememberFolder(folder: string): void {
+  home = resolve(folder)
+  mkdirSync(app.getPath('userData'), { recursive: true })
+  writeFileSync(settingsPath(), `${JSON.stringify({ home }, null, 2)}\n`)
+}
+
+const status = (): DeskStatus => deskStatus(home, app.getVersion())
+
+/** Registers a channel that answers only the Desk's own window. */
+function handle<A extends unknown[], R>(channel: string, fn: (...args: A) => R | Promise<R>): void {
+  ipcMain.handle(channel, (event: IpcMainInvokeEvent, ...args: unknown[]) => {
+    if (!win || event.senderFrame !== win.webContents.mainFrame) throw new Error('Not the Licence Desk’s window.')
+    return fn(...(args as A))
+  })
+}
+
+function registerHandlers(): void {
+  handle(CHANNELS.status, status)
+  handle(CHANNELS.licences, (): LicenceList => licenceRows(home, todayInLondon(new Date())))
+  handle(CHANNELS.run, (request: RunRequest): Promise<RunResult> => runAction(home, request))
+  handle(CHANNELS.chooseFolder, async (): Promise<DeskStatus | null> => {
+    if (!win) return null
+    const picked = await dialog.showOpenDialog(win, { title: 'Choose the licensing folder', defaultPath: home, properties: ['openDirectory', 'createDirectory'] })
+    if (picked.canceled || !picked.filePaths[0]) return null
+    rememberFolder(picked.filePaths[0])
+    return status()
+  })
+  handle(CHANNELS.saveTrustFile, async (): Promise<RunResult | null> => {
+    if (!win) return null
+    const picked = await dialog.showSaveDialog(win, { title: 'Save the trust file', defaultPath: 'public-keys.ts', filters: [{ name: 'TypeScript', extensions: ['ts'] }] })
+    return picked.canceled || !picked.filePath ? null : saveTrustFile(home, picked.filePath)
+  })
+  handle(CHANNELS.copy, (text: unknown): void => {
+    if (typeof text === 'string') clipboard.writeText(text.slice(0, MAX_COPY))
+  })
+  handle(CHANNELS.openFolder, async (): Promise<void> => {
+    if (existsSync(home)) await shell.openPath(home)
+  })
+}
+
+function createWindow(): void {
+  win = new BrowserWindow({
+    width: 1120,
+    height: 780,
+    minWidth: 900,
+    minHeight: 600,
+    show: false,
+    title: NAME,
+    autoHideMenuBar: true,
+    webPreferences: {
+      preload: join(__dirname, '../preload/index.cjs'),
+      sandbox: true,
+      contextIsolation: true,
+      nodeIntegration: false,
+      webSecurity: true,
+      spellcheck: false,
+      devTools: !app.isPackaged
+    }
+  })
+  const contents = win.webContents
+  contents.setWindowOpenHandler(() => ({ action: 'deny' }))
+  contents.on('will-navigate', (event) => event.preventDefault())
+  contents.on('will-attach-webview', (event) => event.preventDefault())
+  win.once('ready-to-show', () => win?.show())
+  win.on('closed', () => {
+    win = null
+  })
+  // electron-vite dev serves the page; a built Desk loads its own file.
+  const devUrl = app.isPackaged ? undefined : process.env.ELECTRON_RENDERER_URL
+  if (devUrl) void win.loadURL(devUrl)
+  else void win.loadFile(join(__dirname, '../renderer/index.html'))
+}
+
+if (!app.requestSingleInstanceLock()) {
+  app.quit()
+} else {
+  app.on('second-instance', () => {
+    if (!win) return
+    if (win.isMinimized()) win.restore()
+    win.focus()
+  })
+  app.on('window-all-closed', () => app.quit())
+  void app.whenReady().then(() => {
+    // The page asks for nothing: no camera, no notifications, no downloads.
+    session.defaultSession.setPermissionRequestHandler((_contents, _permission, callback) => callback(false))
+    session.defaultSession.setPermissionCheckHandler(() => false)
+    // A Mac needs its menu for Quit and for copy and paste by keyboard; elsewhere the Desk has no menu bar.
+    Menu.setApplicationMenu(process.platform === 'darwin' ? Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }, { role: 'windowMenu' }]) : null)
+    registerHandlers()
+    createWindow()
+  })
+}
