@@ -13,8 +13,9 @@
     "scripts/**/*.ts",
     "tests/**/*.ts",
     "electron.vite.config.ts",
+    "electron.vite.desk.config.ts",
     "vitest.config.ts",
     "tailwind.config.ts"
   ],
-  "exclude": ["tests/renderer/**", "src/preload/index.d.ts"]
+  "exclude": ["tests/renderer/**", "src/preload/index.d.ts", "tools/licence-desk/renderer/**"]
 }
