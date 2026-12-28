@@ -9661,6 +9661,16 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Branch: `feat/licence-desk`
   - Commit: `feat(tools): take a licence number as the list writes it in the Licence Desk`
   - Note: *(29 Dec 2026)* Built: `tools/licence-desk/service.ts` (in a field named `serial`, text of one or two digits, a slash and digits is sent as `--serial N --key-id K`), `tools/licence-desk/contract.ts` (every *Licence number* box's help says to write it as the list shows it, with the signing key first when two keys have issued the same number) and `tests/tools/licence-desk-service.test.ts` (one new case, 16 in the file): with number 1 under signing keys 0 and 1 the list reads `1/000001` and `000001`; *Send a key again* with `1` passes on the tool's "More than one signing key issued serial 1: add --key-id.", with `0/000001` gives key 0's key, with `1/000001` and ` 1/1 ` key 1's; `1/`, `/1`, `100/1` and `1/x` go to the tool unchanged and are refused by it; a reference written `12/2027` stays a reference; *Withdraw* with `1/1` withdraws key 1's licence only. Wrong edits, each restored, 3 of 3 refused (the third, `K/N` read in every field, only after the reference's case was added). A renewal asked for with `K/N` is signed with key K, the licence's own, which is the tool's reading of `--key-id` (P4.34a). Gates on b135d68: typecheck and lint pass, and the commit's hook ran the related tests; the *Full check* is the branch's, at its merge.
+
+- [ ] P4.36c Give a Desk run from source a version it can say, and write its dates the British way
+  - Why: found by P4.40's look at the built window (29 Dec 2026). Started from source, Electron has no package of the Desk's to read, so the footer says "Version 0.0"; and the *First day covered* box is the system's own date box, which writes the day and month in the system's order (month first on a PC set up for the United States), while the app and every date the tool prints are British.
+  - Files: `tools/licence-desk/main.ts`
+  - Depends on: P4.36b
+  - Change: the version is the packed Desk's own, and "from source" when it isn't packed; the Desk starts Chromium in `en-GB`, so its date box reads day, month, year whatever the system's language is.
+  - Acceptance: the built Desk run from source says "Version from source." and its date box's hint is `dd/mm/yyyy` (seen in P4.42's run); nothing else in `main.ts` changes.
+  - Verify: `npm run typecheck`; `npm run lint`; the build
+  - Branch: `feat/licence-desk`
+  - Commit: `fix(tools): a version for a Licence Desk run from source, and British dates in its date box`
 - [x] P4.37 The window's state: one module for the bridge and one hook — 1dcc586
   - Why: OD-164; `CLAUDE.md` *State Separation*: the window's components stay visual, so its calls and its state live in a hook.
   - Files: `tools/licence-desk/renderer/src/desk.ts` (new), `tools/licence-desk/renderer/src/useDesk.ts` (new), `tests/renderer/licence-desk/use-desk.test.tsx` (new)
@@ -9705,6 +9715,16 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Commit: `feat(tools): the Licence Desk window's frame and container`
   - Note: *(29 Dec 2026)* Built: `tools/licence-desk/renderer/src/DeskView.tsx`, `tools/licence-desk/renderer/src/App.tsx` and `tests/renderer/licence-desk/desk-view.test.tsx`. `DeskView` spells the model out as its own props (a presenter imports no hook, a type from one included), draws a `header` (the Desk's name; the folder's path in a `code` element, **Change folder…**, **Open folder**; `signingKeyLine`; an `alert` when the register can't be trusted), a `nav` named *Pages* with one button per page (*Licences*, then the ten actions in the contract's order, *Signing key* set a little apart), one `main` holding `LicencesView` or `ActionFormView`, and a `footer` with the version and "For Bitopi only: this tool is never given to a firm." `App` is `<DeskView {...useDesk()} />`. Tested, 8 cases: the pages are buttons inside the nav, in order, with only the open one `aria-current="page"`, and a press opens that page; the folder's whole path, the two folder buttons, the signing key's line and the version; the line for no key, one key, two and three ("New keys are signed with 4."); the register's warning, and "Reading the licensing folder…" before the folder is known; on *Licences* a row's three buttons, the find box and **Issue the first licence** are handed on; on an action the form's changes and its button are handed on, with one `main`; and `App` with a stand-in bridge opens on the list when the folder has a signing key (a row's **Renew** then opens *Renew* with the number filled in) and on *Signing key* when it has none. Wrong edits of `DeskView.tsx`, each restored, 13 of 13 refused. ui-consistency: as P4.38's note says (a new, separate app with no family; the author checked its own work). Gates on 18e9f0b: typecheck and lint pass, and the commit's hook ran the related tests; the *Full check* is the branch's, at its merge.
 
+
+- [ ] P4.39a Bring a new result into view
+  - Why: found by P4.40's look at the built window (29 Dec 2026). The result is drawn under the form's button. On *New licence* the form is taller than the window, so after **Issue licence** the key, or the reason for a refusal, is below the fold and nothing on screen changes but the button's words; a person would think nothing had happened, and might press again.
+  - Files: `tools/licence-desk/renderer/src/App.tsx`, `tools/licence-desk/renderer/src/ActionFormView.tsx`, `tests/renderer/licence-desk/desk-view.test.tsx`
+  - Depends on: P4.39
+  - Change: the result's panel has an id, and `App`, the container, scrolls it into view each time a new result arrives (smoothly, or at once under *Reduce motion*). `ActionFormView` stays a presenter: it gains the id and nothing else.
+  - Acceptance: with a stand-in bridge, sending an action scrolls the result's panel into view once; typing in the form afterwards, or copying, scrolls nothing; opening another page and coming back scrolls nothing; a refusal is scrolled to as a result is.
+  - Verify: `npm run typecheck`; `npm run lint`; `npm test -- tests/renderer/licence-desk`
+  - Branch: `feat/licence-desk`
+  - Commit: `fix(tools): bring a new result into view in the Licence Desk`
 - [x] P4.40 The window's page, entry and styles — 13ed686
   - Why: OD-164; `03_UI_Spec.md` §4 (the app's palette and type): the Desk is Bitopi's own tool for AETERNA CRM and uses the app's tokens, not colours of its own.
   - Files: `tools/licence-desk/renderer/index.html` (new), `tools/licence-desk/renderer/src/main.tsx` (new), `tools/licence-desk/renderer/src/styles.css` (new)
