@@ -83,17 +83,20 @@ function FieldBox({ action, field, value, onValue }: { action: Action; field: Fi
   )
 }
 
+/** The result panel's id: App.tsx brings the panel into view when a new result arrives. */
+export const RESULT_ID = 'action-result'
+
 function ResultPanel({ result, copied, onCopy }: Pick<ActionFormProps, 'copied' | 'onCopy'> & { result: RunResult }): JSX.Element {
   if (!result.ok) {
     return (
-      <div className="result refused" role="alert">
+      <div id={RESULT_ID} className="result refused" role="alert">
         <h2>Not done</h2>
         <p className="lines">{result.error}</p>
       </div>
     )
   }
   return (
-    <div className="result done" role="status">
+    <div id={RESULT_ID} className="result done" role="status">
       <h2>Result</h2>
       <p className="lines">{result.summary}</p>
       {result.message ? (

@@ -159,6 +159,41 @@ describe('App', () => {
     expect((screen.getByLabelText('Licence number') as HTMLInputElement).value).toBe('1')
   })
 
+  it('brings each new result into view once, and moves nothing for typing, copying or a change of page', async () => {
+    const fake = bridge([0])
+    const issued = { ok: true as const, output: 'o', summary: 'Licence 000001 for Made Up Ltd', message: 'm\n\nAAAA', key: 'AAAA' }
+    vi.mocked(fake.run).mockResolvedValueOnce(issued).mockResolvedValueOnce({ ok: false, error: 'There is no licence 9 in the register.' })
+    const seen: Array<[string, ScrollIntoViewOptions]> = []
+    Element.prototype.scrollIntoView = function (this: Element, options?: boolean | ScrollIntoViewOptions) {
+      seen.push([this.id, options as ScrollIntoViewOptions])
+    }
+    try {
+      render(<App />)
+      await waitFor(() => expect(screen.getByRole('table')).toBeTruthy())
+      fireEvent.click(screen.getByRole('button', { name: 'Send 000001, Made Up Ltd again' }))
+      expect(seen).toEqual([])
+
+      fireEvent.click(screen.getByRole('button', { name: 'Show key' }))
+      await waitFor(() => expect(screen.getByRole('status')).toBeTruthy())
+      expect(seen).toEqual([['action-result', { block: 'start', behavior: 'smooth' }]])
+
+      fireEvent.change(screen.getByLabelText('Licence number'), { target: { value: '9' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Copy key' }))
+      await waitFor(() => expect(screen.getByText('Key copied.')).toBeTruthy())
+      fireEvent.click(within(screen.getByRole('navigation')).getByRole('button', { name: 'Licences' }))
+      fireEvent.click(within(screen.getByRole('navigation')).getByRole('button', { name: 'Send a key again' }))
+      expect(screen.getByRole('status')).toBeTruthy()
+      expect(seen).toHaveLength(1)
+
+      // A refusal is a new result too.
+      fireEvent.click(screen.getByRole('button', { name: 'Show key' }))
+      await waitFor(() => expect(screen.getByRole('alert')).toBeTruthy())
+      expect(seen.map(([id]) => id)).toEqual(['action-result', 'action-result'])
+    } finally {
+      delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView
+    }
+  })
+
   it('opens on Signing key and says what to do first when the folder has none', async () => {
     bridge([])
     render(<App />)
