@@ -130,20 +130,23 @@ function argumentsFor(action: Action, home: string, values: RunRequest['values']
   return [action.command, ...unnamed, '--home', home, ...named]
 }
 
+/** A secret as typed; anything that isn't text counts as not typed (the handler passes on whatever the window sent). */
+const typed = (value: unknown): string => (typeof value === 'string' ? value : '')
+
 /** What the tool is to read in place of asking, or the reason a secret is refused. */
 function secretsFor(action: Action, request: RunRequest): Record<string, string> | string {
   if (action.secret === 'none') return {}
-  const passphrase = request.passphrase ?? ''
+  const passphrase = typed(request.passphrase)
   if (action.secret === 'new-passphrase') {
     if (passphrase.length < MIN_PASSPHRASE) return `Choose a passphrase of ${MIN_PASSPHRASE} or more characters. Nothing was created.`
-    if (request.passphraseAgain !== passphrase) return 'The two passphrases didn’t match. Nothing was created.'
+    if (typed(request.passphraseAgain) !== passphrase) return 'The two passphrases didn’t match. Nothing was created.'
     return { LICENCE_PASSPHRASE: passphrase }
   }
   if (!passphrase) return 'Type the signing key’s passphrase.'
   if (action.secret === 'passphrase') return { LICENCE_PASSPHRASE: passphrase }
-  const secret = (request.hmrcSecret ?? '').trim()
+  const secret = typed(request.hmrcSecret).trim()
   if (!secret) return 'Type the production client secret from the HMRC Developer Hub.'
-  if ((request.hmrcSecretAgain ?? '').trim() !== secret) return 'The two secrets didn’t match. Nothing was issued.'
+  if (typed(request.hmrcSecretAgain).trim() !== secret) return 'The two secrets didn’t match. Nothing was issued.'
   return { LICENCE_PASSPHRASE: passphrase, HMRC_PRODUCTION_SECRET: secret }
 }
 

@@ -210,6 +210,23 @@ describe('the Licence Desk: what it refuses', () => {
     expect(registerOf(home)).toHaveLength(1)
   })
 
+  it('takes a secret that isn’t text as not typed', async () => {
+    const home = await folderWithKey()
+    printed(await run(home, { action: 'issue', values: { firm: 'Made Up Ltd' }, passphrase: PASSPHRASE }))
+    const notText: unknown[] = [123456789012, { length: 20 }, [PASSPHRASE], true, null]
+    for (const value of notText) {
+      const as = value as never
+      expect(reason(await run(home, { action: 'renew', values: { serial: '1' }, passphrase: as }))).toBe('Type the signing key’s passphrase.')
+      expect(reason(await run(newFolder(), { action: 'setup', values: {}, passphrase: as, passphraseAgain: as }))).toMatch(/12 or more characters/)
+      expect(reason(await run(home, { action: 'setup', values: { 'key-id': '1' }, passphrase: PASSPHRASE, passphraseAgain: as }))).toBe('The two passphrases didn’t match. Nothing was created.')
+      const block = { action: 'hmrc-block', values: { serial: '1', generation: '1' }, passphrase: PASSPHRASE } as const
+      expect(reason(await run(home, { ...block, hmrcSecret: as, hmrcSecretAgain: as }))).toMatch(/Type the production client secret/)
+      expect(reason(await run(home, { ...block, hmrcSecret: 'a-made-up-client-secret', hmrcSecretAgain: as }))).toBe('The two secrets didn’t match. Nothing was issued.')
+    }
+    expect(registerOf(home)).toHaveLength(1)
+    expect(readdirSync(home).filter((f) => f.startsWith('signing-key-'))).toEqual(['signing-key-0.json'])
+  })
+
   it('refuses a value the tool would read as an option, and a field or action it doesn’t have', async () => {
     const home = await folderWithKey()
     for (const firm of ['--dev', '--new-account', '--home /tmp/elsewhere', '  --dev']) {
