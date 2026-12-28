@@ -31,6 +31,8 @@ const MAX_COPY = 20_000
 // Its own name and data folder, set before anything reads them: run from source, Electron would otherwise use the app's.
 app.setName(NAME)
 app.setPath('userData', process.env.LICENCE_DESK_DATA ? resolve(process.env.LICENCE_DESK_DATA) : join(app.getPath('appData'), NAME))
+// British dates in the page's own date box (day, month, year), whatever the system's language: the app's and the tool's are.
+app.commandLine.appendSwitch('lang', 'en-GB')
 
 let win: BrowserWindow | null = null
 
@@ -54,7 +56,10 @@ function rememberFolder(folder: string): void {
   writeFileSync(settingsPath(), `${JSON.stringify({ home }, null, 2)}\n`)
 }
 
-const status = (): DeskStatus => deskStatus(home, app.getVersion())
+/** The packed Desk's own version; run from source there is no package of the Desk's to read one from. */
+const version = (): string => (app.isPackaged ? app.getVersion() : 'from source')
+
+const status = (): DeskStatus => deskStatus(home, version())
 
 /** Registers a channel that answers only the Desk's own window. */
 function handle<A extends unknown[], R>(channel: string, fn: (...args: A) => R | Promise<R>): void {
