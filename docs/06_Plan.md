@@ -9614,6 +9614,16 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Commit: `chore(tools): check the Licence Desk's window as window code`
   - Note: *(29 Dec 2026)* Built: `tsconfig.node.json` (the Desk's window folder left out; `electron.vite.desk.config.ts` named beside the app's build config), `tsconfig.web.json` (takes `tools/licence-desk/renderer/src/**/*.ts` and `.tsx`) and `eslint.config.mjs` (a `deskWindow` constant; the Node block ignores the folder; the renderer block and the jsx-a11y block take it; two new blocks: only `renderer/src/desk.ts` may name `window.desk`, and a `*View.tsx` there may import neither `desk` nor `useDesk` and may call no state or effect hook). The app's own blocks are otherwise as they were. Tried on two throwaway files in the folder, then removed, not committed: a `BadView.tsx` that imports `electron`, `node:fs` and `./desk`, calls `useState`, names `window.desk` and puts a click handler on a `div` got seven errors, one for each (two from jsx-a11y for the `div`). With the folder empty `npm run typecheck` and `npm run lint` pass, and `tests/tools/presenter-rule.test.ts` with `tests/tools/process-boundary.test.ts` pass (89 cases). Gates on ac0b24f: typecheck and lint pass (the commit's hook); the *Full check* is the branch's, at its merge.
 
+
+- [ ] P4.35a Let the window's TypeScript project see the Desk's contract
+  - Why: found by P4.37 (29 Dec 2026). `tsconfig.web.json` is a project that must list every file it reads, and P4.35 gave it the window's folder only. The window imports `tools/licence-desk/contract.ts`, which sits outside that folder (the main process reads it too), so `tsc -p tsconfig.web.json` stops with TS6307 at the window's first file.
+  - Files: `tsconfig.web.json`
+  - Depends on: P4.35
+  - Change: `tsconfig.web.json` also takes `tools/licence-desk/contract.ts`, as it takes `src/shared/**` for the app's window. Both projects then check that file, each with its own libraries, which is right: it must stand in Node and in the browser.
+  - Acceptance: `npm run typecheck` passes with a window file that imports the contract.
+  - Verify: `npm run typecheck`
+  - Branch: `feat/licence-desk`
+  - Commit: `chore(tools): let the window's TypeScript project see the Licence Desk's contract`
 - [x] P4.36 The Desk's main process, its bridge and its build — ef1afad
   - Why: OD-164; `04_TRD.md` §12.9, §9.8 (the same hardening as the app's window).
   - Files: `tools/licence-desk/main.ts` (new), `tools/licence-desk/preload.ts` (new), `electron.vite.desk.config.ts` (new)
