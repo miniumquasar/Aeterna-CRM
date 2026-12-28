@@ -16,7 +16,9 @@
  *                   and are kept nowhere
  *   the arguments   only the fields contract.ts lists for the action; a
  *                   value that starts with two dashes is refused, because
- *                   the tool would read it as an option
+ *                   the tool would read it as an option; a licence number
+ *                   written as the list writes it under a later signing
+ *                   key ("1/000012") is sent as the number and that key
  */
 import { existsSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
@@ -124,7 +126,10 @@ function argumentsFor(action: Action, home: string, values: RunRequest['values']
       continue
     }
     if (text.startsWith('--')) return `${field.label} can’t start with two dashes.`
-    if (field.kind === 'key') unnamed.push(text)
+    // A licence number as the list writes it under a later signing key, "1/000012": the key's number, then the licence's.
+    const underKey = field.name === 'serial' ? /^(\d{1,2})\/(\d+)$/.exec(text) : null
+    if (underKey) named.push('--serial', underKey[2], '--key-id', underKey[1])
+    else if (field.kind === 'key') unnamed.push(text)
     else named.push(`--${field.name}`, text)
   }
   return [action.command, ...unnamed, '--home', home, ...named]

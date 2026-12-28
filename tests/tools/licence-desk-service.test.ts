@@ -153,6 +153,37 @@ describe('the Licence Desk: one round through the tool', () => {
     expect(reason(await run(home, { action: 'replace', values: { serial: '1', firm: 'Made Up Two Ltd', 'key-id': '1' }, passphrase: PASSPHRASE }))).toMatch(/has no field called “key-id”/)
   })
 
+  it('takes a licence number as the list writes it, signing key included', async () => {
+    const home = await folderWithKey()
+    printed(await run(home, { action: 'issue', values: { firm: 'Made Up Ltd' }, passphrase: PASSPHRASE }))
+    printed(await run(home, { action: 'setup', values: { 'key-id': '1' }, passphrase: PASSPHRASE, passphraseAgain: PASSPHRASE }))
+    printed(await run(home, { action: 'issue', values: { firm: 'Another Made Up Ltd' }, passphrase: PASSPHRASE }))
+    const [underKey0, underKey1] = keysOf(home)
+    expect([underKey0.keyId, underKey0.serial, underKey1.keyId, underKey1.serial]).toEqual([0, 1, 1, 1])
+    const list = licenceRows(home, TODAY)
+    expect(list.ok && list.rows.map((r) => r.label)).toEqual(['1/000001', '000001'])
+
+    const show = (serial: string): Promise<RunResult> => run(home, { action: 'show', values: { serial } })
+    expect(reason(await show('1'))).toBe('More than one signing key issued serial 1: add --key-id.')
+    expect(await show('0/000001')).toMatchObject({ ok: true, key: underKey0.key })
+    expect(await show('1/000001')).toMatchObject({ ok: true, key: underKey1.key })
+    expect(await show(' 1/1 ')).toMatchObject({ ok: true, key: underKey1.key })
+    // Anything else is the tool's to refuse, unchanged.
+    for (const odd of ['1/', '/1', '100/1', '1/x']) expect(reason(await show(odd))).toMatch(/--serial is required/)
+
+    // Only a Licence number box is read that way: a reference written 12/2027 stays a reference.
+    printed(await run(home, { action: 'renew', values: { serial: '1/1', reference: '12/2027' }, passphrase: PASSPHRASE }))
+    expect(keysOf(home).at(-1)).toMatchObject({ keyId: 1, serial: 2, reference: '12/2027' })
+
+    printed(await run(home, { action: 'withdraw', values: { serial: '1/1', reason: 'issued in error' } }))
+    const after = licenceRows(home, TODAY)
+    expect(after.ok && after.rows.map((r) => [r.label, r.state])).toEqual([
+      ['1/000002', 'starts-later'],
+      ['1/000001', 'withdrawn'],
+      ['000001', 'current']
+    ])
+  })
+
   it('lists only the files the tool would take as signing keys', async () => {
     const home = await folderWithKey()
     for (const name of ['signing-key-15.json', 'signing-key-16.json', 'signing-key-x.json', 'signing-key-3.json.bak', 'notes.txt']) writeFileSync(join(home, name), '{}')

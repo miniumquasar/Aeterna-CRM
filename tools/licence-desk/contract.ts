@@ -45,7 +45,9 @@ export interface Action {
   changes: boolean
 }
 
-const SERIAL_HELP = 'The number of any of the firm’s licences, as the list shows it.'
+/** Said under every Licence number box: the list's own way of writing a number is taken (service.ts). */
+const AS_LISTED = 'Write it as the list shows it. If two signing keys have issued the same number, put the signing key first: 0/000012.'
+const SERIAL_HELP = `The number of any of the firm’s licences. ${AS_LISTED}`
 const TERM: Field = { name: 'term', label: 'Term', kind: 'text', required: false, help: 'Leave empty for 12 months. Or write, for example, 1y, 6m or 30d.' }
 const REFERENCE: Field = { name: 'reference', label: 'Reference', kind: 'text', required: false, help: 'An invoice number, say. It goes in the register.' }
 
@@ -91,7 +93,7 @@ export const ACTIONS: readonly Action[] = [
     title: 'Replace a licence under a new name',
     intro: 'For a firm that changes its name, or a practice that is sold. The new key covers the same dates, with no extra time, and the old key is withdrawn.',
     fields: [
-      { name: 'serial', label: 'Licence number', kind: 'number', required: true, help: 'The licence to replace, as the list shows it.' },
+      { name: 'serial', label: 'Licence number', kind: 'number', required: true, help: `The licence to replace. ${AS_LISTED}` },
       { name: 'firm', label: 'Firm’s new name', kind: 'text', required: true, help: 'Exactly as it should show in the app, on reports and on exports.' },
       REFERENCE
     ],
@@ -106,7 +108,7 @@ export const ACTIONS: readonly Action[] = [
     title: 'Withdraw a licence',
     intro: 'For a refund, or a key that leaked. The key stops working on the firm’s PCs once they install a release built with a trust file saved after this.',
     fields: [
-      { name: 'serial', label: 'Licence number', kind: 'number', required: true, help: 'The licence to withdraw, as the list shows it.' },
+      { name: 'serial', label: 'Licence number', kind: 'number', required: true, help: `The licence to withdraw. ${AS_LISTED}` },
       { name: 'reason', label: 'Reason', kind: 'text', required: true, help: 'Refund, leaked, issued in error. It goes in the register.' }
     ],
     secret: 'none',
@@ -132,7 +134,7 @@ export const ACTIONS: readonly Action[] = [
     intro: 'For a PC whose clock ran far ahead and has been put right. The key works on that PC only.',
     fields: [
       { name: 'machine', label: 'Machine code', kind: 'text', required: true, help: 'The code on the firm’s Licence screen, 14 characters, like ABCDE-FGHJK-MNPQ.' },
-      { name: 'serial', label: 'Licence number', kind: 'number', required: false, help: 'One of the firm’s licences, so that the register names the firm.' },
+      { name: 'serial', label: 'Licence number', kind: 'number', required: false, help: `One of the firm’s licences, so that the register names the firm. ${AS_LISTED}` },
       REFERENCE
     ],
     secret: 'passphrase',
@@ -146,7 +148,7 @@ export const ACTIONS: readonly Action[] = [
     title: 'Issue an HMRC block',
     intro: 'Seals the production HMRC client secret to one firm’s licence key. The secret is never kept: the register records only the licence and the generation.',
     fields: [
-      { name: 'serial', label: 'Licence number', kind: 'number', required: true, help: 'The licence the block goes with.' },
+      { name: 'serial', label: 'Licence number', kind: 'number', required: true, help: `The licence the block goes with. ${AS_LISTED}` },
       { name: 'generation', label: 'Generation', kind: 'number', required: true, help: '1 for the first secret. One more each time the secret is changed at the HMRC Developer Hub.' }
     ],
     secret: 'passphrase-and-hmrc-secret',
