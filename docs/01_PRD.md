@@ -245,6 +245,7 @@ Acceptance criteria:
 | US-LIC-02 | As a partner or manager, I want to paste the key from Bitopi's email, see what it covers, and enter it on every PC. |
 | US-LIC-03 | As a practice whose licence lapsed, I want to keep reading and exporting my records. |
 | US-LIC-04 | As the vendor, I want to issue, renew, replace and revoke keys offline, with a tamper-evident register. |
+| US-LIC-05 | As the vendor, I want to do that from a window on my own Windows PC or Mac, without a command line, with the same rules and the same register. *(Target: OD-164, P4.34 to P4.43.)* |
 
 Acceptance criteria: see §6 for the full licensing specification. In summary: `TRIAL_DAYS = 60`, `REMINDER_DAYS = 30`, `GRACE_DAYS = 3`, `LICENCE_PRICE_PENCE = 17_500`, `LICENCE_TERM_MONTHS = 12` (`src/shared/contracts/licence.ts:25-31`); keys checked offline with Ed25519 against `TRUSTED_KEYS` (`src/main/licence/public-keys.ts`); `licence.activate` and `licence.chooseTrial` stay open while read-only.
 
@@ -686,6 +687,8 @@ Every write channel is refused centrally with `read_only` unless flagged `allowW
 ### 6.5 Vendor operations
 
 `npm run licence -- <command>`: `init`, `issue`, `renew`, `replace`, `revoke`, `clock-reset`, `verify`, `show`, `list`, `trust-file --write` (`tools/licence-generator/README.md`). The register `register.jsonl` is hash-chained; the tool refuses to issue if it was edited. The sealed private key and its passphrase are kept offline and never committed (`CLAUDE.md`). The tool never ships in the app (`electron-builder.yml`, `files`).
+
+**Target (OD-164, 29 Dec 2026): the Licence Desk.** The same commands from a window: *AETERNA Licence Desk*, a separate small app for Bitopi only (`tools/licence-desk/`), for Windows (one portable `.exe`) and the Mac (Apple silicon). It reads and writes the same licensing folder as the commands, calls the same code, and so refuses what they refuse. One Desk issues keys for the Windows and the Mac versions alike. It is never put on a download page and never ships inside AETERNA CRM.
 
 ### 6.6 Release levels (the release plan)
 
