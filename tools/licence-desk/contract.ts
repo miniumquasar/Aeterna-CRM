@@ -207,8 +207,12 @@ export interface RunRequest {
   hmrcSecretAgain?: string
 }
 
-/** What the tool printed, with the message for the firm and the key picked out; or why nothing was done. */
-export type RunResult = { ok: true; output: string; message: string | null; key: string | null } | { ok: false; error: string }
+/**
+ * What the tool printed (`output`), with the message for the firm and the key
+ * picked out and `summary` the rest of it (all of it, when there is no
+ * message); or why nothing was done.
+ */
+export type RunResult = { ok: true; output: string; summary: string; message: string | null; key: string | null } | { ok: false; error: string }
 
 export interface DeskStatus {
   /** The licensing folder: the signing keys and the register. */

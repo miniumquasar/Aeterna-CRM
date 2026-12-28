@@ -27,7 +27,7 @@ const row = (over: Partial<LicenceRow> = {}): LicenceRow => ({
   ...over
 })
 
-const issued: RunResult = { ok: true, output: 'Licence 000002 for Made Up Ltd', message: 'Your key\n\nAAAA-BBBB', key: 'AAAA-BBBB' }
+const issued: RunResult = { ok: true, output: 'Licence 000002 for Made Up Ltd', summary: 'Licence 000002 for Made Up Ltd', message: 'Your key\n\nAAAA-BBBB', key: 'AAAA-BBBB' }
 
 /** A stand-in bridge whose answers a test can change. */
 function bridge(over: Partial<DeskBridge> = {}) {
@@ -138,7 +138,7 @@ describe('useDesk: sending an action', () => {
   })
 
   it('keeps the fields of an action that changes nothing, and doesn’t read the list again', async () => {
-    const fake = bridge({ run: vi.fn(async (): Promise<RunResult> => ({ ok: true, output: 'Valid licence', message: null, key: null })) })
+    const fake = bridge({ run: vi.fn(async (): Promise<RunResult> => ({ ok: true, output: 'Valid licence', summary: 'Valid licence', message: null, key: null })) })
     const { result } = await opened()
     act(() => result.current.open('check'))
     act(() => result.current.setValue('key', 'AAAA-BBBB'))
@@ -170,7 +170,7 @@ describe('useDesk: sending an action', () => {
   })
 
   it('saves the trust file through its own call, and shows nothing when no place was chosen', async () => {
-    const saved: RunResult = { ok: true, output: 'Wrote /made-up/public-keys.ts', message: null, key: null }
+    const saved: RunResult = { ok: true, output: 'Wrote /made-up/public-keys.ts', summary: 'Wrote /made-up/public-keys.ts', message: null, key: null }
     const fake = bridge()
     const { result } = await opened()
     act(() => result.current.open('trust-file'))

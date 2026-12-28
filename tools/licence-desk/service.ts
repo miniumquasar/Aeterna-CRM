@@ -155,13 +155,18 @@ function secretsFor(action: Action, request: RunRequest): Record<string, string>
   return { LICENCE_PASSPHRASE: passphrase, HMRC_PRODUCTION_SECRET: secret }
 }
 
-/** The message for the firm inside what the tool printed, and the key it ends with (not for an HMRC block, whose message holds two). */
-function pickOut(action: Action, output: string): { message: string | null; key: string | null } {
+/**
+ * What the tool printed, in parts: the message for the firm, the key it ends
+ * with (not for an HMRC block, whose message holds two), and the summary,
+ * which is everything outside the message's block.
+ */
+function parts(action: Action | null, output: string): { summary: string; message: string | null; key: string | null } {
   const start = output.indexOf(MESSAGE_START)
   const end = output.indexOf(MESSAGE_END, start)
-  if (start < 0 || end < 0) return { message: null, key: null }
+  if (start < 0 || end < 0) return { summary: output, message: null, key: null }
   const message = output.slice(start + MESSAGE_START.length, end).trim()
-  return { message, key: action.id === 'hmrc-block' ? null : (message.split('\n').at(-1) ?? null) }
+  const summary = `${output.slice(0, start)}${output.slice(end + MESSAGE_END.length)}`.trim()
+  return { summary, message, key: action?.id === 'hmrc-block' ? null : (message.split('\n').at(-1) ?? null) }
 }
 
 async function runTool(argv: readonly string[], env: Record<string, string>, now?: () => Date): Promise<{ code: number; output: string }> {
@@ -189,7 +194,7 @@ export async function runAction(home: string, request: RunRequest, opts: { now?:
   try {
     const { code, output } = await runTool(argv, env, opts.now)
     // The tool prints its answer and returns 2 for a key or block that fails its check.
-    return code === 0 ? { ok: true, output, ...pickOut(action, output) } : fail(output || 'The licence tool refused that.')
+    return code === 0 ? { ok: true, output, ...parts(action, output) } : fail(output || 'The licence tool refused that.')
   } catch (err) {
     return refusal(err)
   }
@@ -200,7 +205,7 @@ export async function saveTrustFile(home: string, target: string): Promise<RunRe
   if (!target || target.startsWith('--')) return fail('Choose where to save the trust file.')
   try {
     const { output } = await runTool(['trust-file', '--home', home, '--write', target], {})
-    return { ok: true, output, message: null, key: null }
+    return { ok: true, output, ...parts(null, output) }
   } catch (err) {
     return refusal(err)
   }

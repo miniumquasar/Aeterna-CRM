@@ -184,6 +184,30 @@ describe('the Licence Desk: one round through the tool', () => {
     ])
   })
 
+  it('gives the summary apart from the message for the firm, and loses nothing but the two marker lines', async () => {
+    const home = await folderWithKey()
+    const issued = await run(home, { action: 'issue', values: { firm: 'Made Up Ltd' }, passphrase: PASSPHRASE })
+    const replaced = await run(home, { action: 'replace', values: { serial: '1', firm: 'Made Up Two Ltd' }, passphrase: PASSPHRASE })
+    const checked = await run(home, { action: 'check', values: { key: keysOf(home)[1].key } })
+    const withdrawn = await run(home, { action: 'withdraw', values: { serial: '2', reason: 'issued in error' } })
+    if (!issued.ok || !replaced.ok || !checked.ok || !withdrawn.ok) throw new Error('one of the four was refused')
+
+    expect(issued.summary).toMatch(/^Licence 000001 for Made Up Ltd · 12 months · covers /)
+    expect(replaced.summary).toMatch(/^Licence 000002 for Made Up Two Ltd/)
+    expect(replaced.summary).toContain('Replaces licence 000001: same dates, no extra time.')
+    for (const result of [issued, replaced]) {
+      expect(result.summary).not.toContain('---')
+      expect(result.summary).not.toContain(result.key)
+      const squashed = (text: string): string => text.replace(/\s+/g, '')
+      expect(squashed(`${result.summary}--- message for the firm ---${result.message}--- end ---`)).toBe(squashed(result.output))
+    }
+    expect(checked).toMatchObject({ summary: checked.output, message: null, key: null })
+    expect(withdrawn).toMatchObject({ summary: withdrawn.output, message: null, key: null })
+    const saved = await saveTrustFile(home, join(newFolder(), 'public-keys.ts'))
+    expect(saved).toMatchObject({ ok: true, message: null, key: null })
+    expect(saved.ok && saved.summary).toBe(saved.ok && saved.output)
+  })
+
   it('lists only the files the tool would take as signing keys', async () => {
     const home = await folderWithKey()
     for (const name of ['signing-key-15.json', 'signing-key-16.json', 'signing-key-x.json', 'signing-key-3.json.bak', 'notes.txt']) writeFileSync(join(home, name), '{}')
