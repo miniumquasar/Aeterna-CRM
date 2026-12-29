@@ -21,7 +21,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { BrowserWindow, Menu, app, clipboard, dialog, ipcMain, protocol, session, shell, type IpcMainInvokeEvent } from 'electron'
+import { BrowserWindow, Menu, app, clipboard, dialog, ipcMain, protocol, screen, session, shell, type IpcMainInvokeEvent } from 'electron'
 import { todayInLondon } from '../../src/shared/domain/dates'
 import { CHANNELS, type DeskStatus, type LicenceList, type RunRequest, type RunResult } from './contract'
 import { DESK_CONTENT_SECURITY_POLICY, DESK_PAGE_URL, DESK_SCHEME, answerFor, isDeskPage, pageFiles } from './page'
@@ -31,6 +31,10 @@ const NAME = 'AETERNA Licence Desk'
 const SETTINGS_FILE = 'licence-desk.json'
 /** The longest text the window may put on the clipboard: an HMRC block's message is a few thousand characters. */
 const MAX_COPY = 20_000
+/** The page's size as the window opens: wide enough for the list of licences with every row's buttons in view. */
+const OPENS_AT = { width: 1320, height: 800 }
+/** The least size the window can be dragged to. Below the opening width the list scrolls sideways. */
+const AT_LEAST = { width: 900, height: 600 }
 
 // Its own name and data folder, set before anything reads them: run from source, Electron would otherwise use the app's.
 app.setName(NAME)
@@ -120,11 +124,15 @@ function registerHandlers(): void {
 }
 
 function createWindow(): void {
+  // Never larger than the screen has room for: a small laptop gets a smaller window, not one that runs off its edge.
+  const room = screen.getPrimaryDisplay().workAreaSize
   win = new BrowserWindow({
-    width: 1120,
-    height: 780,
-    minWidth: 900,
-    minHeight: 600,
+    width: Math.max(AT_LEAST.width, Math.min(OPENS_AT.width, room.width)),
+    height: Math.max(AT_LEAST.height, Math.min(OPENS_AT.height, room.height)),
+    // The sizes are the page's own, so the frame's edges and title bar take nothing from it.
+    useContentSize: true,
+    minWidth: AT_LEAST.width,
+    minHeight: AT_LEAST.height,
     show: false,
     title: NAME,
     autoHideMenuBar: true,

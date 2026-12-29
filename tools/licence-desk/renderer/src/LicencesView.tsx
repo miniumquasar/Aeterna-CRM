@@ -33,7 +33,7 @@ function Row({ row, onRenew, onShow, onWithdraw }: { row: LicenceRow } & Pick<Li
     <tr className={row.state === 'withdrawn' ? 'withdrawn' : undefined}>
       <td className="mono">{row.label}</td>
       <th scope="row">{row.firm}</th>
-      <td>{row.covers}</td>
+      <td className="covers">{row.covers}</td>
       <td className="mono">{row.machineCode ?? 'Any'}</td>
       <td>{row.reference ?? ''}</td>
       <td>{row.state ? <span className={`state ${row.state}`}>{row.withdrawn ? `Withdrawn: ${row.withdrawn}` : STATE[row.state]}</span> : null}</td>

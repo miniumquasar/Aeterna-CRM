@@ -433,6 +433,17 @@ td {
   vertical-align: top;
 }
 
+/* The table's own edges are the page's: no padding outside its first and last columns. */
+th:first-child,
+td:first-child {
+  padding-left: 0;
+}
+
+th:last-child,
+td:last-child {
+  padding-right: 0;
+}
+
 thead th {
   color: rgb(var(--text-muted));
   font-weight: 500;
@@ -440,8 +451,19 @@ thead th {
 }
 
 tbody th {
-  min-width: 160px;
+  min-width: 144px;
   font-weight: 600;
+}
+
+/* A term is two dates: wide enough to hold "29 September 2026 to" on a line (139px, and the cell's padding is inside
+   its width), so it reads as two lines, not five. */
+td.covers {
+  min-width: 168px;
+}
+
+/* A licence's number and a computer's code are read as one piece, never broken at a dash. */
+tbody td.mono {
+  white-space: nowrap;
 }
 
 tr.withdrawn th,
