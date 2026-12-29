@@ -30,6 +30,28 @@ import type { ClientFoldersHeld, IndexEntry } from './file'
 import { keepFile, plainBackupError, type Fingerprints } from './keep'
 import { blobsIn } from './store'
 
+/** Set by the files domain while client folders are switched on; null otherwise, and a backup then says nothing of them. */
+let sourceFor: ((db: Db) => Promise<ClientFoldersSource>) | null = null
+
+/** Gives every backup the client folders' place, looked up as each is made; null takes it away. */
+export function setClientFoldersSource(source: ((db: Db) => Promise<ClientFoldersSource>) | null): void {
+  sourceFor = source
+}
+
+/** Where the client folders are for a backup of this database, asked as it is made; undefined while they are switched off. */
+export function clientFoldersFor(db: Db): (() => Promise<ClientFoldersSource>) | undefined {
+  const source = sourceFor
+  // Whatever goes wrong in finding them, the practice's database is still backed up, and the backup says it hasn't got them.
+  return source ? () => source(db).catch(() => ({ state: 'unreachable' })) : undefined
+}
+
+/** What the last backup lacks of the client folders, for those who look after backups; null when it lacks nothing, or they are switched off. */
+export function clientFoldersProblem(held: string): string | null {
+  if (!sourceFor) return null
+  if (held === 'unreachable') return 'The last backup doesn’t hold the client folders: their place couldn’t be reached.'
+  return held === 'no_room' ? 'The last backup doesn’t hold the client folders: there isn’t room for them on the backup folder’s drive.' : null
+}
+
 /** A file in the client folders, as the files domain lists it. */
 export interface ClientFolderFile {
   /** Its place in the folder they are kept in, with forward slashes ('CL0001 Alder Ltd/Tax/Return.pdf'). */

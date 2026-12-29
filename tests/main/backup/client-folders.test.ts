@@ -10,18 +10,20 @@ import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { keepClientFolders, ROOM_LEFT, type ClientFolderFile, type ClientFoldersSource } from '@main/backup/client-folders'
+import { keepClientFolders, ROOM_LEFT, setClientFoldersSource, type ClientFolderFile, type ClientFoldersSource } from '@main/backup/client-folders'
 import { checkWrittenBackup, makeBackup, type BackupMadeFile, type BackupProgress, type BackupSource } from '@main/backup/create'
 import { backupKeys, blobName, decryptFile } from '@main/backup/crypto'
+import { backupEnvironment, type BackupEnvironment } from '@main/backup/environment'
 import { blobsNeeded, readBackupHeader, readIndex, sealIndex, writeBackupFile, type BackupIndex } from '@main/backup/file'
 import type * as Keep from '@main/backup/keep'
 import { readFingerprints } from '@main/backup/keep'
 import { cleanUpStore } from '@main/backup/maintain'
 import { stageRestore, testBackup } from '@main/backup/restore'
+import { adoptStrayBackups, backupProblem, runAutomaticIfDue } from '@main/backup/service'
 import { blobPath, blobsIn, filesUnder, namedFor, storeFolderIn } from '@main/backup/store'
 import { keyFingerprint } from '@main/security/recovery-sheet'
 import { actorFor } from '../../helpers/db'
-import { cleanUp, KEY, practice, scratch, type Practice } from './helpers'
+import { cleanUp, KEY, kit, practice, scratch, type Kit, type Practice } from './helpers'
 
 /** Set for the one case whose backup folder's drive fills up as a file is put there. */
 const drive = vi.hoisted(() => ({ full: false }))
@@ -33,6 +35,7 @@ vi.mock('@main/backup/keep', async (actual) => {
 
 afterEach(() => {
   drive.full = false
+  setClientFoldersSource(null)
   cleanUp()
 })
 
@@ -263,6 +266,89 @@ describe('the list of backups', () => {
       ['unreachable', 0, 0, 0],
       ['included', 2, 20, 4]
     ])
+  })
+})
+
+describe('the backups the app makes', () => {
+  const DAY = 86_400_000
+  const environment = (k: Kit): BackupEnvironment => {
+    const found = backupEnvironment(k.p.db)
+    if (!found.ok) throw new Error(found.reason)
+    return found.env
+  }
+  const heldOf = (k: Kit): unknown[] => k.p.db.prepare('SELECT kind, client_folders, client_files FROM backups ORDER BY id').raw().all()
+
+  it('ask where the client folders are as each is made, by hand or by itself', async () => {
+    const k = kit()
+    const place = madePlace({ [LETTER]: 'the letter' })
+    const asked: unknown[] = []
+    setClientFoldersSource(async (db) => {
+      asked.push(db)
+      return place.source()()
+    })
+    k.ipc.signInAs('manager')
+    await k.ipc.ok('backup.create', undefined)
+    place.put(RETURN, 'the return')
+    expect(await runAutomaticIfDue(k.p.db, environment(k), () => new Date(k.clock.now.getTime() + DAY), () => undefined)).toMatchObject({ ran: true })
+    expect(heldOf(k)).toEqual([
+      ['manual', 'included', 1],
+      ['automatic', 'included', 2]
+    ])
+    expect(asked).toEqual([k.p.db, k.p.db])
+  })
+
+  it('are made whatever goes wrong in finding them, and say they are without them', async () => {
+    const k = kit()
+    k.ipc.signInAs('manager')
+    setClientFoldersSource(() => Promise.reject(new Error('made up')))
+    await k.ipc.ok('backup.create', undefined)
+    setClientFoldersSource(null)
+    await k.ipc.ok('backup.create', undefined)
+    expect(heldOf(k)).toEqual([
+      ['manual', 'unreachable', 0],
+      ['manual', 'none', 0]
+    ])
+  })
+
+  it('tell a manager when the last one hasn’t got them, after anything worse, and nobody while they are switched off', async () => {
+    const k = kit()
+    const env = environment(k)
+    const place = madePlace({ [LETTER]: 'the letter' })
+    let state: 'unreachable' | 'none' | null = 'unreachable'
+    setClientFoldersSource(async () => (state ? { state } : place.source()()))
+    const problem = async (): Promise<string | null> => (await k.ipc.ok('system.databaseStatus', undefined)).backup?.problem ?? null
+    k.ipc.signInAs('manager')
+    await k.ipc.ok('backup.create', undefined)
+    expect(await problem()).toBe('The last backup doesn’t hold the client folders: their place couldn’t be reached.')
+    expect(backupProblem(k.p.db, env, new Date(k.clock.now.getTime() + 4 * DAY))).toBe('The last backup was made 4 days ago.')
+    k.ipc.signInAs('staff')
+    expect(await problem()).toBeNull()
+    k.ipc.signInAs('manager')
+    // One with no place chosen, and one that has them, are both as they should be.
+    for (const next of ['none', null] as const) {
+      state = next
+      k.clock.now = new Date(k.clock.now.getTime() + 60_000)
+      await k.ipc.ok('backup.create', undefined)
+      expect(await problem(), String(next)).toBeNull()
+    }
+    k.p.db.prepare("UPDATE backups SET client_folders = 'no_room'").run()
+    expect(await problem()).toBe('The last backup doesn’t hold the client folders: there isn’t room for them on the backup folder’s drive.')
+    setClientFoldersSource(null)
+    expect(await problem()).toBeNull()
+  })
+
+  it('are listed again as they were when found in the folder', async () => {
+    const k = kit()
+    const place = madePlace({ [LETTER]: 'the letter' })
+    setClientFoldersSource(place.source({ list: async () => ({ files: [fileAt(LETTER, 10)], unread: 2 }) }))
+    k.ipc.signInAs('manager')
+    await k.ipc.ok('backup.create', undefined)
+    const row = (): unknown => k.p.db.prepare('SELECT client_folders, client_files, client_files_bytes, client_files_missing, documents, created_at FROM backups').get()
+    const before = row()
+    expect(before).toMatchObject({ client_folders: 'included', client_files: 1, client_files_bytes: 10, client_files_missing: 2 })
+    k.p.db.prepare('DELETE FROM backups').run()
+    expect(await adoptStrayBackups(k.p.db, environment(k), k.clock.now)).toBe(1)
+    expect(row()).toEqual(before)
   })
 })
 
