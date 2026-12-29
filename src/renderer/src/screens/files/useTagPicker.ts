@@ -19,18 +19,30 @@
  * (`fileTags.save`) and ticks it; it is put on the files at Apply, like any
  * other.
  *
+ * Manage tags takes the list's place too: every tag with how many files
+ * carry it, and Change, which opens the same form on that tag. A tag's name,
+ * colour and place are saved with only what changed; a ready-made tag
+ * (Category, Tax year, Source and the tags the app made under them) keeps
+ * its name and its place, and only its colour changes. A manager or a
+ * partner can remove one of the practice's own tags that has none under it,
+ * after a question that says how many files it comes off and that no file
+ * is deleted (`fileTags.remove`).
+ *
  * A screen never sends a path: files go by their records and tags by their
  * ids. Every change invalidates FILES_QUERIES.
  *
  *   <TagPickerView {...useTagPicker({ files, onClose })} />
  */
 import { useState } from 'react'
-import type { FileTag } from '@shared/contracts/files'
+import type { FileTag, SaveFileTagInput } from '@shared/contracts/files'
 import { todayInLondon } from '@shared/domain/dates'
 import { FILE_TAG_COLOURS, taxYearsOffered, type FileTagColour } from '@shared/domain/files'
+import { roleAtLeast } from '@shared/domain/roles'
 import { useApiMutation, useApiQuery } from '@renderer/lib/api'
 import { plural } from '@renderer/lib/format'
 import { refusedField } from '@renderer/screens/clients/kit/ui'
+import { useConfirm } from '@renderer/stores/confirm'
+import { useActor } from '@renderer/stores/session'
 import { toast } from '@renderer/stores/toast'
 import { FILES_QUERIES, type FileRow } from './useClientFilesTab'
 
@@ -68,13 +80,17 @@ export interface TagGroup {
 export const OWN_TAGS = 'The practice’s own tags'
 /** The parent list's entry for the top of the practice's list. */
 export const TOP_OF_LIST = ''
-/** A tag sits at most three levels deep (the tags store's rule), so a tag on the third holds none. */
-const DEEPEST_PARENT = 2
+/** A tag sits at most three levels deep (the tags store's rule). */
+const MAX_TAG_LEVELS = 3
+/** Said in the form of a ready-made tag, whose name and place are the app's. */
+export const READY_MADE = 'The app made this tag, so it keeps its name and its place. Its colour can be changed.'
 
-export type NewTagField = 'name' | 'colour' | 'parentId'
+export type TagFormField = 'name' | 'colour' | 'parentId'
 
-/** The New tag form, while it is open. */
-export interface NewTagForm {
+/** The tag form, while it is open: on a new tag, or on one of the list's being changed. */
+export interface TagForm {
+  /** 'New tag' or 'Change the tag': the form's heading. */
+  title: string
   name: string
   setName: (name: string) => void
   colour: FileTagColour
@@ -82,12 +98,46 @@ export interface NewTagForm {
   /** The tag to put it under, as a select holds one: its id in text, or TOP_OF_LIST. */
   parent: string
   setParent: (parent: string) => void
-  /** Where a new tag may go: the top of the list, or under a tag that has room below it. */
+  /** Where the tag may go: the top of the list, or under a tag that has room below it (and isn't the tag itself or one under it). */
   parents: Array<{ value: string; label: string }>
-  errors: Partial<Record<NewTagField, string>>
-  add: () => void
-  adding: boolean
+  /** Why the name and the place can't be changed, for a ready-made tag; null for one of the practice's own. */
+  fixed: string | null
+  errors: Partial<Record<TagFormField, string>>
+  save: () => void
+  saving: boolean
+  /** 'Add the tag' or 'Save the tag'. */
+  saveLabel: string
   cancel: () => void
+  /** 'Don’t add it' or 'Don’t change it'. */
+  cancelLabel: string
+  /** Removes the tag after a question: for a manager or a partner, on one of the practice's own tags with none under it. Null otherwise. */
+  remove: (() => void) | null
+  removing: boolean
+}
+
+/** A tag as Manage tags lists it. */
+export interface ManagedTag {
+  id: number
+  name: string
+  /** The names above it and its own, for a button that must say which tag it is for. */
+  path: string
+  colour: FileTagColour
+  /** 1 at the top of the list, to 3. */
+  level: number
+  /** "On 3 files"; null for a heading, which is never put on a file. */
+  files: string | null
+  /** True for the tag whose Change takes the focus: the first as Manage tags opens, then the one whose form was last shut. */
+  focus: boolean
+}
+
+/** Manage tags, while it is open. */
+export interface ManageTags {
+  tags: ManagedTag[]
+  change: (id: number) => void
+  /** Back to the tick boxes. */
+  done: () => void
+  /** True once the tag whose form was open has been removed: Done takes the focus, since that tag's Change has gone. */
+  focusDone: boolean
 }
 
 export interface TagPickerReady {
@@ -102,11 +152,14 @@ export interface TagPickerReady {
   /** True when the practice's list holds no tag at all that could be shown (never so: the ready-made ones are always there). */
   nothingMatches: boolean
   toggle: (key: string) => void
-  /** Null while the New tag form is closed. */
-  newTag: NewTagForm | null
+  /** The tag form, on a new tag or on one being changed; null while it is shut. It takes the place of the list and of Manage tags. */
+  form: TagForm | null
   openNewTag: () => void
-  /** True once a New tag form has been shut, by adding the tag or not: the button that opened it then takes the focus back. */
-  newTagShut: boolean
+  /** Manage tags; null while it is shut. It takes the list's place. */
+  managing: ManageTags | null
+  openManage: () => void
+  /** Which of the list's two buttons takes the focus back, once what it opened has been shut. */
+  focusBack: 'newTag' | 'manage' | null
   /** A refusal of Apply, above the buttons, in the main process's words. */
   problem: string | null
   apply: () => void
@@ -148,10 +201,39 @@ function matching(lines: TagLine[], typed: string): TagLine[] {
   })
 }
 
-/** Every tag of the tree, each with how deep it sits (1 at the top) and the names above it. */
-function flat(tree: readonly FileTag[], level = 1, above: readonly string[] = []): Array<{ tag: FileTag; level: number; path: string }> {
+interface Placed {
+  tag: FileTag
+  /** 1 at the top of the list. */
+  level: number
+  /** The names above it and its own. */
+  path: string
+}
+
+/** Every tag of the tree, in the list's order, each with how deep it sits and the names above it. */
+function flat(tree: readonly FileTag[], level = 1, above: readonly string[] = []): Placed[] {
   return tree.flatMap((tag) => [{ tag, level, path: [...above, tag.name].join(' / ') }, ...flat(tag.children, level + 1, [...above, tag.name])])
 }
+
+/** How many levels a tag takes with the tags under it: 1 for a tag with none. */
+const height = (tag: FileTag): number => 1 + Math.max(0, ...tag.children.map(height))
+
+/**
+ * Where a tag may go: the top of the list, or under a tag with room below it for the tag and what is under it. Never
+ * straight under Tax year (only tax years go there, and a year is added the first time it is chosen for a file), and
+ * never under itself or a tag of its own.
+ */
+export function placesFor(tree: readonly FileTag[], moving: FileTag | null): Array<{ value: string; label: string }> {
+  const own = new Set(moving ? flat([moving]).map(({ tag }) => tag.id) : [])
+  const room = MAX_TAG_LEVELS - (moving ? height(moving) : 1)
+  return [
+    { value: TOP_OF_LIST, label: 'The top of the list' },
+    ...flat(tree)
+      .filter(({ tag, level }) => level <= room && !own.has(tag.id) && !(tag.heading && tag.kind === 'tax_year'))
+      .map(({ tag, path }) => ({ value: String(tag.id), label: path }))
+  ]
+}
+
+const onFiles = (count: number): string => (count === 0 ? 'On no files' : `On ${plural(count, 'file')}`)
 
 export function useTagPicker({ files, onClose }: TagPickerProps): TagPickerState {
   const list = useApiQuery('fileTags.list', undefined)
@@ -161,12 +243,19 @@ export function useTagPicker({ files, onClose }: TagPickerProps): TagPickerState
   /** The tax years ticked that the list has no tag for yet. */
   const [years, setYears] = useState<readonly string[]>([])
   const [problem, setProblem] = useState<string | null>(null)
-  const [form, setForm] = useState<{ name: string; colour: FileTagColour; parent: string; errors: Partial<Record<NewTagField, string>> } | null>(null)
-  const [newTagShut, setNewTagShut] = useState(false)
+  /** The form's fields; `id` is the tag being changed, or null for a new one. */
+  const [form, setForm] = useState<{ id: number | null; name: string; colour: FileTagColour; parent: string; errors: Partial<Record<TagFormField, string>> } | null>(null)
+  const [managing, setManaging] = useState(false)
+  const [focusBack, setFocusBack] = useState<'newTag' | 'manage' | null>(null)
+  /** The tag whose form was last shut, by id: in Manage tags its Change takes the focus back. */
+  const [lastChanged, setLastChanged] = useState<number | null>(null)
   /** The tag made here last, by id. */
   const [fresh, setFresh] = useState<number | null>(null)
+  const role = useActor()?.role
+  const confirm = useConfirm()
   const tag = useApiMutation('files.tag', { invalidates: FILES_QUERIES })
   const saveTag = useApiMutation('fileTags.save', { invalidates: FILES_QUERIES })
+  const removeTag = useApiMutation('fileTags.remove', { invalidates: FILES_QUERIES })
 
   const what = files.length === 1 ? files[0].fileName : plural(files.length, 'file')
   if (list.isLoading) return { state: 'loading', what, onClose }
@@ -233,41 +322,68 @@ export function useTagPicker({ files, onClose }: TagPickerProps): TagPickerState
     )
   }
 
-  const parents = [
-    { value: TOP_OF_LIST, label: 'The top of the list' },
-    ...flat(tree)
-      // Only tax years go under Tax year, and a year is added the first time it is chosen for a file.
-      .filter(({ tag: node, level }) => level <= DEEPEST_PARENT && !(node.heading && node.kind === 'tax_year'))
-      .map(({ tag: node, path }) => ({ value: String(node.id), label: path }))
-  ]
+  const placed = flat(tree)
+  const changing = form?.id == null ? null : (placed.find(({ tag: node }) => node.id === form.id)?.tag ?? null)
+  const readyMade = changing !== null && changing.kind !== 'custom'
+  const parents = placesFor(tree, changing)
+
+  /** Shuts the form: a new tag's goes back to the list, a changed tag's to Manage tags, and the button that opened it takes the focus. */
   const shutForm = (): void => {
+    if (form?.id == null) setFocusBack('newTag')
+    else setLastChanged(form.id)
     setForm(null)
-    setNewTagShut(true)
   }
-  const addTag = (): void => {
+  const refusedSave = (err: unknown): void => {
+    const refused = refusedField(err)
+    const field: TagFormField = refused.field === 'colour' || refused.field === 'parentId' ? refused.field : 'name'
+    setForm((now) => now && { ...now, errors: { [field]: refused.message } })
+  }
+  const saveForm = (): void => {
     if (!form) return
     const name = form.name.trim()
-    if (!name) return setForm({ ...form, errors: { name: 'Give the tag a name.' } })
+    if (!readyMade && !name) return setForm({ ...form, errors: { name: 'Give the tag a name.' } })
     setForm({ ...form, errors: {} })
-    saveTag.mutate(
-      { name, colour: form.colour, parentId: form.parent === TOP_OF_LIST ? null : Number(form.parent) },
-      {
-        onSuccess: (made) => {
-          // Ticked from the start: it is put on the files at Apply, like any other.
-          setChanges((now) => ({ ...now, [made.id]: true }))
-          setFresh(made.id)
-          shutForm()
-          setSearch('')
-        },
-        onError: (err) => {
-          const refused = refusedField(err)
-          const field: NewTagField = refused.field === 'colour' || refused.field === 'parentId' ? refused.field : 'name'
-          setForm((now) => now && { ...now, errors: { [field]: refused.message } })
+    const parentId = form.parent === TOP_OF_LIST ? null : Number(form.parent)
+    if (!changing) {
+      return saveTag.mutate(
+        { name, colour: form.colour, parentId },
+        {
+          onSuccess: (made) => {
+            // Ticked from the start: it is put on the files at Apply, like any other.
+            setChanges((now) => ({ ...now, [made.id]: true }))
+            setFresh(made.id)
+            shutForm()
+            setSearch('')
+          },
+          onError: refusedSave
         }
+      )
+    }
+    // Only what changed; a ready-made tag's name and place are the app's, so its colour alone can go.
+    const values: SaveFileTagInput = {
+      ...(!readyMade && name !== changing.name ? { name } : {}),
+      ...(form.colour !== changing.colour ? { colour: form.colour } : {}),
+      ...(!readyMade && parentId !== changing.parentId ? { parentId } : {})
+    }
+    if (!Object.keys(values).length) return shutForm()
+    saveTag.mutate({ id: changing.id, ...values }, { onSuccess: shutForm, onError: refusedSave })
+  }
+  const remove = async (node: FileTag): Promise<void> => {
+    if (!(await confirm({ title: `Remove the tag “${node.name}” from ${plural(node.files, 'file')}?`, body: 'No file is deleted.', confirmLabel: 'Remove the tag', tone: 'danger' }))) return
+    removeTag.mutate(
+      { id: node.id },
+      {
+        onSuccess: (removed) => {
+          toast.success('Tag removed', { description: `${node.name} was taken off ${plural(removed.files, 'file')}` })
+          setLastChanged(node.id)
+          setForm(null)
+        },
+        onError: refusedSave
       }
     )
   }
-  const newTag: NewTagForm | null = form && {
+  const tagForm: TagForm | null = form && {
+    title: changing ? 'Change the tag' : 'New tag',
     name: form.name,
     setName: (name) => setForm({ ...form, name, errors: {} }),
     colour: form.colour,
@@ -275,11 +391,39 @@ export function useTagPicker({ files, onClose }: TagPickerProps): TagPickerState
     parent: parents.some((option) => option.value === form.parent) ? form.parent : TOP_OF_LIST,
     setParent: (parent) => setForm({ ...form, parent, errors: {} }),
     parents,
+    fixed: readyMade ? READY_MADE : null,
     errors: form.errors,
-    add: addTag,
-    adding: saveTag.isPending,
-    cancel: shutForm
+    save: saveForm,
+    saving: saveTag.isPending,
+    saveLabel: changing ? 'Save the tag' : 'Add the tag',
+    cancel: shutForm,
+    cancelLabel: changing ? 'Don’t change it' : 'Don’t add it',
+    remove: changing && !readyMade && changing.children.length === 0 && roleAtLeast(role, 'manager') ? () => void remove(changing) : null,
+    removing: removeTag.isPending
   }
+  const manage: ManageTags | null = managing
+    ? {
+        tags: placed.map(({ tag: node, level, path }, index) => ({
+          id: node.id,
+          name: node.name,
+          path,
+          colour: node.colour,
+          level,
+          files: node.heading ? null : onFiles(node.files),
+          focus: lastChanged === null ? index === 0 : node.id === lastChanged
+        })),
+        change: (id) => {
+          const found = placed.find(({ tag: node }) => node.id === id)?.tag
+          if (found) setForm({ id, name: found.name, colour: found.colour, parent: found.parentId === null ? TOP_OF_LIST : String(found.parentId), errors: {} })
+        },
+        done: () => {
+          setManaging(false)
+          setLastChanged(null)
+          setFocusBack('manage')
+        },
+        focusDone: lastChanged !== null && !placed.some(({ tag: node }) => node.id === lastChanged)
+      }
+    : null
 
   return {
     state: 'ready',
@@ -290,10 +434,12 @@ export function useTagPicker({ files, onClose }: TagPickerProps): TagPickerState
     groups,
     nothingMatches: groups.length === 0,
     toggle,
-    newTag,
-    newTagShut,
+    form: tagForm,
     // The name starts as what was searched for and not found, so a tag that isn't there is two steps away.
-    openNewTag: () => setForm({ name: groups.length === 0 ? search.trim() : '', colour: FILE_TAG_COLOURS[0], parent: TOP_OF_LIST, errors: {} }),
+    openNewTag: () => setForm({ id: null, name: groups.length === 0 ? search.trim() : '', colour: FILE_TAG_COLOURS[0], parent: TOP_OF_LIST, errors: {} }),
+    managing: manage,
+    openManage: () => setManaging(true),
+    focusBack,
     problem,
     apply,
     applying: tag.isPending
