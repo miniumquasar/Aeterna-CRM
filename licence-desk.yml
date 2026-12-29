@@ -1,0 +1,104 @@
+# AETERNA Licence Desk — packaging (docs/04_TRD.md section 12.9). The vendor's
+# licence tool in a window: for Bitopi only, never given to a firm and never
+# part of AETERNA CRM's installer. electron-builder reads this file only when
+# a desk: script names it; electron-builder.yml, the app's packaging, never
+# reads dist/desk/, and this file never reads out/.
+#
+#   npm run desk:win   one portable .exe for Windows x64: it runs without
+#                      installing. It builds on Linux too, with no Wine,
+#                      because nothing native is packed.
+#   npm run desk:mac   a disk image for Apple silicon, signed ad hoc with
+#                      Apple's own codesign: on a Mac only, and a Claude Code
+#                      session runs it only with the owner's yes (OD-132 (4)).
+appId: uk.co.bitopi.aeternacrm.licencedesk
+productName: AETERNA Licence Desk
+copyright: Copyright © 2026 Bitopi
+directories:
+  buildResources: build
+  output: release/desk
+
+# The Desk's own name, version and entry file. Everything else in package.json
+# is the app's and the Desk uses none of it.
+extraMetadata:
+  name: aeterna-licence-desk
+  productName: AETERNA Licence Desk
+  description: 'AETERNA Licence Desk: the vendor''s licence tool in a window'
+  version: 1.0.0
+  main: dist/desk/main/index.js
+
+# Only the built Desk goes in (npm run desk:build writes it). Its three files
+# are whole: the main file holds the licence tool, the page holds React, and
+# neither needs a package at run time, so no node_modules is packed, the
+# app's database module least of all, and nothing is rebuilt.
+files:
+  - dist/desk/**/*
+  - '!**/*.map'
+  - '!node_modules/**'
+npmRebuild: false
+nodeGypRebuild: false
+
+asar: true
+
+# British English, as the app: leave out Chromium's other 50-odd languages.
+electronLanguages:
+  - en-GB
+  - en-US
+
+# Nothing is published and no update feed is written: a new Desk is a new file.
+publish: null
+
+# The app's own switches (electron-builder.yml has the reason for each): an
+# edited app.asar refuses to start, and the Desk's binary runs nothing else.
+electronFuses:
+  runAsNode: false
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  enableCookieEncryption: false
+  enableEmbeddedAsarIntegrityValidation: true
+  onlyLoadAppFromAsar: true
+  grantFileProtocolExtraPrivileges: false
+  resetAdHocDarwinSignature: true
+
+win:
+  # One file that runs without installing: it unpacks itself to a temporary
+  # folder and starts. Unsigned, so Windows shows SmartScreen's
+  # "More info → Run anyway" the first time (no signing for now, OD-136).
+  target:
+    - target: portable
+      arch:
+        - x64
+  icon: build/icon.ico
+
+portable:
+  artifactName: ${productName} ${version}.${ext}
+
+mac:
+  # Apple silicon only, as the app (OD-132), signed ad hoc and never notarised:
+  # a Mac asks once for System Settings → Privacy & Security → Open Anyway.
+  target:
+    - target: dmg
+      arch:
+        - arm64
+  icon: build/icon.icns
+  artifactName: ${productName} ${version} ${arch}.${ext}
+  category: public.app-category.business
+  identity: '-'
+  hardenedRuntime: false
+  gatekeeperAssess: false
+  darkModeSupport: true
+  notarize: false
+  extendInfo:
+    CFBundleDevelopmentRegion: en_GB
+
+dmg:
+  title: AETERNA Licence Desk ${version}
+
+# Linux is not a product: `--linux --dir` packs the same files with the same
+# switches into release/desk/linux-unpacked/, which is what the end-to-end run
+# drives on the build machine (e2e/desk.mjs --packed).
+linux:
+  target:
+    - target: dir
+      arch:
+        - x64
+  icon: build/icon.png

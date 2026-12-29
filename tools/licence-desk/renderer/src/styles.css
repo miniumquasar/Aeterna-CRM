@@ -1,0 +1,498 @@
+/*
+ * The Licence Desk's window (docs/04_TRD.md §12.9).
+ *
+ * Every colour is one of the app's theme variables, set on <html> by
+ * main.tsx from the default palette ("R G B" channels, with an alpha beside a
+ * translucent one); there is no colour of the Desk's own here. The typefaces
+ * are the app's two bundled ones. Sizes stand on the app's 4px base, its
+ * type scale (03_UI_Spec.md §4.3) and its corner radii (tailwind.config.ts);
+ * the Desk has no Tailwind, so those few figures are named once below.
+ */
+@font-face {
+  font-family: 'InterVariable';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('../../../../src/renderer/src/assets/fonts/InterVariable-latin.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Source Serif 4';
+  font-style: normal;
+  font-weight: 200 900;
+  font-display: swap;
+  src: url('../../../../src/renderer/src/assets/fonts/SourceSerif4Variable-latin.woff2') format('woff2');
+}
+
+:root {
+  --ui: 'InterVariable', 'Inter', 'Segoe UI Variable Text', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --serif: 'Source Serif 4', Georgia, 'Times New Roman', serif;
+  --mono: 'Cascadia Mono', Consolas, 'SF Mono', Menlo, monospace;
+  --radius-card: 16px;
+  --radius-control: 12px;
+  --radius-control-sm: 10px;
+  --control-h: 36px;
+  --control-h-sm: 28px;
+  --hairline: rgb(var(--border) / var(--border-alpha, 1));
+  --hairline-strong: rgb(var(--border-strong) / var(--border-strong-alpha, 1));
+}
+
+:root[data-scheme='dark'] {
+  color-scheme: dark;
+}
+
+:root[data-scheme='light'] {
+  color-scheme: light;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: rgb(var(--window));
+  color: rgb(var(--text));
+  font: 400 14px/20px var(--ui);
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3,
+p,
+ul {
+  margin: 0;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.mono {
+  font-family: var(--mono);
+  font-size: 13px;
+}
+
+:focus-visible {
+  outline: 2px solid rgb(var(--focus));
+  outline-offset: 2px;
+}
+
+/* ── The frame ─────────────────────────────────────────────────────────── */
+
+.desk {
+  display: grid;
+  grid-template:
+    'bar bar' auto
+    'pages main' minmax(0, 1fr)
+    'foot foot' auto / 232px minmax(0, 1fr);
+  height: 100%;
+}
+
+.bar {
+  grid-area: bar;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 24px;
+  padding: 12px 20px;
+  background: rgb(var(--solid-surface));
+  border-bottom: 1px solid var(--hairline);
+}
+
+.name {
+  font: 600 17px/24px var(--serif);
+  letter-spacing: -0.01em;
+}
+
+.folder {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.folder-label {
+  color: rgb(var(--text-muted));
+  font-size: 13px;
+}
+
+.path {
+  padding: 4px 8px;
+  border-radius: var(--radius-control-sm);
+  background: rgb(var(--solid-sunken));
+  font: 13px/20px var(--mono);
+  overflow-wrap: anywhere;
+}
+
+.keys {
+  color: rgb(var(--text-muted));
+  font-size: 13px;
+}
+
+.keys.warn {
+  color: rgb(var(--warning));
+}
+
+.pages {
+  grid-area: pages;
+  padding: 16px 12px;
+  overflow-y: auto;
+  background: rgb(var(--solid-surface));
+  border-right: 1px solid var(--hairline);
+}
+
+.pages ul {
+  display: grid;
+  gap: 4px;
+  padding: 0;
+  list-style: none;
+}
+
+.pages li.apart {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--hairline);
+}
+
+.pages button {
+  width: 100%;
+  min-height: var(--control-h);
+  padding: 8px 12px;
+  border: 0;
+  border-radius: var(--radius-control-sm);
+  background: transparent;
+  color: rgb(var(--text-muted));
+  font: 500 14px/20px var(--ui);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 120ms ease-out, color 120ms ease-out;
+}
+
+.pages button:hover {
+  background: rgb(var(--solid-raised));
+  color: rgb(var(--text));
+}
+
+.pages button[aria-current='page'] {
+  background: rgb(var(--solid-selected));
+  color: rgb(var(--text));
+}
+
+main {
+  grid-area: main;
+  overflow-y: auto;
+  padding: 28px 32px 40px;
+}
+
+.foot {
+  grid-area: foot;
+  padding: 8px 20px;
+  border-top: 1px solid var(--hairline);
+  background: rgb(var(--solid-surface));
+  color: rgb(var(--text-subtle));
+  font-size: 12px;
+  line-height: 16px;
+}
+
+/* ── A page ────────────────────────────────────────────────────────────── */
+
+.page {
+  display: grid;
+  gap: 20px;
+  max-width: 680px;
+}
+
+.page.wide {
+  max-width: none;
+}
+
+h1 {
+  font: 600 22px/32px var(--serif);
+  letter-spacing: -0.01em;
+}
+
+h2 {
+  font: 600 15px/24px var(--ui);
+  letter-spacing: -0.005em;
+}
+
+h3 {
+  font: 600 13px/20px var(--ui);
+  color: rgb(var(--text-muted));
+}
+
+.lead {
+  color: rgb(var(--text-muted));
+  max-width: 68ch;
+}
+
+.form {
+  display: grid;
+  gap: 16px;
+}
+
+.field {
+  display: grid;
+  gap: 4px;
+}
+
+.field label {
+  font-weight: 500;
+  font-size: 13px;
+}
+
+.optional {
+  color: rgb(var(--text-subtle));
+  font-weight: 400;
+}
+
+.help {
+  color: rgb(var(--text-subtle));
+  font-size: 13px;
+  max-width: 68ch;
+}
+
+input[type='text'],
+input[type='date'],
+input[type='search'],
+input[type='password'],
+textarea {
+  width: 100%;
+  min-height: var(--control-h);
+  padding: 8px 12px;
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--radius-control);
+  background: rgb(var(--solid-sunken));
+  color: rgb(var(--text));
+  font: inherit;
+}
+
+textarea {
+  resize: vertical;
+  line-height: 20px;
+}
+
+textarea.mono {
+  font-family: var(--mono);
+  font-size: 13px;
+}
+
+.field.tick {
+  grid-template-columns: auto 1fr;
+  align-items: start;
+  gap: 8px;
+}
+
+.field.tick input {
+  width: 16px;
+  height: 16px;
+  margin: 2px 0 0;
+  accent-color: rgb(var(--accent));
+}
+
+.field.tick label {
+  font-weight: 400;
+  font-size: 14px;
+}
+
+.field.find {
+  max-width: 420px;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.button {
+  min-height: var(--control-h);
+  padding: 8px 16px;
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--radius-control);
+  background: rgb(var(--solid-raised));
+  color: rgb(var(--text));
+  font: 500 14px/20px var(--ui);
+  cursor: pointer;
+  transition: background-color 120ms ease-out, border-color 120ms ease-out;
+}
+
+.button:hover {
+  background: rgb(var(--solid-selected));
+}
+
+.button.small {
+  min-height: var(--control-h-sm);
+  padding: 4px 12px;
+  border-radius: var(--radius-control-sm);
+  font-size: 13px;
+}
+
+.button.primary {
+  border-color: transparent;
+  background: rgb(var(--accent));
+  color: rgb(var(--on-accent));
+}
+
+.button.primary:hover {
+  background: rgb(var(--accent-hover));
+}
+
+.button.primary:active {
+  background: rgb(var(--accent-active));
+}
+
+.button.danger {
+  border-color: rgb(var(--danger));
+  color: rgb(var(--danger));
+}
+
+.button.danger:hover {
+  background: rgb(var(--danger-soft) / var(--danger-soft-alpha, 1));
+}
+
+.button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+/* ── A result ──────────────────────────────────────────────────────────── */
+
+.result {
+  display: grid;
+  gap: 12px;
+  padding: 16px 20px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-card);
+  background: rgb(var(--solid-surface));
+}
+
+.result.refused {
+  border-color: rgb(var(--danger));
+  background: rgb(var(--danger-soft) / var(--danger-soft-alpha, 1));
+}
+
+.lines {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.message {
+  display: grid;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--hairline);
+}
+
+.message .lines {
+  padding: 12px;
+  border-radius: var(--radius-control);
+  background: rgb(var(--solid-sunken));
+  user-select: text;
+}
+
+.copied {
+  color: rgb(var(--success));
+  font-size: 13px;
+}
+
+/* ── The list ──────────────────────────────────────────────────────────── */
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+caption {
+  padding-bottom: 8px;
+  color: rgb(var(--text-subtle));
+  text-align: left;
+}
+
+th,
+td {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--hairline);
+  text-align: left;
+  vertical-align: top;
+}
+
+/* The table's own edges are the page's: no padding outside its first and last columns. */
+th:first-child,
+td:first-child {
+  padding-left: 0;
+}
+
+th:last-child,
+td:last-child {
+  padding-right: 0;
+}
+
+thead th {
+  color: rgb(var(--text-muted));
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+tbody th {
+  min-width: 144px;
+  font-weight: 600;
+}
+
+/* A term is two dates: wide enough to hold "29 September 2026 to" on a line (139px, and the cell's padding is inside
+   its width), so it reads as two lines, not five. */
+td.covers {
+  min-width: 168px;
+}
+
+/* A licence's number and a computer's code are read as one piece, never broken at a dash. */
+tbody td.mono {
+  white-space: nowrap;
+}
+
+tr.withdrawn th,
+tr.withdrawn td {
+  color: rgb(var(--text-subtle));
+}
+
+.state.current {
+  color: rgb(var(--success));
+}
+
+.state.starts-later {
+  color: rgb(var(--info));
+}
+
+.state.withdrawn {
+  color: rgb(var(--danger));
+}
+
+.row-actions {
+  white-space: nowrap;
+}
+
+.row-actions .button + .button {
+  margin-left: 4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+}

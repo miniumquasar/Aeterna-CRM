@@ -43,6 +43,8 @@ Since OD-131 (the owner, 6 December 2026: "Local only (Recommended)") the workfl
 
 **The icons.** All come from one piece of artwork, `build/icon.svg`. After changing it, `npm run icons` draws it with Electron off screen and writes `build/icon.png` (1024 px), `build/icon.ico` (16 to 256 px, each drawn at its own size), `build/icon.icns` (the tile on Apple's grid), and the installer's sidebar and header pictures. Check them in: a normal build never runs it.
 
+**The Licence Desk is not part of a release.** The vendor's licence tool in a window (`tools/licence-generator/README.md`, *The Licence Desk*) is built on its own, with its own version, by `npm run desk:win` (one portable `.exe`, on Windows or Linux) and `npm run desk:mac` (a disk image, on a Mac with Apple silicon; `desk:mac` signs ad hoc with Apple's own `codesign`, so a Claude Code session runs it only with the owner's yes, OD-132 (4)). Both go to `release/desk/` with their own `SHA256SUMS.txt`. Neither is ever put on the download page or sent to a firm, and the app's installer never holds it: `electron-builder.yml` packs only `out/`, the Desk is built into `dist/desk/`, and `tests/main/release/licence-desk-packaging.test.ts` holds the two apart. Before a release, its *Trust file* page does what `npm run licence -- trust-file --write` does (the runbook, *Before every release*).
+
 ## 3. Checking a build before publishing it
 
 Before the first release, and for any big change, try it by hand on a clean Windows 10 and a Windows 11 computer (or virtual machines):

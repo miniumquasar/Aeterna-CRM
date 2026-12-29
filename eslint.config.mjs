@@ -27,6 +27,9 @@ const noNodeApis = (message) => ({ group: ['node:*'], message })
 
 const noRenderer = { group: ['@renderer/*', '**/src/renderer/**'], message: 'Main and preload never import from the renderer.' }
 
+// The Licence Desk's window: browser code that lives under tools/ (P4.35).
+const deskWindow = 'tools/licence-desk/renderer'
+
 // React's hooks that hold state or run effects, as an esquery regex: the
 // presenter rule below refuses a call under one of these names.
 const stateOrEffectHook = '/^use(State|Reducer|SyncExternalStore|Effect|LayoutEffect|InsertionEffect)$/'
@@ -48,9 +51,12 @@ export default tseslint.config(
       'no-console': 'off'
     }
   },
-  // Node code: main, preload, shared, tools, tests, scripts and configs.
+  // Node code: main, preload, shared, tools, tests, scripts and configs. The
+  // Licence Desk's window (tools/licence-desk/renderer) is browser code: the
+  // renderer's blocks below take it (P4.35).
   {
     files: ['src/main/**', 'src/preload/**', 'src/shared/**', 'tools/**', 'scripts/**', 'e2e/**', 'tests/**', '*.config.*', 'eslint.config.mjs'],
+    ignores: [`${deskWindow}/**`],
     languageOptions: { globals: { ...globals.node } }
   },
   // The smoke test runs some functions inside the page (page.evaluate).
@@ -64,7 +70,7 @@ export default tseslint.config(
   },
   // The renderer: browser code, React hooks rules, and no reaching into main or Electron.
   {
-    files: ['src/renderer/**/*.{ts,tsx}', 'tests/renderer/**/*.{ts,tsx}'],
+    files: ['src/renderer/**/*.{ts,tsx}', 'tests/renderer/**/*.{ts,tsx}', `${deskWindow}/**/*.{ts,tsx}`],
     languageOptions: { globals: { ...globals.browser } },
     plugins: { 'react-hooks': reactHooks },
     rules: {
@@ -90,7 +96,7 @@ export default tseslint.config(
   // their own levels on the renderer, errors with their options kept and the
   // ones it leaves off left off. A disable names its rules and says why.
   {
-    files: ['src/renderer/**/*.{ts,tsx}'],
+    files: ['src/renderer/**/*.{ts,tsx}', `${deskWindow}/**/*.{ts,tsx}`],
     plugins: { 'jsx-a11y': jsxA11y },
     rules: jsxA11y.flatConfigs.recommended.rules
   },
@@ -155,6 +161,37 @@ export default tseslint.config(
         {
           selector: `CallExpression:matches([callee.name=${stateOrEffectHook}], [callee.property.name=${stateOrEffectHook}])`,
           message: 'A presenter holds no state or effects (OD-2 strict); move it into the screen hook and pass it in as props.'
+        }
+      ]
+    }
+  },
+  // The Licence Desk's window (P4.35; docs/04_TRD.md §12.9) is held to the same
+  // two rules: only desk.ts names the bridge, and a *View.tsx there is a
+  // presenter, so it reaches for neither desk.ts nor useDesk.ts and holds no
+  // state or effects.
+  {
+    files: [`${deskWindow}/src/**/*.{ts,tsx}`],
+    ignores: [`${deskWindow}/src/desk.ts`],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        { selector: "MemberExpression[object.name='window'][property.name='desk']", message: 'Use desk.ts; nothing else in the window touches window.desk.' }
+      ]
+    }
+  },
+  {
+    files: [`${deskWindow}/src/**/*View.tsx`],
+    plugins: { presenter: { rules: { 'no-restricted-imports': builtinRules.get('no-restricted-imports'), 'no-restricted-syntax': builtinRules.get('no-restricted-syntax') } } },
+    rules: {
+      'presenter/no-restricted-imports': [
+        'error',
+        { patterns: [{ group: ['**/desk', '**/desk.*', '**/useDesk', '**/useDesk.*'], message: 'A presenter takes data as props; useDesk.ts calls the bridge.' }] }
+      ],
+      'presenter/no-restricted-syntax': [
+        'error',
+        {
+          selector: `CallExpression:matches([callee.name=${stateOrEffectHook}], [callee.property.name=${stateOrEffectHook}])`,
+          message: 'A presenter holds no state or effects; move it into useDesk.ts and pass it in as props.'
         }
       ]
     }

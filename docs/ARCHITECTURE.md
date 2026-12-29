@@ -40,17 +40,19 @@ No other runtime dependency without a clear need. Never add a cloud service.
 
 ```
 package.json · electron.vite.config.ts · electron-builder.yml · tsconfig*.json
+electron.vite.desk.config.ts · licence-desk.yml   the Licence Desk's own build and packaging
 tailwind.config.ts · postcss.config.js · eslint.config.mjs · vitest.config.ts
 build/                      icons, installer.nsh, entitlements.mac.plist
 scripts/                    electron-node.mjs (tests under Electron's Node), smoke.mjs, secret-scan.mjs (the pre-commit scan), release helpers
 tools/licence-generator/    the vendor key tool (never shipped in the app)
+tools/licence-desk/         the vendor key tool's window, a separate small Electron app (04_TRD.md §12.9)
 docs/                       ARCHITECTURE.md, DOMAINS.md, user and admin guides
 src/shared/                 code both processes use: contracts, pure domain logic, theme data
 src/main/                   Electron main process: database, services, IPC handlers
 src/preload/                the bridge (`window.aeterna`)
 src/renderer/               the React app
 tests/                      vitest: tests/main, tests/shared, tests/renderer
-e2e/                        Playwright against the built Electron app
+e2e/                        Playwright against the built Electron app; desk.mjs drives the Licence Desk
 ```
 
 Path aliases (tsconfig, electron-vite and vitest all agree): `@shared/*` → `src/shared/*`,
@@ -70,6 +72,9 @@ from the renderer; the renderer never imports from `@main`.
 | `npm run smoke -- --flows` | the smoke test, then each flow in `e2e/flows/*.mjs` as its own run of the app on a new data folder: one piece of work driven through the real screens (`runFlow()`, `e2e/launch.mjs`); pictures and reports in `test-results/flows/` (TRD §12.3) |
 | `npm run dist:win` | build, then electron-builder NSIS x64 |
 | `npm run licence -- <cmd>` | vendor key tool |
+| `npm run desk:start` | builds the Licence Desk into `dist/desk/` and runs it from there (`desk:build` only builds) |
+| `npm run desk:smoke` | drives the built Licence Desk from its window on a new, empty licensing folder (`e2e/desk.mjs`); `desk:smoke:packed` packs it for this system first and drives that |
+| `npm run desk:win` · `npm run desk:mac` | the Licence Desk as one portable `.exe` (Windows x64; builds on Linux too) · as a disk image (Apple silicon; on a Mac only, and a session only with the owner's yes), in `release/desk/` |
 
 `postinstall` runs `electron-builder install-app-deps` so the native module matches Electron, and `prepare` points git's `core.hooksPath` at `.githooks/`, whose `pre-commit` runs `npm run precommit`: the secret scan (`scripts/secret-scan.mjs`), typecheck and lint; then the tests related to the staged source files (`npm run precommit:tests`, `vitest related`; P4.2), and a failing one refuses the commit. Outside a git checkout `prepare` does nothing, and says nothing.
 
