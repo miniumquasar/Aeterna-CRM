@@ -7,7 +7,7 @@
 import type { ReactElement } from 'react'
 import { render, type RenderResult } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import type { FileLocation, FileScanSummary } from '@shared/contracts/files'
+import type { ClientFile, ClientFiles, FileLocation, FileScanSummary, FileTag } from '@shared/contracts/files'
 import type { Role } from '@shared/domain/roles'
 import type { AeternaBridge } from '@shared/ipc/bridge'
 import { ConfirmHost } from '@renderer/components/layout/ConfirmHost'
@@ -106,3 +106,65 @@ export function scan(over: Partial<FileScanSummary> = {}): FileScanSummary {
     ...over
   }
 }
+
+/** Starts hearing the events a screen listens for, and gives the way to send one. Call it on the bridge before the screen is drawn. */
+export function hearEvents(bridge: FakeBridge): (event: string, payload: unknown) => void {
+  const listeners = new Map<string, Set<(payload: unknown) => void>>()
+  bridge.on = ((event: string, listener: (payload: unknown) => void) => {
+    const heard = listeners.get(event) ?? new Set()
+    listeners.set(event, heard.add(listener))
+    return () => void heard.delete(listener)
+  }) as AeternaBridge['on']
+  return (event, payload) => listeners.get(event)?.forEach((listener) => listener(payload))
+}
+
+/** A made-up client's folder in the made-up place. */
+export const CLIENT_FOLDER = `${PLACE}\\ALD001 Alder Ltd`
+export const SUB_FOLDERS = ['General', 'Accounts', 'Tax', 'Payroll', 'Correspondence']
+
+/** A file of a made-up client's, as `files.list` gives one: present, in Accounts, found by a scan, with no tags. */
+export function file(over: Partial<ClientFile> = {}): ClientFile {
+  return {
+    id: 1,
+    fileName: 'Accounts 2026.pdf',
+    extension: 'pdf',
+    subFolder: 'Accounts',
+    folder: 'Accounts',
+    sizeBytes: 204_800,
+    modifiedAt: '2026-12-10T10:15:00.000Z',
+    state: 'present',
+    missingSince: null,
+    source: 'folder',
+    note: null,
+    tags: [],
+    addedBy: null,
+    addedAt: '2026-12-11T09:00:00.000Z',
+    opensDirectly: true,
+    documentId: null,
+    sameContent: null,
+    ...over
+  }
+}
+
+/** What `files.list` answers for a made-up client whose folder is made, in a place that is ready on this PC. */
+export function clientFiles(over: Partial<ClientFiles> = {}): ClientFiles {
+  return {
+    location: 'ready',
+    folder: { name: 'ALD001 Alder Ltd', state: 'made', path: CLIENT_FOLDER },
+    subFolders: SUB_FOLDERS,
+    files: [],
+    sameContent: [],
+    can: { forget: false },
+    ...over
+  }
+}
+
+const tag = (id: number, name: string, over: Partial<FileTag> = {}): FileTag => ({ id, name, colour: 'neutral', kind: 'custom', parentId: null, heading: false, files: 0, children: [], ...over })
+
+/** The practice's tags as `fileTags.list` gives them: the three ready-made headings with a tag or two under each, then the practice's own. */
+export const TAGS: FileTag[] = [
+  tag(1, 'Category', { kind: 'category', heading: true, children: [tag(11, 'Accounts', { kind: 'category', parentId: 1, colour: 'info' }), tag(12, 'Tax', { kind: 'category', parentId: 1, colour: 'accent' })] }),
+  tag(2, 'Tax year', { kind: 'tax_year', heading: true, children: [tag(21, '2025-26', { kind: 'tax_year', parentId: 2 })] }),
+  tag(3, 'Source', { kind: 'source', heading: true, children: [tag(31, 'Email', { kind: 'source', parentId: 3 })] }),
+  tag(40, 'Year end pack', { colour: 'success', children: [tag(41, 'Signed', { parentId: 40, colour: 'warning' })] })
+]

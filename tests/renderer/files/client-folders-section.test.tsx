@@ -289,6 +289,28 @@ describe('Settings → Client folders', () => {
     expect(await screen.findByTestId('client-folders-state')).toBeTruthy()
   })
 
+  it.each([
+    ['choosing the place', 'unset', CHOOSE, 'fileLocation.choose'],
+    ['connecting this PC', 'unconnected', CONNECT, 'fileLocation.connect'],
+    ['a scan asked for here', 'ready', SCAN, 'files.scanNow']
+  ] as const)('marks every client’s list of files stale after %s, so a Files tab reads where the place stands again', async (_what, before, step, channel) => {
+    let done = false
+    installBridge({
+      'fileLocation.get': () => ok(location(done ? 'ready' : before)),
+      [channel]: () => {
+        done = true
+        return ok(channel === 'files.scanNow' ? scan({ cause: 'manual' }) : location('ready'))
+      }
+    })
+    const { client } = renderWithApp(<ClientFoldersSection />)
+    // A list of files a Files tab read a moment ago, for two clients.
+    const kept = [['files.list', { clientId: 7 }], ['files.list', { clientId: 8 }]] as const
+    for (const key of kept) client.setQueryData(key, { location: before })
+    expect(kept.map((key) => client.getQueryState(key)?.isInvalidated)).toEqual([false, false])
+    await userEvent.setup().click(await screen.findByRole('button', { name: step }))
+    await waitFor(() => expect(kept.map((key) => client.getQueryState(key)?.isInvalidated)).toEqual([true, true]))
+  })
+
   it('explains itself while AETERNA CRM is read-only, and chooses nothing', async () => {
     const bridge = installBridge({
       'licence.status': () => ok(licenceStatus({ state: 'expired', readOnly: true, validUntil: '2026-10-01', graceEndsOn: '2026-10-04', daysRemaining: 0, periodDays: 0, licensedTo: 'Alder & Birch LLP' })),
