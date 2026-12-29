@@ -9603,6 +9603,16 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Branch: `fix/licence-replace-key-id`
   - Commit: `fix(tools): let replace issue under a new signing key`
   - Note: *(29 Dec 2026)* Filed, not built: it is outside the owner's request of that day (the Licence Desk), and it changes what an option of a signing command means, so it takes its own branch and *Full check*.
+
+- [ ] P4.34b Hold the Desk's contract to the line-length rule
+  - Why: found by the branch's first *Full check* (29 Dec 2026, on `c3a40c1`): `tests/repo/size-ratchet.test.ts` refused two new lines over 250 characters in `tools/licence-desk/contract.ts` (285 and 266: the intros of *Signing key* and *Trust file*). A task's commit runs only the tests related to its files, and this one reads every file, so no commit's hook ran it.
+  - Files: `tools/licence-desk/contract.ts`
+  - Depends on: P4.34
+  - Change: each of the two intros is written as two joined pieces. The words are unchanged.
+  - Acceptance: `tests/repo/size-ratchet.test.ts` passes; the Desk's tests pass unchanged; no line of the Desk's files outside `docs/` is over 250 characters.
+  - Verify: `npm run typecheck`; `npm run lint`; `npm test -- tests/repo tests/tools tests/renderer/licence-desk`
+  - Branch: `feat/licence-desk`
+  - Commit: `style(tools): hold the Licence Desk's contract to 250 characters a line`
 - [x] P4.35 Type-check and lint the Desk's window as window code — ac0b24f
   - Why: `04_TRD.md` §3.1, §3.5. `tsconfig.node.json` takes every `tools/**/*.ts` with no browser types, and `eslint.config.mjs` treats `tools/**` as Node code, so a window under `tools/licence-desk/renderer/` would be checked as if it ran in Node, without the rules the app's own window is held to (no Node or Electron imports, React's hooks rules, the accessibility rules, the presenter rule).
   - Files: `tsconfig.node.json`, `tsconfig.web.json`, `eslint.config.mjs`
