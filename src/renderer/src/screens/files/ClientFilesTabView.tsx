@@ -25,8 +25,8 @@ import type { ClientFilesTabReady, FileRow } from './useClientFilesTab'
 const MISSING_FROM_FOLDER = 'Missing from the folder'
 
 const NO_FILES =
-  'Add the engagement letter, signed accounts and anything else worth keeping, or put files in the client’s folder with File Explorer or Finder: ' +
-  'the next scan lists them here. An identity document is added sealed, so it stays encrypted in the app.'
+  'Add the engagement letter, signed accounts and anything else worth keeping: choose files, drop them here or paste them. ' +
+  'Files put in the client’s folder with File Explorer or Finder are listed at the next scan. An identity document is added sealed, so it stays encrypted in the app.'
 
 type RowActions = Pick<ClientFilesTabReady, 'showInFolder' | 'edit' | 'tag' | 'seal' | 'unseal' | 'canUnseal' | 'forget' | 'canForget'>
 
@@ -115,9 +115,12 @@ export function ClientFilesTabView(p: ClientFilesTabViewProps): JSX.Element {
         padding="sm"
         actions={
           <>
-            <GlassButton size="sm" variant="ghost" icon={FolderOpen} loading={openingFolder} disabled={!canOpenFolder} onClick={openFolder} data-testid="files-open-folder">
-              Open the folder
-            </GlassButton>
+            {/* The icon alone in a narrow window, so the count of files beside the buttons keeps its one line. */}
+            <Tooltip content={folderPath ? `Open the folder: ${folderPath}` : 'Open the folder'} describe={false}>
+              <GlassButton size="sm" variant="ghost" icon={FolderOpen} aria-label="Open the folder" loading={openingFolder} disabled={!canOpenFolder} onClick={openFolder} data-testid="files-open-folder">
+                <span className="hidden xl:inline">Open the folder</span>
+              </GlassButton>
+            </Tooltip>
             <Select size="sm" aria-label="Where new files go" value={target} options={targets} onChange={setTarget} className="w-64" />
             <Tooltip content="A picture, or a file you copied: paste files one at a time" describe>
               <WriteButton size="sm" icon={ClipboardPaste} loading={p.pasting} onClick={p.paste} data-testid="files-paste">
