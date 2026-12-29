@@ -53,6 +53,7 @@ import { assertClientAccess, requireRole } from '../access/policy'
 import { thisComputer } from '../app/lease'
 import { registerPersonLinkCheck } from '../auth'
 import { dataPaths } from '../app/paths'
+import { setClientFoldersSource } from '../backup/client-folders'
 import { backupPlatform } from '../backup/platform'
 import type { Db } from '../db/connection'
 import { addFiles, addSealedFiles, MOST_FILES_ADDED, TOO_MANY_FILES, type AddDeps } from '../files/add'
@@ -60,6 +61,7 @@ import { filesNamed, forgetFile, moveFiles, updateFile, type ChangeDeps } from '
 import { pastedPictureName, readClipboardForFiling, withPastedPicture } from '../files/clipboard'
 import type { FileScansRow } from '../db/schema.generated'
 import { countClientFiles, countFilesAddedBy, ensureFolderRow, remakeFolder } from '../files/folders'
+import { clientFoldersForBackup } from '../files/for-backups'
 import { listClientFiles } from '../files/listing'
 import { openClientFolder, openFile, showFile, type OpenDeps } from '../files/open'
 import { checkLocation, locationState, markerFile, newLocationId, practiceLocation, recordPracticeLocation, writeMarker, writePcPath } from '../files/location'
@@ -300,6 +302,8 @@ export function registerFilesHandlers(): void {
     registerJob(scanJob())
     registerJob(watchJob())
   }
+  // While they are switched on, every backup holds the client folders' files too, and asks where they are as it is made (08 §5.6).
+  setClientFoldersSource(filesSwitches().clientFolders ? (db) => clientFoldersForBackup(db, { pcFolder: placePaths()?.pcFolder }) : null)
 
   // ── The client-folders place ──────────────────────────────────────────────
   handle('fileLocation.get', async (_req, ctx): Promise<FileLocation> => {
