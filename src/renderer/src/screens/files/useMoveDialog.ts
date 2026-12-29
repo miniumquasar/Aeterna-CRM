@@ -27,6 +27,7 @@ import { useApiMutation, useApiQuery } from '@renderer/lib/api'
 import { plural } from '@renderer/lib/format'
 import { refusedField } from '@renderer/screens/clients/kit/ui'
 import { toast } from '@renderer/stores/toast'
+import { sortFiles } from './filesState'
 import { FILES_QUERIES, type FileRow } from './useClientFilesTab'
 import type { OtherClient } from './useFileDialog'
 
@@ -104,8 +105,10 @@ export function useMoveDialog({ files, clientId, subFolders, onClose }: MoveDial
   // The other client's own sub-folders, once one is chosen: a folder made outside the app differs from client to client.
   const theirs = useApiQuery('files.list', { clientId: other?.id ?? 0 }, { enabled: toAnother && other !== null })
 
-  const movable = files.filter((file) => file.state === 'present')
-  const leftOut: LeftOut[] = files.filter((file) => file.state !== 'present').map((file) => ({ id: file.id, name: file.fileName, why: file.state === 'sealed' ? WHY_SEALED : WHY_MISSING }))
+  // In name order, as the list shows them, whatever order they were ticked in.
+  const named = sortFiles(files)
+  const movable = named.filter((file) => file.state === 'present')
+  const leftOut: LeftOut[] = named.filter((file) => file.state !== 'present').map((file) => ({ id: file.id, name: file.fileName, why: file.state === 'sealed' ? WHY_SEALED : WHY_MISSING }))
   const folders = toAnother ? (other ? (theirs.data?.subFolders ?? []) : []) : subFolders
   // Staying with their client, the files go nowhere until a folder is chosen; going to another, they go to General unless one is.
   const fallback = toAnother ? (folders.includes('General') ? 'General' : (folders[0] ?? '')) : ''
