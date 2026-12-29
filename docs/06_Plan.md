@@ -18044,14 +18044,15 @@ Stage 0 of 08 §11. The records first, in one documents-only merge. Then one bra
   - Depends on: P11.2
   - Change:
     - the stream reader's case is skipped on a Mac (`it.skipIf(process.platform === 'darwin')`), with the reason beside it; the other cases run everywhere;
+    - *(added 29 Dec 2026)* elsewhere, a read that loses the workbook's last entry is read again, three reads at most, and any other failure fails the case at once: the reader lost the entry once on Linux too, in the first *Full check* of `feat/files-tab` (0 of 1,850 reads in loops that day);
     - a new case reads every source file under `src/`, `scripts/` and `tools/` and finds none that names exceljs's stream reader (`WorkbookReader`, `stream.xlsx`), so the app can't come to depend on it unnoticed;
     - `04_TRD.md` §2.7 says the stream reader is unreliable on a Mac with the override, with the figures, and that the app must not use it.
   - Acceptance:
-    - here the file reports 4 passed (it reports 3 passed and 1 skipped on a Mac, as Aeterna-CRM-MAC's pass 370 found);
+    - here the file reports 5 passed, with the case that holds the rule for reading again (on a Mac one of them is skipped);
     - the new case fails when a file under `src/` is given a line that uses the stream reader (a mutation recorded in the note);
     - nothing under `src/` changes.
   - Verify: `npm run gate`; `npm test -- tests/main/import/unzipper-override.test.ts`
-  - Branch: the next branch with code (its first task), or `fix/unzipper-stream-guard` cut from the integration branch; written here, not carried from Aeterna-CRM-MAC as a commit, though its change there may be read (`HANDOVER.md`, *Two repositories*)
+  - Branch: `feat/files-tab`, as its last task and not its first: it was passed over when the branch was cut, and built when the branch's first *Full check* failed on this very case (29 Dec 2026). Written here, not carried from Aeterna-CRM-MAC as a commit, though its change there was read (`HANDOVER.md`, *Two repositories*); reading again on Linux and Windows is new here, and goes to Aeterna-CRM-MAC with stage 1's patches
   - Commit: `test(import): skip the stream reader's case on a Mac, and hold that the app never uses that reader`
   - Note: *(28 Dec 2026)* Filed, not built: the owner's request that day was the Mac build, and a code branch here takes a *Full check*. Built and merged in Aeterna-CRM-MAC (its `c3672fe`, merged at `1e2ce39`, pass 370).
 - [x] P11.3 Clear what else the audits report on 25 Dec 2026 — 1f69e56, cb6d14e
