@@ -213,11 +213,12 @@ export function useFilesTab(): FilesTabState {
     }))
   }, [data, names])
 
-  // The main process answers the last page when asked for one past it: the page kept is the page shown.
-  const shownPage = data?.page
+  // The main process answers the last page when asked for one past it: the page kept is then the page answered.
+  // While the next page is being read, what is shown is still the page before it, and says nothing about the one asked for.
+  const answeredPage = found.isPlaceholderData ? undefined : data?.page
   useEffect(() => {
-    if (shownPage !== undefined && shownPage !== page) patch({ page: shownPage })
-  }, [shownPage, page, patch])
+    if (answeredPage !== undefined && answeredPage !== page) patch({ page: answeredPage })
+  }, [answeredPage, page, patch])
 
   // A ticked file on the page shown is kept as the page has it now, so its tags and its state are today's.
   useEffect(() => {
