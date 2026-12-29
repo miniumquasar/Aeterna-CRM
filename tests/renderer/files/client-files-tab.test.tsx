@@ -8,6 +8,7 @@
  * takes from Documents, under the same id, only while the clientFolders
  * switch is on. Made-up clients, folders and files only.
  */
+import { useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -93,8 +94,9 @@ describe('the Files tab', () => {
     expect(first.getAllByText('Accounts')[1].getAttribute('title')).toBe('Accounts')
     // The columns, and which of them give way as the window narrows: size under 1,536 px, the two dates under 1,280 px.
     const headers = within(rows[0]).getAllByRole('columnheader')
-    expect(headers.map((th) => th.textContent)).toEqual(['File', 'Folder', 'Size', 'Modified', 'Added', ''])
-    expect(headers.map((th) => (th.className.match(/hidden (\w+):table-cell/) ?? [])[1] ?? 'always')).toEqual(['always', 'always', '2xl', 'xl', 'xl', 'always'])
+    // (The first heading is the tick box for every row, and the last the buttons' column.)
+    expect(headers.map((th) => th.textContent)).toEqual(['', 'File', 'Folder', 'Size', 'Modified', 'Added', ''])
+    expect(headers.map((th) => (th.className.match(/hidden (\w+):table-cell/) ?? [])[1] ?? 'always')).toEqual(['always', 'always', 'always', '2xl', 'xl', 'xl', 'always'])
     // A file with no tags has no line for them.
     expect(first.getByText('Tags:')).toBeTruthy()
     expect(within(rows[3]).queryByText('Tags:')).toBeNull()
@@ -465,5 +467,124 @@ describe('the Files tab: search, groups and order (P11.52a)', () => {
     await user.click(within(within(screen.getAllByRole('table')[1]).getByRole('columnheader', { name: /^Size/ })).getByRole('button'))
     for (const each of screen.getAllByRole('table')) expect(within(each).getByRole('columnheader', { name: /^Size/ }).getAttribute('aria-sort')).toBe('descending')
     expect(shown().slice(0, 2)).toEqual(['accounts draft.docx', 'Loose letter.docx'])
+  })
+})
+
+describe('the Files tab: ticked files (P11.53)', () => {
+  const THREE = [
+    file({ id: 1, fileName: 'Accounts 2026.pdf', tags: [11] }),
+    file({ id: 2, fileName: 'Bank letter.docx', extension: 'docx', subFolder: 'Tax', folder: 'Tax' }),
+    file({ id: 3, fileName: 'Cash book.xlsx', extension: 'xlsx', tags: [11, 41] })
+  ]
+  const open = async (over: Record<string, Answer> = {}): Promise<{ user: ReturnType<typeof userEvent.setup>; bridge: ReturnType<typeof installBridge> }> => {
+    const bridge = installBridge(table({ 'files.list': () => ok(clientFiles({ files: THREE })), ...over }))
+    renderWithApp(<ClientFilesTab clientId={CLIENT} />)
+    await screen.findByRole('table', { name: 'Files' })
+    return { user: userEvent.setup(), bridge }
+  }
+  const tick = (name: string): HTMLInputElement => screen.getByRole('checkbox', { name: `Tick: Open ${name}` }) as HTMLInputElement
+  const bar = (): HTMLElement | null => screen.queryByRole('region', { name: 'Ticked files' })
+
+  it('gives each row a tick box and shows no bar until one is ticked', async () => {
+    const { user, bridge } = await open()
+    expect(THREE.map((f) => tick(f.fileName).checked)).toEqual([false, false, false])
+    expect(bar()).toBeNull()
+    await user.click(tick('Bank letter.docx'))
+    expect(within(bar()!).getByText('1 file ticked')).toBeTruthy()
+    await user.click(tick('Cash book.xlsx'))
+    expect(within(bar()!).getByText('2 files ticked')).toBeTruthy()
+    // Ticking a file opens nothing.
+    expect(callsTo(bridge, 'files.open')).toEqual([])
+    // Unticked one by one, the bar goes with the last.
+    await user.click(tick('Bank letter.docx'))
+    await user.click(tick('Cash book.xlsx'))
+    expect(bar()).toBeNull()
+  })
+
+  it('ticks every row shown with the heading’s box, and unticks them all from the bar', async () => {
+    const { user } = await open()
+    await user.click(screen.getByRole('checkbox', { name: 'Tick every row' }))
+    expect(within(bar()!).getByText('3 files ticked')).toBeTruthy()
+    expect(THREE.map((f) => tick(f.fileName).checked)).toEqual([true, true, true])
+    await user.click(within(bar()!).getByRole('button', { name: 'Untick all' }))
+    expect(bar()).toBeNull()
+    expect(THREE.map((f) => tick(f.fileName).checked)).toEqual([false, false, false])
+  })
+
+  it('keeps the ticks while the search and the grouping change, and counts a ticked file the search has hidden', async () => {
+    const { user } = await open()
+    await user.click(tick('Accounts 2026.pdf'))
+    await user.click(tick('Bank letter.docx'))
+    await user.type(screen.getByRole('searchbox', { name: 'Search this client’s files' }), 'bank')
+    expect(screen.queryByRole('checkbox', { name: 'Tick: Open Accounts 2026.pdf' })).toBeNull()
+    expect(within(bar()!).getByText('2 files ticked')).toBeTruthy()
+    await user.clear(screen.getByRole('searchbox', { name: 'Search this client’s files' }))
+    expect(tick('Accounts 2026.pdf').checked).toBe(true)
+    // Grouped, each table's own box ticks its own rows, and what was ticked elsewhere stays.
+    await user.click(screen.getByRole('radio', { name: 'By folder' }))
+    expect(tick('Accounts 2026.pdf').checked).toBe(true)
+    const accounts = screen.getByRole('table', { name: 'Files: Accounts' })
+    await user.click(within(accounts).getByRole('checkbox', { name: 'Tick every row' }))
+    expect(THREE.map((f) => tick(f.fileName).checked)).toEqual([true, true, true])
+    await user.click(within(accounts).getByRole('checkbox', { name: 'Untick every row' }))
+    expect(THREE.map((f) => tick(f.fileName).checked)).toEqual([false, true, false])
+    expect(within(bar()!).getByText('1 file ticked')).toBeTruthy()
+  })
+
+  it('opens the tag picker for the ticked files from the bar, and sends them all at Apply, in the list’s order', async () => {
+    const { user, bridge } = await open({ 'files.tag': () => ok({ files: 2, put: 1, takenOff: 0 }) })
+    // Ticked last first: the picker still gets them as the list has them.
+    await user.click(tick('Cash book.xlsx'))
+    await user.click(tick('Accounts 2026.pdf'))
+    await user.click(within(bar()!).getByRole('button', { name: 'Tags…' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Tags' })
+    expect(within(dialog).getByText('2 files')).toBeTruthy()
+    // Both carry Accounts; only the cash book carries Signed.
+    expect((within(dialog).getByRole('checkbox', { name: 'Accounts' }) as HTMLInputElement).checked).toBe(true)
+    expect((within(dialog).getByRole('checkbox', { name: 'Signed' }) as HTMLInputElement).indeterminate).toBe(true)
+    expect(within(dialog).getByText('On 1 of the 2 files')).toBeTruthy()
+    await user.click(within(dialog).getByRole('checkbox', { name: 'Signed' }))
+    await user.click(within(dialog).getByRole('button', { name: 'Apply' }))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Tags' })).toBeNull())
+    expect(callsTo(bridge, 'files.tag')).toEqual([{ ids: [1, 3], add: [41] }])
+    // The ticks are still there for the next thing to do with them.
+    expect(within(bar()!).getByText('2 files ticked')).toBeTruthy()
+  })
+
+  it('no longer counts a ticked file once the list no longer has it', async () => {
+    let gone = false
+    const { user } = await open({ 'files.list': () => ok(clientFiles({ location: gone ? 'ready' : 'unreachable', files: gone ? THREE.slice(0, 2) : THREE })) })
+    await user.click(tick('Bank letter.docx'))
+    await user.click(tick('Cash book.xlsx'))
+    expect(within(bar()!).getByText('2 files ticked')).toBeTruthy()
+    gone = true
+    await user.click(screen.getByRole('button', { name: 'Try again' }))
+    await waitFor(() => expect(screen.queryByText('Cash book.xlsx')).toBeNull())
+    expect(within(bar()!).getByText('1 file ticked')).toBeTruthy()
+  })
+
+  it('drops the ticks when the tab is shown another client', async () => {
+    installBridge(table({ 'files.list': (req) => ok(clientFiles({ files: (req as { clientId: number }).clientId === CLIENT ? THREE : [file({ id: 1, fileName: 'Another client’s.pdf' })] })) }))
+    function TwoClients(): JSX.Element {
+      const [clientId, setClientId] = useState(CLIENT)
+      return (
+        <>
+          <button type="button" onClick={() => setClientId(CLIENT + 1)}>
+            The next client
+          </button>
+          <ClientFilesTab clientId={clientId} />
+        </>
+      )
+    }
+    renderWithApp(<TwoClients />)
+    const user = userEvent.setup()
+    await screen.findByRole('table', { name: 'Files' })
+    await user.click(tick('Accounts 2026.pdf'))
+    expect(within(bar()!).getByText('1 file ticked')).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'The next client' }))
+    // The other client's file has the same record number in this made-up data, and still isn't ticked.
+    expect(await screen.findByText('Another client’s.pdf')).toBeTruthy()
+    expect(tick('Another client’s.pdf').checked).toBe(false)
+    expect(bar()).toBeNull()
   })
 })

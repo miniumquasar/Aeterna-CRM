@@ -11,13 +11,14 @@
  * useClientFilesTab(). Owned by the files domain.
  */
 import type { ReactNode } from 'react'
-import { ExternalLink, FileArchive, FileSearch, FileSpreadsheet, FileText, FolderInput, FolderOpen, FolderPlus, FolderSearch, Image, Link2, Lock, Mail, Pencil, RefreshCw, Settings2, Tags, TriangleAlert, type LucideIcon } from 'lucide-react'
+import { ExternalLink, FileArchive, FileSearch, FileSpreadsheet, FileText, FolderInput, FolderOpen, FolderPlus, FolderSearch, Image, Link2, Lock, Mail, Pencil, RefreshCw, Settings2, Tags, TriangleAlert, X, type LucideIcon } from 'lucide-react'
 import { WriteButton } from '@renderer/components/licence/WriteButton'
 import { Banner, type BannerTone } from '@renderer/components/system/Banner'
 import { formatBytes } from '@renderer/components/system/format'
 import { GlassBadge, GlassButton, GlassCard, GlassTable, SearchInput, Segmented, Select, Tooltip, VisuallyHidden, type Column } from '@renderer/components/ui'
 import { formatDate, plural } from '@renderer/lib/format'
 import { PersonChip, QuietEmpty } from '@renderer/screens/clients/kit/ui'
+import { BulkBar } from '@renderer/screens/work/kit'
 import type { ClientFilesTabReady, FileRow, FilesNotice } from './useClientFilesTab'
 
 function iconFor(ext: string): LucideIcon {
@@ -271,6 +272,8 @@ export function ClientFilesTabView(p: ClientFilesTabViewProps): JSX.Element {
                       rowLabel={(x) => `Open ${x.fileName}`}
                       sort={p.sort}
                       onSortChange={p.setSort}
+                      selectedKeys={p.ticked}
+                      onSelectionChange={p.setTicked}
                       dense
                     />
                   </section>
@@ -280,6 +283,17 @@ export function ClientFilesTabView(p: ClientFilesTabViewProps): JSX.Element {
           </>
         )}
       </GlassCard>
+      {p.tickedFiles.length > 0 && (
+        <BulkBar label="Ticked files">
+          <span className="text-sm font-medium text-fg">{plural(p.tickedFiles.length, 'file')} ticked</span>
+          <GlassButton size="sm" icon={Tags} onClick={() => p.tag(p.tickedFiles)}>
+            Tags…
+          </GlassButton>
+          <GlassButton size="sm" variant="ghost" icon={X} className="ml-auto" onClick={p.untickAll}>
+            Untick all
+          </GlassButton>
+        </BulkBar>
+      )}
       {dialog}
     </div>
   )

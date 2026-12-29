@@ -25,7 +25,7 @@ import { useState } from 'react'
 import type { ClientFile, FileTag, FileTagSummary } from '@shared/contracts/files'
 import { roleAtLeast } from '@shared/domain/roles'
 import type { Channel } from '@shared/ipc/contract'
-import type { SortState } from '@renderer/components/ui'
+import type { RowKey, SortState } from '@renderer/components/ui'
 import { useApiMutation, useApiQuery, type ApiCallError } from '@renderer/lib/api'
 import { plural } from '@renderer/lib/format'
 import { navigate } from '@renderer/stores/router'
@@ -108,6 +108,12 @@ export interface ClientFilesTabReady {
   groups: Array<FileGroup<FileRow>>
   /** How many files the search leaves. */
   shown: number
+  /** The files ticked, by their records' ids: kept while the search and the grouping change, and dropped when the client does. */
+  ticked: ReadonlySet<RowKey>
+  setTicked: (keys: Set<RowKey>) => void
+  /** The ticked files that are still listed, in the list's order, whether or not the search shows them. */
+  tickedFiles: FileRow[]
+  untickAll: () => void
   /** The client's sub-folders, for the dialogs that move a file. */
   subFolders: readonly string[]
   /** The file the file dialog is open on; null when it is shut. */
@@ -122,6 +128,7 @@ export interface ClientFilesTabReady {
 
 export type ClientFilesTabState = { state: 'loading' } | { state: 'error'; error: ApiCallError; retry: () => void; retrying: boolean } | ClientFilesTabReady
 
+const NO_TICKS: ReadonlySet<RowKey> = new Set()
 const GROUPINGS = FILE_GROUPINGS.map((value) => ({ value, label: FILE_GROUPING_LABELS[value] }))
 
 /** The tree of tags as a table by id, in the list's own order. */
@@ -146,6 +153,8 @@ export function useClientFilesTab(clientId: number): ClientFilesTabState {
   const [search, setSearch] = useState('')
   const [grouping, setGrouping] = useState<FileGrouping>('none')
   const [sort, setSort] = useState<SortState | null>(null)
+  /** The ticks, with the client they are for: another client's are no ticks here. */
+  const [ticks, setTicks] = useState<{ clientId: number; ids: ReadonlySet<RowKey> }>({ clientId, ids: NO_TICKS })
   /** The files the tag picker is open on, by id: the picker reads them from the list, so a tag put on meanwhile is seen. */
   const [taggingIds, setTaggingIds] = useState<readonly number[] | null>(null)
   const add = useApiMutation('files.add', { invalidates: FILES_QUERIES })
@@ -171,6 +180,9 @@ export function useClientFilesTab(clientId: number): ClientFilesTabState {
   // The search, then name order (the tables sort by a column from there, files that tie staying in name order), then the groups.
   const left = filterFiles(files, search, [], [], names)
   const groups = groupFiles(sortFiles(left), grouping, names)
+
+  const ticked = ticks.clientId === clientId ? ticks.ids : NO_TICKS
+  const tickedFiles = files.filter((file) => ticked.has(file.id))
 
   const stillListed = taggingIds === null ? [] : files.filter((file) => taggingIds.includes(file.id))
   const tagging = stillListed.length ? stillListed : null
@@ -250,6 +262,10 @@ export function useClientFilesTab(clientId: number): ClientFilesTabState {
     setSort,
     groups,
     shown: left.length,
+    ticked,
+    setTicked: (ids) => setTicks({ clientId, ids }),
+    tickedFiles,
+    untickAll: () => setTicks({ clientId, ids: NO_TICKS }),
     subFolders: d.subFolders,
     editing,
     edit: setEditing,
