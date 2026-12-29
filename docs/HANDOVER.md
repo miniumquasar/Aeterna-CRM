@@ -169,6 +169,24 @@ On 25 December 2026 the owner approved one programme of new work: client folders
 - **What the owner needs to do:** A21 to A25 (`06_Plan.md`, *Owner actions and stage steps*): the client-folders location, a mailbox for the mail trial, a spare WhatsApp number, the practice's letter wording and fee table, and push access to the Mac repository.
 - **What only a real PC can show:** each stage ends with a short list of checks for a real Windows PC and a real Mac: how Finder and File Explorer behave, a real mailbox, and the WhatsApp link.
 
+## The Licence Desk (from 29 December 2026)
+
+On 29 December 2026 the owner asked: "give me all the licence generator for mac and pc version in a gui app.exe version" (OD-164, `06_Plan.md`).
+The answer is the Licence Desk: the vendor's licence tool in a window, a second small Electron app in `tools/licence-desk/` (`04_TRD.md` §12.9; the runbook, `tools/licence-generator/README.md`, *The Licence Desk*).
+
+- **Where it stands.** Built on `feat/licence-desk` (P4.33 to P4.43, twenty tasks), merged as `f7d6164` with its *Full check* (pass 379).
+  The Windows program, `AETERNA Licence Desk 1.0.0.exe` (92,550,389 bytes, SHA-256 `e231f40908c31a1ce4234233e82f763d02c2198917ea4927f7c4fcfa55417a6e`), was built on Linux from that merge (pass 380) and sent to the owner in the chat on 29 December 2026.
+  It is in no repository and on no download page; `npm run desk:win` makes it again, though not byte for byte.
+- **Not done.** Nobody has run the program on Windows: the session drove the same files only as the Linux pack, whose `app.asar` is the Windows program's byte for byte.
+  The Mac app is not built: `npm run desk:mac` signs ad hoc with Apple's `codesign`, so a session runs it on the owner's Mac only with his yes (OD-132 (4)), and OD-162's yes was for the CRM's installer. He has been asked.
+- **Both repositories.** The Desk was carried to `Aeterna-CRM-MAC` by patch (OD-157), commit for commit, on 29 December 2026: merged there with its own *Full check* (its pass 372; `main` at `9dc3311`), and that repository's plan and `HANDOVER.md` say how. It is the same code: the Desk packed for Linux there has this repository's `app.asar`, byte for byte. One Desk serves both versions of the app: a key isn't tied to Windows or the Mac.
+- **Open: P4.34a.** The licence tool itself refuses `replace --serial N --key-id 1`, the runbook's way to move a firm to a new signing key ("There is no licence N in the register").
+  Found on 29 December 2026 by the Desk's first tests; it is the command line's own fault, older than the Desk. The runbook says so at that step, with `revoke` and `issue --new-account` as the way round. It needs a branch of its own, `fix/licence-replace-key-id`, in this repository, then a patch to the other.
+- **Two lessons, for the next branch.**
+  Run `tests/repo` before a branch's *Full check*: it measures every file and imports none, so no commit's hook runs it, and the branch's first *Full check* failed on it (two lines over 250 characters).
+  Pack a second app and start the packed program before calling it built: the Desk worked from `dist/desk/` and opened an empty window once packed, because a `file://` page inside `app.asar` is not found with the file-protocol fuse off (P4.36d). `npm run desk:smoke:packed` now does this in 20 seconds.
+- **To change the Desk.** A new command or option goes in `tools/licence-generator/commands.ts`, then in `tools/licence-desk/contract.ts` as data; the window draws it (`BUILDING.md`, the licence domain). Its own version is in `licence-desk.yml`, apart from the app's.
+
 ## Where the build stands (7 December 2026)
 
 - **Since 14 December** (25 Dec 2026): code merged again on 25 Dec 2026, each branch with its *Full check*: `chore/phase-11-clear-the-way` (`0ca569d`, pass 369), `fix/key-and-temp-store` (`d6eaf32`, pass 370), `feat/files-domain` (`c5a6a79`, pass 371) and `feat/files-location` (`062f58c`, pass 372),
