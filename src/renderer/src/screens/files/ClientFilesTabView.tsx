@@ -3,7 +3,7 @@
  * them (name, with its note and its tags under it, folder, size, modified,
  * added by; fewer columns as the window narrows), with Add files (to
  * the sub-folder chosen, or sealed as an identity document), Open the
- * folder, and a row's Open, Show in folder, Tags and Change; above the list, in words with
+ * folder, and a row's Open, Show in folder, Tags, Seal or Unseal, and Change; above the list, in words with
  * its one step, whatever stands between this PC and the client's folder.
  * A sealed file says "Sealed" beside a lock, and a missing one "Missing",
  * never the icon alone. Visual only (CLAUDE.md, State Separation;
@@ -11,7 +11,10 @@
  * useClientFilesTab(). Owned by the files domain.
  */
 import type { ReactNode } from 'react'
-import { ExternalLink, FileArchive, FileSearch, FileSpreadsheet, FileText, FolderInput, FolderOpen, FolderPlus, FolderSearch, Image, Link2, Lock, Mail, Pencil, RefreshCw, Settings2, Tags, TriangleAlert, X, type LucideIcon } from 'lucide-react'
+import {
+  ExternalLink, FileArchive, FileSearch, FileSpreadsheet, FileText, FolderInput, FolderOpen, FolderPlus, FolderSearch, Image, Link2,
+  Lock, LockOpen, Mail, Pencil, RefreshCw, Settings2, Tags, TriangleAlert, X, type LucideIcon
+} from 'lucide-react'
 import { WriteButton } from '@renderer/components/licence/WriteButton'
 import { Banner, type BannerTone } from '@renderer/components/system/Banner'
 import { formatBytes } from '@renderer/components/system/format'
@@ -94,8 +97,8 @@ function Notice({ notice, openSettings, tryAgain, trying, makeFolder, makingFold
   )
 }
 
-/** The table's columns, with each row's Show in folder, Tags and Change. */
-function fileColumns({ showInFolder, edit, tag }: Pick<ClientFilesTabReady, 'showInFolder' | 'edit' | 'tag'>): Array<Column<FileRow>> {
+/** The table's columns, with each row's Show in folder, Tags, Seal or Unseal, and Change. */
+function fileColumns({ showInFolder, edit, tag, seal, unseal, canUnseal }: Pick<ClientFilesTabReady, 'showInFolder' | 'edit' | 'tag' | 'seal' | 'unseal' | 'canUnseal'>): Array<Column<FileRow>> {
   return [
     {
       id: 'name',
@@ -201,6 +204,16 @@ function fileColumns({ showInFolder, edit, tag }: Pick<ClientFilesTabReady, 'sho
           <Tooltip content="Tags" describe={false}>
             <GlassButton size="sm" variant="ghost" iconOnly icon={Tags} aria-label={`Tags for ${x.fileName}`} onClick={(e) => (e.stopPropagation(), tag([x]))} />
           </Tooltip>
+          {/* One place for both, so the buttons line up down the column: Unseal on a sealed file, Seal on any other. */}
+          {x.state === 'sealed' ? (
+            <Tooltip content={canUnseal ? 'Unseal' : 'A manager or a partner unseals a file'} describe={false}>
+              <GlassButton size="sm" variant="ghost" iconOnly icon={LockOpen} aria-label={`Unseal ${x.fileName}`} disabled={!canUnseal} onClick={(e) => (e.stopPropagation(), unseal([x]))} />
+            </Tooltip>
+          ) : (
+            <Tooltip content={x.state === 'missing' ? 'A missing file can’t be sealed' : 'Seal'} describe={false}>
+              <GlassButton size="sm" variant="ghost" iconOnly icon={Lock} aria-label={`Seal ${x.fileName}`} disabled={x.state === 'missing'} onClick={(e) => (e.stopPropagation(), seal([x]))} />
+            </Tooltip>
+          )}
           <Tooltip content={x.state === 'missing' ? 'Change the note' : x.state === 'sealed' ? 'Change the name or note' : 'Change the name, note or folder'} describe={false}>
             <GlassButton size="sm" variant="ghost" iconOnly icon={Pencil} aria-label={`Change ${x.fileName}`} onClick={(e) => (e.stopPropagation(), edit(x))} />
           </Tooltip>
@@ -217,7 +230,7 @@ export interface ClientFilesTabViewProps extends ClientFilesTabReady {
 
 export function ClientFilesTabView(p: ClientFilesTabViewProps): JSX.Element {
   const { files, totalBytes, notice, folderPath, targets, target, setTarget, addFiles, adding, openFile, showInFolder, canOpenFolder, openFolder, openingFolder, dialog } = p
-  const columns = fileColumns({ showInFolder, edit: p.edit, tag: p.tag })
+  const columns = fileColumns({ showInFolder, edit: p.edit, tag: p.tag, seal: p.seal, unseal: p.unseal, canUnseal: p.canUnseal })
   return (
     <div className="flex flex-col gap-[var(--gap-section)]">
       {notice && <Notice notice={notice} openSettings={p.openSettings} tryAgain={p.tryAgain} trying={p.trying} makeFolder={p.makeFolder} makingFolder={p.makingFolder} />}
@@ -292,6 +305,16 @@ export function ClientFilesTabView(p: ClientFilesTabViewProps): JSX.Element {
           <GlassButton size="sm" icon={FolderInput} onClick={() => p.move(p.tickedFiles)}>
             Move…
           </GlassButton>
+          {p.tickedFiles.some((file) => file.state === 'present') && (
+            <GlassButton size="sm" icon={Lock} onClick={() => p.seal(p.tickedFiles)}>
+              Seal…
+            </GlassButton>
+          )}
+          {p.canUnseal && p.tickedFiles.some((file) => file.state === 'sealed') && (
+            <GlassButton size="sm" icon={LockOpen} onClick={() => p.unseal(p.tickedFiles)}>
+              Unseal…
+            </GlassButton>
+          )}
           <GlassButton size="sm" variant="ghost" icon={X} className="ml-auto" onClick={p.untickAll}>
             Untick all
           </GlassButton>

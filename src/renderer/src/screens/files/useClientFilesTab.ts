@@ -128,6 +128,13 @@ export interface ClientFilesTabReady {
   moving: FileRow[] | null
   move: (files: readonly FileRow[]) => void
   closeMoving: () => void
+  /** The seal or the unseal dialog while one is open, with the files it was opened on, as the list had them then; null when both are shut. */
+  sealing: { mode: 'seal' | 'unseal'; files: FileRow[] } | null
+  seal: (files: readonly FileRow[]) => void
+  unseal: (files: readonly FileRow[]) => void
+  closeSealing: () => void
+  /** True for a manager or a partner, who may unseal a file. */
+  canUnseal: boolean
 }
 
 export type ClientFilesTabState = { state: 'loading' } | { state: 'error'; error: ApiCallError; retry: () => void; retrying: boolean } | ClientFilesTabReady
@@ -163,6 +170,7 @@ export function useClientFilesTab(clientId: number): ClientFilesTabState {
   const [taggingIds, setTaggingIds] = useState<readonly number[] | null>(null)
   /** The files the move dialog is open on: as they were when it opened, so what it says afterwards is about the files it was asked to move. */
   const [moving, setMoving] = useState<FileRow[] | null>(null)
+  const [sealing, setSealing] = useState<{ mode: 'seal' | 'unseal'; files: FileRow[] } | null>(null)
   const add = useApiMutation('files.add', { invalidates: FILES_QUERIES })
   const open = useApiMutation('files.open')
   const show = useApiMutation('files.show')
@@ -281,6 +289,11 @@ export function useClientFilesTab(clientId: number): ClientFilesTabState {
     closeTagging: () => setTaggingIds(null),
     moving,
     move: (chosenFiles) => setMoving([...chosenFiles]),
-    closeMoving: () => setMoving(null)
+    closeMoving: () => setMoving(null),
+    sealing,
+    seal: (chosenFiles) => setSealing({ mode: 'seal', files: [...chosenFiles] }),
+    unseal: (chosenFiles) => setSealing({ mode: 'unseal', files: [...chosenFiles] }),
+    closeSealing: () => setSealing(null),
+    canUnseal: manager
   }
 }
