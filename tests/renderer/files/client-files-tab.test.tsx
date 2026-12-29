@@ -14,6 +14,7 @@ import userEvent from '@testing-library/user-event'
 import { FILES_AND_MESSAGES } from '@shared/files-and-messages'
 import { CLIENT_FILE_TABS, clientFileTabsFor } from '@renderer/screens/clients/clientFileTabs'
 import ClientFilesTab from '@renderer/screens/files/ClientFilesTab'
+import { sortFiles, type FileSort } from '@renderer/screens/files/filesState'
 import { useRouter } from '@renderer/stores/router'
 import { toast } from '@renderer/stores/toast'
 import { licenceStatus } from '../licence/fixtures'
@@ -338,5 +339,131 @@ describe('the Files tab, when something stands between this PC and the client’
     await userEvent.setup().click(await screen.findByRole('button', { name: 'Make the folder' }))
     await waitFor(() => expect(error).toHaveBeenCalledWith('The folder couldn’t be made', { description: 'Something else in the client folders already has that name.' }))
     expect(screen.getByTestId('files-notice')).toBeTruthy()
+  })
+})
+
+describe('the Files tab: search, groups and order (P11.52a)', () => {
+  /** Five files across two folders, the top of the folder and the app's store, with tags and notes to search. */
+  const FIVE = [
+    file({ id: 1, fileName: 'Accounts 2026.pdf', tags: [11], note: 'Signed by both directors', sizeBytes: 300, modifiedAt: '2026-12-10T10:00:00.000Z' }),
+    file({ id: 2, fileName: 'Trial balance.xlsx', extension: 'xlsx', tags: [41], sizeBytes: 100, modifiedAt: '2026-11-02T10:00:00.000Z' }),
+    file({ id: 3, fileName: 'accounts draft.docx', extension: 'docx', subFolder: 'Tax', folder: 'Tax', sizeBytes: 300, modifiedAt: null }),
+    file({ id: 4, fileName: 'Loose letter.docx', extension: 'docx', subFolder: null, folder: '', sizeBytes: 200, modifiedAt: '2026-12-01T10:00:00.000Z' }),
+    file({ id: 5, fileName: 'Passport.jpg', extension: 'jpg', state: 'sealed', subFolder: null, folder: '', documentId: 90, sizeBytes: 50, modifiedAt: '2026-12-10T12:00:00.000Z' })
+  ]
+  const open = async (): Promise<ReturnType<typeof userEvent.setup>> => {
+    installBridge(table({ 'files.list': () => ok(clientFiles({ files: FIVE })) }))
+    renderWithApp(<ClientFilesTab clientId={CLIENT} />)
+    await screen.findByRole('table', { name: 'Files' })
+    return userEvent.setup()
+  }
+  /** The files shown, top to bottom, by the names of their rows, across every table drawn. */
+  const shown = (): string[] => screen.getAllByRole('row').flatMap((row) => (row.getAttribute('aria-label')?.startsWith('Open ') ? [row.getAttribute('aria-label')!.slice('Open '.length)] : []))
+  const sorted = (sort: FileSort | null): string[] => sortFiles(FIVE, sort).map((f) => f.fileName)
+  const search = (): HTMLElement => screen.getByRole('searchbox', { name: 'Search this client’s files' })
+
+  it('offers no search and no grouping while the client has no file', async () => {
+    installBridge(table({ 'files.list': () => ok(clientFiles()) }))
+    renderWithApp(<ClientFilesTab clientId={CLIENT} />)
+    expect(await screen.findByText('No files yet')).toBeTruthy()
+    expect(screen.queryByRole('searchbox')).toBeNull()
+    expect(screen.queryByRole('radiogroup', { name: 'Group the files' })).toBeNull()
+  })
+
+  it('shows the files in name order, case aside, in one table with no heading', async () => {
+    await open()
+    expect(shown()).toEqual(['Accounts 2026.pdf', 'accounts draft.docx', 'Loose letter.docx', 'Passport.jpg', 'Trial balance.xlsx'])
+    expect(shown()).toEqual(sorted(null))
+    expect(screen.getAllByRole('table')).toHaveLength(1)
+    expect(screen.getByRole('radio', { name: 'No groups' }).getAttribute('aria-checked')).toBe('true')
+    expect(screen.getByText('5 files · 950 bytes')).toBeTruthy()
+  })
+
+  it('cuts the list down as each key is pressed: every word, in the name, the note or a tag, and says how many of how many', async () => {
+    const user = await open()
+    await user.type(search(), 'acc')
+    expect(shown()).toEqual(['Accounts 2026.pdf', 'accounts draft.docx'])
+    expect(screen.getByText('2 of 5 files')).toBeTruthy()
+    // A second word, found in the first file's note.
+    await user.type(search(), ' DIRECTORS')
+    expect(shown()).toEqual(['Accounts 2026.pdf'])
+    expect(screen.getByText('1 of 5 files')).toBeTruthy()
+    // A tag's name: Signed is the trial balance's tag, and in the accounts' note.
+    await user.clear(search())
+    await user.type(search(), 'signed')
+    expect(shown()).toEqual(['Accounts 2026.pdf', 'Trial balance.xlsx'])
+    // Cleared, every file is back, and the count is the whole list's again; spaces alone are no search.
+    await user.clear(search())
+    expect(shown()).toHaveLength(5)
+    expect(screen.getByText('5 files · 950 bytes')).toBeTruthy()
+    await user.type(search(), '   ')
+    expect(shown()).toHaveLength(5)
+    expect(screen.getByText('5 files · 950 bytes')).toBeTruthy()
+  })
+
+  it('says so when no file matches, in the words typed, and keeps the search box and the grouping there', async () => {
+    const user = await open()
+    await user.type(search(), '  zebra ')
+    expect(screen.getByText('No files match')).toBeTruthy()
+    expect(screen.getByText('No file of this client’s has “zebra” in its name, its note or a tag.')).toBeTruthy()
+    expect(screen.getByText('0 of 5 files')).toBeTruthy()
+    expect(screen.queryByRole('table')).toBeNull()
+    expect(search()).toBeTruthy()
+    expect(screen.getByRole('radiogroup', { name: 'Group the files' })).toBeTruthy()
+  })
+
+  it('groups by folder under headings with their counts, a table to each, and searches inside the groups', async () => {
+    const user = await open()
+    await user.click(screen.getByRole('radio', { name: 'By folder' }))
+    expect(screen.getAllByRole('heading', { level: 4 }).map((h) => h.textContent)).toEqual(['Top of the folder · 1 file', 'Accounts · 2 files', 'Tax · 1 file', 'Sealed in the app · 1 file'])
+    expect(screen.getAllByRole('table').map((t) => t.querySelector('caption')?.textContent)).toEqual(['Files: Top of the folder', 'Files: Accounts', 'Files: Tax', 'Files: Sealed in the app'])
+    expect(shown()).toEqual(['Loose letter.docx', 'Accounts 2026.pdf', 'Trial balance.xlsx', 'accounts draft.docx', 'Passport.jpg'])
+    // A group with nothing left by the search goes.
+    await user.type(search(), 'accounts')
+    expect(screen.getAllByRole('heading', { level: 4 }).map((h) => h.textContent)).toEqual(['Accounts · 1 file', 'Tax · 1 file'])
+  })
+
+  it('groups by tag, by type and by month', async () => {
+    const user = await open()
+    const headings = (): Array<string | null> => screen.getAllByRole('heading', { level: 4 }).map((h) => h.textContent)
+    await user.click(screen.getByRole('radio', { name: 'By tag' }))
+    expect(headings()).toEqual(['Category / Accounts · 1 file', 'Year end pack / Signed · 1 file', 'No tags · 3 files'])
+    await user.click(screen.getByRole('radio', { name: 'By type' }))
+    expect(headings()).toEqual(['Documents · 2 files', 'Spreadsheets · 1 file', 'PDFs · 1 file', 'Pictures · 1 file'])
+    await user.click(screen.getByRole('radio', { name: 'By month' }))
+    expect(headings()).toEqual(['December 2026 · 3 files', 'November 2026 · 1 file', 'No date · 1 file'])
+    await user.click(screen.getByRole('radio', { name: 'No groups' }))
+    expect(screen.queryByRole('heading', { level: 4 })).toBeNull()
+    expect(screen.getAllByRole('table')).toHaveLength(1)
+  })
+
+  it.each([
+    ['File', 'name'],
+    ['Folder', 'folder'],
+    ['Size', 'size'],
+    ['Modified', 'modified'],
+    ['Added', 'added']
+  ] as const)('sorts by %s as sortFiles has it, upwards, downwards and back to name order', async (heading, by) => {
+    const user = await open()
+    const press = (): Promise<void> => user.click(within(screen.getByRole('columnheader', { name: new RegExp(`^${heading}`) })).getByRole('button'))
+    await press()
+    expect(shown()).toEqual(sorted({ by, direction: 'asc' }))
+    await press()
+    expect(shown()).toEqual(sorted({ by, direction: 'desc' }))
+    await press()
+    expect(shown()).toEqual(sorted(null))
+  })
+
+  it('sorts every group’s table by the one heading pressed', async () => {
+    const user = await open()
+    await user.click(screen.getByRole('radio', { name: 'By type' }))
+    const [documents] = screen.getAllByRole('table')
+    await user.click(within(within(documents).getByRole('columnheader', { name: /^Size/ })).getByRole('button'))
+    // Each table says it is sorted by size, and the documents stand smallest first.
+    for (const each of screen.getAllByRole('table')) expect(within(each).getByRole('columnheader', { name: /^Size/ }).getAttribute('aria-sort')).toBe('ascending')
+    expect(shown().slice(0, 2)).toEqual(['Loose letter.docx', 'accounts draft.docx'])
+    await user.click(within(within(screen.getAllByRole('table')[1]).getByRole('columnheader', { name: /^Size/ })).getByRole('button'))
+    for (const each of screen.getAllByRole('table')) expect(within(each).getByRole('columnheader', { name: /^Size/ }).getAttribute('aria-sort')).toBe('descending')
+    expect(shown().slice(0, 2)).toEqual(['accounts draft.docx', 'Loose letter.docx'])
   })
 })

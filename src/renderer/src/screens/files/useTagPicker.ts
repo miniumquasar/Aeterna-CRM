@@ -44,7 +44,11 @@ import { refusedField } from '@renderer/screens/clients/kit/ui'
 import { useConfirm } from '@renderer/stores/confirm'
 import { useActor } from '@renderer/stores/session'
 import { toast } from '@renderer/stores/toast'
+import { foldText } from './filesState'
 import { FILES_QUERIES, type FileRow } from './useClientFilesTab'
+
+// The search's rule for text is the files list's own (filesState.ts); it is still to be had from here.
+export { foldText } from './filesState'
 
 export interface TagPickerProps {
   /** The files the tags are for: one, or the many that are ticked. */
@@ -167,13 +171,6 @@ export interface TagPickerReady {
 }
 
 export type TagPickerState = { state: 'loading'; what: string; onClose: () => void } | { state: 'error'; what: string; onClose: () => void; error: unknown; retry: () => void; retrying: boolean } | TagPickerReady
-
-/** Text as a search compares it: without regard to case or accents. */
-export const foldText = (text: string): string =>
-  text
-    .normalize('NFKD')
-    .replace(/\p{M}+/gu, '')
-    .toLowerCase()
 
 const tagKey = (id: number): string => `tag:${id}`
 const yearKey = (label: string): string => `year:${label}`
