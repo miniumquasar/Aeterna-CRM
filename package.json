@@ -33,6 +33,8 @@
     "desk:build": "electron-vite build --config electron.vite.desk.config.ts",
     "desk:start": "npm run desk:build && electron dist/desk/main/index.js",
     "desk:unpack": "npm run desk:build && electron-builder --config licence-desk.yml --dir --publish never",
+    "desk:smoke": "npm run desk:build && node e2e/desk.mjs",
+    "desk:smoke:packed": "npm run desk:unpack && node e2e/desk.mjs --packed",
     "desk:win": "npm run typecheck && npm run lint && npm run desk:build && electron-builder --config licence-desk.yml --win --x64 --publish never && node scripts/release/checksums.mjs release/desk",
     "desk:mac": "npm run typecheck && npm run lint && npm run desk:build && electron-builder --config licence-desk.yml --mac --arm64 --publish never && node scripts/release/checksums.mjs release/desk",
     "postinstall": "electron-builder install-app-deps",

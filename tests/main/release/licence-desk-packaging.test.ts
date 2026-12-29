@@ -136,6 +136,17 @@ describe('the Licence Desk’s scripts', () => {
     expect(pkg.scripts['desk:unpack']).toBe(`npm run desk:build && ${builder} --dir --publish never`)
   })
 
+  it('drives the Desk from its window: the built one, or the one packed for this system', () => {
+    expect(pkg.scripts['desk:smoke']).toBe('npm run desk:build && node e2e/desk.mjs')
+    expect(pkg.scripts['desk:smoke:packed']).toBe('npm run desk:unpack && node e2e/desk.mjs --packed')
+    const run = read('e2e/desk.mjs')
+    // The packed program it starts by default is the one desk:unpack leaves, under this file's output folder.
+    expect(run).toContain("'release/desk/win-unpacked/AETERNA Licence Desk.exe'")
+    expect(run).toContain("'release/desk/mac-arm64/AETERNA Licence Desk.app/Contents/MacOS/AETERNA Licence Desk'")
+    expect(run).toContain("'release/desk/linux-unpacked/aeterna-licence-desk'")
+    expect(run).toContain("'dist/desk/main/index.js'")
+  })
+
   it('is named by no script of the app’s, and names none of the app’s packaging', () => {
     for (const [name, script] of Object.entries(pkg.scripts)) {
       if (name.startsWith('desk:')) {
