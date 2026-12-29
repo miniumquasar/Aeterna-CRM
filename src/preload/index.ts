@@ -1,16 +1,19 @@
 /**
  * The bridge: the only code with ipcRenderer. It exposes exactly
- * `window.aeterna` = { invoke, on, info } and refuses any channel or event
- * that isn't in the contract. The renderer reaches it only through
- * src/renderer/src/lib/api.ts. `info` carries the platform, the versions and
+ * `window.aeterna` = { invoke, on, addDropped, info } and refuses any channel
+ * or event that isn't in the contract. The renderer reaches it only through
+ * src/renderer/src/lib/api.ts. `addDropped` is the one way a file's path
+ * leaves a page: Electron gives it only to code here that holds the real
+ * `File`, and the channel that takes it (BRIDGE_ONLY) is refused to
+ * `invoke`, so a page can't send a path of its own. `info` carries the platform, the versions and
  * the Phase 11 switches the main process told this process were on.
  */
-import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
-import type { AeternaBridge, Platform } from '@shared/ipc/bridge'
+import { contextBridge, ipcRenderer, webUtils, type IpcRendererEvent } from 'electron'
+import { BRIDGE_ONLY, type AeternaBridge, type Platform } from '@shared/ipc/bridge'
 import { switchesFromArguments } from '@shared/files-and-messages'
-import { isChannel } from '@shared/ipc/contract'
+import { isChannel, type Res } from '@shared/ipc/contract'
 import { isEventName, type EventName } from '@shared/ipc/events'
-import { fail } from '@shared/ipc/result'
+import { fail, type Result } from '@shared/ipc/result'
 import { EVENT_CHANNEL, INVOKE_CHANNEL } from '@shared/ipc/transport'
 
 const listeners = new Map<EventName, Set<(payload: unknown) => void>>()
@@ -26,11 +29,24 @@ ipcRenderer.on(EVENT_CHANNEL, (_event: IpcRendererEvent, name: unknown, payload:
   }
 })
 
+/** Why a dropped file with no path was left out. */
+const NOT_ON_THIS_COMPUTER = 'It isn’t a file on this computer yet. Save it first, then add it.'
+
+/** The path of a file the person dropped; empty for one that has none on this computer, and for anything a page made up. */
+function pathOf(file: File): string {
+  try {
+    return webUtils.getPathForFile(file)
+  } catch {
+    return ''
+  }
+}
+
 const bridge: AeternaBridge = {
   invoke(channel, req) {
     if (!isChannel(channel)) {
       return Promise.resolve(fail('not_found', 'That isn’t something this version of AETERNA CRM can do.'))
     }
+    if (BRIDGE_ONLY.has(channel)) return Promise.resolve(fail('forbidden', 'Files are dropped on a screen, not named by it.'))
     return ipcRenderer.invoke(INVOKE_CHANNEL, channel, req)
   },
   on(event, listener) {
@@ -45,6 +61,18 @@ const bridge: AeternaBridge = {
     return () => {
       set.delete(wrapped)
     }
+  },
+  async addDropped(req, files) {
+    const paths: string[] = []
+    const left: Array<{ name: string; reason: string }> = []
+    for (const file of files) {
+      const path = pathOf(file)
+      if (path) paths.push(path)
+      else left.push({ name: String(file?.name ?? ''), reason: NOT_ON_THIS_COMPUTER })
+    }
+    if (!paths.length) return fail('invalid', 'Nothing that was dropped is a file on this computer. Drop files from File Explorer or Finder.', 'files')
+    const answer = (await ipcRenderer.invoke(INVOKE_CHANNEL, 'files.addDropped', { ...req, paths })) as Result<Res<'files.addDropped'>>
+    return answer.ok && left.length ? { ok: true, data: { ...answer.data, skipped: [...answer.data.skipped, ...left] } } : answer
   },
   info: Object.freeze({
     platform: process.platform as Platform,

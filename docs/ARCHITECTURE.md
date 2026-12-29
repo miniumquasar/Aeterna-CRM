@@ -136,10 +136,12 @@ Exposes exactly this, via `contextBridge`, as `window.aeterna`:
 ```ts
 invoke<C extends Channel>(channel: C, req: Req<C>): Promise<Result<Res<C>>>
 on<E extends EventName>(event: E, listener: (payload: ApiEvents[E]) => void): () => void
+addDropped(req: AddDroppedRequest, files: readonly File[]): Promise<Result<Res<'files.addDropped'>>>
 info: { platform: NodeJS.Platform; versions: { app: string; electron: string } }
 ```
 
-It refuses any channel or event not in `CHANNELS` / `EVENTS`. Nothing else is exposed.
+It refuses any channel or event not in `CHANNELS` / `EVENTS`, and any channel in `BRIDGE_ONLY`:
+the paths of dropped files are read and sent by `addDropped` alone. Nothing else is exposed.
 
 ### The registry — `src/main/ipc/registry.ts`
 
