@@ -663,8 +663,8 @@ Each step is timed and logged to `logs/startup.log`. A failure throws `StartupFa
 
 | Job name | First run | Every | Source (target) |
 |---|---|---|---|
-| `files.scan` | 45 s (cause `startup`) | 60 min (cause `hourly`); 60 s of reading a run; skipped while the place is not ready | `src/main/ipc/files.ts`; `src/main/files/scan.ts` (P11.24, P11.26) |
-| `files.watch` | when the place is ready and on a local disk | event-driven: `fs.watch`, a folder scanned two seconds after its last change, at most once in ten seconds; 20 s of reading | `src/main/ipc/files.ts`; `src/main/files/watch.ts` (P11.27) |
+| `files.scan` | 45 s (cause `startup`) | 60 min (cause `hourly`); 60 s of reading a run; skipped while the place is not ready | `src/main/ipc/files-jobs.ts` (P11.57a; before it, `files.ts` there); `src/main/files/scan.ts` (P11.24, P11.26) |
+| `files.watch` | when the place is ready and on a local disk | event-driven: `fs.watch`, a folder scanned two seconds after its last change, at most once in ten seconds; 20 s of reading | `src/main/ipc/files-jobs.ts` (P11.57a); `src/main/files/watch.ts` (P11.27) |
 
 Jobs never run in tests unless a test starts them (`src/main/jobs.ts:8-10`). A failing run is logged, and the job carries on.
 

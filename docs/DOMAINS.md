@@ -423,7 +423,7 @@ last task before the switch brings this entry in line with the code (P11.69 for 
   Every stored document is a sealed file of its client's: `reconcileSealed()` (`sealed-index.ts`) gives each its record, and each record its document's name and note, when a client's files are listed and at every full scan. Files are added sealed from the start by `addSealedFiles()` (`add.ts`), which is how an identity document is added.
   The channels `files.seal` and `files.unseal` (writes; the second for managers and partners), and `files.add` with `sealAs`.
 - **Owns:** `src/shared/contracts/files.ts`, `src/shared/domain/files.ts`, `src/shared/files-and-messages.ts`
-  (the switches of Phase 11), `src/main/files/**`, `src/main/ipc/files.ts`, migrations `1300`–`1399`
+  (the switches of Phase 11), `src/main/files/**`, `src/main/ipc/files.ts` (the handlers) and `src/main/ipc/files-jobs.ts` (the scan and the listening as jobs, P11.57a), migrations `1300`–`1399`
   (`src/main/db/migrations/1300_files/`), `src/renderer/src/screens/files/**` (the client file's
   `ClientFilesTab.tsx`, which takes the place of the comms domain's Documents tab when the switch is on, and
   the Files list shown as a tab of Clients), `src/renderer/src/screens/settings/ClientFoldersSection.tsx` with
