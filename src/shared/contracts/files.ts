@@ -535,6 +535,16 @@ export interface FilesContract {
    */
   'files.add': ChannelSpec<{ clientId: number; subFolder?: string | null; sealAs?: DocumentCategory | null }, AddFilesResult>
   /**
+   * Adds what the clipboard holds, as `files.add` adds a chosen file (08
+   * §5.4): a file copied in File Explorer or Finder, or a picture, which is
+   * saved as "Pasted picture 2026-12-25 1432.png". The main process reads
+   * the clipboard itself, once everything that would refuse the request is
+   * settled; a request that carries `paths` is refused. With nothing there
+   * that can be filed it answers `invalid` beside `clipboard`. One file is
+   * pasted at a time. For anyone who may see the client.
+   */
+  'files.paste': ChannelSpec<{ clientId: number; subFolder?: string | null; sealAs?: DocumentCategory | null }, AddFilesResult>
+  /**
    * Opens a file in its own program, where it is, so what the person changes
    * is kept. A file of a type the app doesn't open (anything that could be
    * software) is shown in its folder instead, and so is a Mac alias. A
@@ -619,6 +629,7 @@ export const filesChannels = {
   'files.list': { kind: 'read' },
   'files.search': { kind: 'read' },
   'files.add': { kind: 'write' },
+  'files.paste': { kind: 'write' },
   'files.open': { kind: 'read' },
   'files.show': { kind: 'read' },
   'files.openFolder': { kind: 'read' },

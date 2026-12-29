@@ -19,7 +19,9 @@
  * a folder first, the screen is given a token for it, never the folder: the
  * main process keeps the folder it showed, for that person and that step,
  * and takes the token once. A path is told only to a manager or a partner,
- * and never written to the database, the audit log or the app's log.
+ * and never written to the database, the audit log or the app's log. The
+ * files to add come from the dialog the main process shows (`files.add`) or
+ * from the clipboard, which it reads itself (`files.paste`).
  */
 import { randomUUID } from 'node:crypto'
 import { rmSync } from 'node:fs'
@@ -53,6 +55,7 @@ import { backupPlatform } from '../backup/platform'
 import type { Db } from '../db/connection'
 import { addFiles, addSealedFiles, type AddDeps } from '../files/add'
 import { filesNamed, forgetFile, moveFiles, updateFile, type ChangeDeps } from '../files/change'
+import { pastedPictureName, readClipboardForFiling, withPastedPicture } from '../files/clipboard'
 import type { FileScansRow } from '../db/schema.generated'
 import { countClientFiles, countFilesAddedBy, ensureFolderRow, remakeFolder } from '../files/folders'
 import { listClientFiles } from '../files/listing'
@@ -182,6 +185,42 @@ async function readyPlace(db: Db): Promise<AddDeps> {
 
 /** What the documents store needs, for a sealed file: its folders are the app's own, so no place has to be ready. */
 const documentDeps = (): DocumentDeps => ({ documentsRoot: dataPaths().documents, dataRoot: dataPaths().root, platform: commsPlatform() })
+
+/** An add whose request can go ahead: the client it is for, whether its files are added sealed, and the adding itself, which tells the open screens when anything was added. */
+interface SettledAdd {
+  clientId: number
+  sealed: boolean
+  add: (sources: readonly string[]) => Promise<AddFilesResult>
+}
+
+/**
+ * Settles everything that would refuse a request to add files, before the
+ * person is asked to choose any or the clipboard is read. A path a screen
+ * sends is never read, looked at or kept (04_TRD §5.8): a request that
+ * carries `paths` is refused, in the words given.
+ */
+async function settledAdd(req: unknown, ctx: HandlerContext, noPaths: string): Promise<SettledAdd> {
+  const actor = ctx.requireActor()
+  const body = record(req)
+  if (Object.prototype.hasOwnProperty.call(body, 'paths')) throw invalid(noPaths, 'paths')
+  const clientId = clientIdOf(req)
+  assertClientAccess(ctx.db, actor, clientId)
+  // Sealed from the start (08 §5.5): the files go straight into the encrypted store, so no place has to be ready and no sub-folder can be named.
+  const sealed = body.sealAs !== undefined && body.sealAs !== null
+  if (sealed && body.subFolder !== undefined && body.subFolder !== null) throw invalid('A sealed file is kept in the encrypted store, not in a sub-folder. Choose one or the other.', 'subFolder')
+  const place = sealed ? null : await readyPlace(ctx.db)
+  const add = async (sources: readonly string[]): Promise<AddFilesResult> => {
+    const result =
+      place === null
+        ? await addSealedFiles(ctx.db, actor, { clientId, sealAs: body.sealAs }, sources, 'app', documentDeps(), ctx.now())
+        : await addFiles(ctx.db, actor, { clientId, subFolder: body.subFolder }, sources, 'app', place, ctx.now())
+    if (result.added.length > 0) filesChanged(ctx, [clientId])
+    return result
+  }
+  // An add of no files settles what is left that would refuse the request: the category, the sub-folder, the client's folder.
+  await add([])
+  return { clientId, sealed, add }
+}
 
 /** What opening and showing need. The place is asked for only when a file in a folder is to be reached, and the documents store only for a sealed file. */
 const openDeps = (db: Db): OpenDeps => ({ place: () => readyPlace(db), platform: commsPlatform(), documents: documentDeps })
@@ -438,28 +477,18 @@ export function registerFilesHandlers(): void {
 
   handle('files.add', async (req, ctx): Promise<AddFilesResult> => {
     requireClientFolders()
-    const actor = ctx.requireActor()
-    const body = record(req)
-    // A path a screen sends is never read, looked at or kept: the files come only from the dialog shown here (04_TRD §5.8).
-    if (Object.prototype.hasOwnProperty.call(body, 'paths')) throw invalid('Files are added only through the file dialog: choose them there.', 'paths')
-    const clientId = clientIdOf(req)
-    assertClientAccess(ctx.db, actor, clientId)
-    // Sealed from the start (08 §5.5): the files go straight into the encrypted store, so no place has to be ready and no sub-folder can be named.
-    const sealed = body.sealAs !== undefined && body.sealAs !== null
-    if (sealed && body.subFolder !== undefined && body.subFolder !== null) throw invalid('A sealed file is kept in the encrypted store, not in a sub-folder. Choose one or the other.', 'subFolder')
-    const place = sealed ? null : await readyPlace(ctx.db)
-    const add = (sources: readonly string[]): Promise<AddFilesResult> =>
-      place === null
-        ? addSealedFiles(ctx.db, actor, { clientId, sealAs: body.sealAs }, sources, 'app', documentDeps(), ctx.now())
-        : addFiles(ctx.db, actor, { clientId, subFolder: body.subFolder }, sources, 'app', place, ctx.now())
-    // An add of no files settles everything that would refuse the request, before the person is asked to choose any.
-    await add([])
+    const { clientId, sealed, add } = await settledAdd(req, ctx, 'Files are added only through the file dialog: choose them there.')
     const client = ctx.db.prepare('SELECT name FROM clients WHERE id = ?').pluck().get(clientId) as string
     const chosen = await commsPlatform().chooseDocuments(sealed ? `Add sealed files for ${client}` : `Add files for ${client}`)
-    if (!chosen) return { added: [], skipped: [], cancelled: true }
-    const result = await add(chosen)
-    if (result.added.length > 0) filesChanged(ctx, [clientId])
-    return result
+    return chosen ? add(chosen) : { added: [], skipped: [], cancelled: true }
+  })
+
+  handle('files.paste', async (req, ctx): Promise<AddFilesResult> => {
+    requireClientFolders()
+    const { add } = await settledAdd(req, ctx, 'A paste adds what the clipboard holds: no file can be named.')
+    const held = await readClipboardForFiling()
+    if (held === null) throw invalid('There is nothing on the clipboard that can be filed.', 'clipboard')
+    return held.kind === 'file' ? add([held.path]) : withPastedPicture(held.png, pastedPictureName(ctx.now()), (path) => add([path]))
   })
 
   handle('files.open', async (req, ctx): Promise<OpenFileResult> => {

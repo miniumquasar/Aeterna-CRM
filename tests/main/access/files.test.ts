@@ -17,7 +17,8 @@
  * `files.list` (P11.34) names a client, and gives the client's files to
  * those who may see the client and to nobody else. `files.add` (P11.36)
  * names a client too, and copies the files chosen in the file dialog's
- * stand-in into that client's folder. `files.open` and `files.show`
+ * stand-in into that client's folder; `files.paste` (P11.60a) copies what
+ * the clipboard's stand-in holds, a picture. `files.open` and `files.show`
  * (P11.38) name a file by its record, and `files.openFolder` names a
  * client; what opens a file is a stand-in. `files.makeFolder` (P11.38a)
  * names a client, and makes its folder in the scratch place. `files.update`
@@ -45,6 +46,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { FileTag } from '@shared/contracts/files'
 import { dataPaths, dataPathsFor, setDataPaths } from '@main/app/paths'
 import type { Db } from '@main/db/connection'
+import { setFilingClipboard } from '@main/files/clipboard'
 import { newLocationId, recordPracticeLocation, writeMarker, writePcPath } from '@main/files/location'
 import { sealFiles } from '@main/files/seal'
 import { setFilesSwitches } from '@main/files/switch'
@@ -82,6 +84,7 @@ afterEach(() => {
   clearClientChangeListeners()
   clearClientDeleteChecks()
   setCommsPlatform(null)
+  setFilingClipboard(null)
   setDocumentsKey(undefined)
   rmSync(scratch, { recursive: true, force: true })
 })
@@ -191,6 +194,14 @@ proveClientScoping({
     arrange: async (kit) => {
       diskFile(kit, await readyPlace(kit), kit.clientId, 'Accounts/Accounts 2026.pdf')
       chooses('Engagement letter.pdf')
+      return { clientId: kit.clientId }
+    },
+    shows: 'refused'
+  },
+  'files.paste': {
+    arrange: async (kit) => {
+      diskFile(kit, await readyPlace(kit), kit.clientId, 'Accounts/Accounts 2026.pdf')
+      setFilingClipboard({ buffer: async () => Buffer.alloc(0), png: async () => Buffer.from('a made-up picture'), realPath: async (path) => path })
       return { clientId: kit.clientId }
     },
     shows: 'refused'
