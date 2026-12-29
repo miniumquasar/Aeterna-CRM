@@ -1,33 +1,109 @@
 /**
- * The client folders' files in a backup's own list (block 11B; 08 §5.6): read
- * back as they were written, counted among what the backup folder must hold,
- * and kept by the tidy. Real files in scratch folders; names and content are
- * made up.
+ * The client folders in a backup (block 11B; 08 §5.6): their files kept in
+ * the backup folder once per content and listed inside the backup; the tidy
+ * that must not remove them; and everything about them that mustn't stop the
+ * practice's database from being backed up. Real files in scratch folders,
+ * and a stand-in for the files domain, which says where the folders are.
+ * Clients, names and content are made up.
  */
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
-import { backupKeys } from '@main/backup/crypto'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { keepClientFolders, ROOM_LEFT, type ClientFolderFile, type ClientFoldersSource } from '@main/backup/client-folders'
+import { checkWrittenBackup, makeBackup, type BackupMadeFile, type BackupProgress, type BackupSource } from '@main/backup/create'
+import { backupKeys, blobName, decryptFile } from '@main/backup/crypto'
 import { blobsNeeded, readBackupHeader, readIndex, sealIndex, writeBackupFile, type BackupIndex } from '@main/backup/file'
+import type * as Keep from '@main/backup/keep'
+import { readFingerprints } from '@main/backup/keep'
 import { cleanUpStore } from '@main/backup/maintain'
-import { blobPath, blobsIn } from '@main/backup/store'
+import { stageRestore, testBackup } from '@main/backup/restore'
+import { blobPath, blobsIn, filesUnder, namedFor, storeFolderIn } from '@main/backup/store'
 import { keyFingerprint } from '@main/security/recovery-sheet'
-import { cleanUp, KEY, scratch } from './helpers'
+import { actorFor } from '../../helpers/db'
+import { cleanUp, KEY, practice, scratch, type Practice } from './helpers'
 
-afterEach(cleanUp)
+/** Set for the one case whose backup folder's drive fills up as a file is put there. */
+const drive = vi.hoisted(() => ({ full: false }))
+const noRoom = (): Promise<never> => Promise.reject(Object.assign(new Error('full'), { code: 'ENOSPC' }))
+vi.mock('@main/backup/keep', async (actual) => {
+  const keep = await actual<typeof Keep>()
+  return { ...keep, keepFile: (...given: Parameters<typeof keep.keepFile>) => (drive.full ? noRoom() : keep.keepFile(...given)) }
+})
 
+afterEach(() => {
+  drive.full = false
+  cleanUp()
+})
+
+const partner = actorFor('partner')
 const keys = backupKeys(KEY)
 const NOW = new Date('2026-12-27T09:00:00Z')
+
+/** A file as the files domain lists it, its time not known. */
+const fileAt = (rel: string, size: number): ClientFolderFile => ({ rel, onDisk: rel, size, modifiedAt: null })
+
+/** A made-up place for client folders, and what the files domain would say of it. */
+interface Place {
+  root: string
+  put(rel: string, content: string): string
+  source(over?: Partial<Extract<ClientFoldersSource, { state: 'ready' }>>): () => Promise<ClientFoldersSource>
+}
+function madePlace(files: Record<string, string> = {}): Place {
+  const root = realpathSync.native(scratch('aeterna-place-'))
+  const place: Place = {
+    root,
+    put(rel, content) {
+      const path = join(root, ...rel.split('/'))
+      mkdirSync(dirname(path), { recursive: true })
+      writeFileSync(path, content)
+      return path
+    },
+    source:
+      (over = {}) =>
+      async () => ({
+        state: 'ready',
+        root,
+        list: async () => ({ files: filesUnder(root).map((rel) => ({ ...fileAt(rel, statSync(join(root, rel)).size), modifiedAt: statSync(join(root, rel)).mtime.toISOString() })), unread: 0 }),
+        reachable: async () => existsSync(root),
+        ...over
+      })
+  }
+  for (const [rel, content] of Object.entries(files)) place.put(rel, content)
+  return place
+}
+
+const sourceOf = (p: Practice, clientFolders?: () => Promise<ClientFoldersSource>, at = NOW): BackupSource => ({
+  db: p.db,
+  dbPath: p.paths.database,
+  docsDir: p.paths.documents,
+  workDir: join(p.paths.root, 'backup-work'),
+  databaseKey: p.key,
+  appVersion: '1.0.0-test',
+  fileName: namedFor('Alder & Birch LLP'),
+  now: () => at,
+  clientFolders
+})
+const backUp = (p: Practice, store: string, clientFolders?: () => Promise<ClientFoldersSource>, onProgress?: (s: BackupProgress) => void, at = NOW): Promise<BackupMadeFile> =>
+  makeBackup(sourceOf(p, clientFolders, at), store, { kind: 'manual', actor: partner, note: null, onProgress })
 const listOf = async (path: string): Promise<BackupIndex> => {
   const { header, dataStart } = await readBackupHeader(path)
   return readIndex(path, keys, header, dataStart)
 }
+const contentOf = async (store: string, blob: string): Promise<string> => {
+  const pieces: Buffer[] = []
+  await decryptFile(keys, 'document', blobPath(store, blob), (piece) => void pieces.push(Buffer.from(piece)))
+  return Buffer.concat(pieces).toString('utf8')
+}
 
 const LETTER = 'CL0001 Made Up Trading Ltd/General/Letter.pdf'
+const RETURN = 'CL0001 Made Up Trading Ltd/Tax/Return 2026.pdf'
+const COPY = 'CL0002 Example Holdings Ltd/General/Letter.pdf'
 
 describe('a backup’s list of client-folder files', () => {
   /** A backup file written with this list, and nothing else worth reading. */
-  const written = async (index: unknown, store = scratch()): Promise<string> => {
+  const written = async (index: unknown): Promise<string> => {
+    const store = scratch()
     const database = join(store, 'made-up.db')
     writeFileSync(database, 'not a database, and never opened')
     const path = join(store, 'A backup.aeterna')
@@ -49,19 +125,219 @@ describe('a backup’s list of client-folder files', () => {
     expect(blobsNeeded({ version: 1, entries: [entry('a', 'A'), entry('b')], folders: [entry('c', 'C'), entry('d'), entry('e', 'A')] })).toEqual(['A', 'C', 'A'])
     expect(blobsNeeded({ version: 1, entries: [entry('a', 'A')] })).toEqual(['A'])
   })
+})
 
-  it('keeps what it names through the tidy, and lets go what no backup names', async () => {
+describe('the client folders in a backup', () => {
+  it('holds every file in them, encrypted, once per content, with its place in the backup’s list', async () => {
+    const p = practice()
+    p.addDocument('CL0001/engagement.pdf', 'a stored document')
+    const place = madePlace({ [LETTER]: 'the letter', [RETURN]: 'the return', [COPY]: 'the letter' })
     const store = scratch()
-    const [aDocument, aFile, unnamed] = ['a', 'b', 'c'].map((letter) => letter.repeat(64))
-    for (const blob of [aDocument, aFile, unnamed]) {
-      mkdirSync(dirname(blobPath(store, blob)), { recursive: true })
-      writeFileSync(blobPath(store, blob), 'made up')
+    const made = await backUp(p, store, place.source())
+
+    expect(made.header.clientFolders).toEqual({ state: 'included', listed: 3, stored: 3, bytes: 30, missing: 0 })
+    // The documents are counted as they were, by themselves.
+    expect(made.header.documents).toEqual({ listed: 1, stored: 1, bytes: 17, missing: 0 })
+    expect(made.newDocuments).toBe(1)
+    const index = await listOf(made.path)
+    expect(index.entries.map((e) => e.rel)).toEqual(['CL0001/engagement.pdf'])
+    expect(index.folders?.map((e) => e.rel)).toEqual([LETTER, RETURN, COPY])
+    const [letter, taxReturn, copy] = index.folders!
+    expect(await contentOf(store, letter.blob!)).toBe('the letter')
+    expect(await contentOf(store, taxReturn.blob!)).toBe('the return')
+    expect(copy.blob).toBe(letter.blob)
+    expect(blobsIn(store)).toHaveLength(3)
+    // Nothing in the backup folder says a name or a word of the content, and the header is covered by its MAC.
+    for (const name of [...blobsIn(store).map((b) => blobPath(store, b)), made.path]) {
+      const bytes = readFileSync(name)
+      for (const words of ['the letter', 'the return', 'Made Up Trading']) expect(bytes.includes(words), name).toBe(false)
     }
-    const path = await written({ version: 1, entries: [{ rel: 'a.pdf', blob: aDocument }], folders: [{ rel: LETTER, blob: aFile }] }, store)
+    await expect(checkWrittenBackup(made.path, keys)).resolves.toMatchObject({ clientFolders: { stored: 3 } })
+    // It is still a backup that restores and tests as before.
+    expect(await testBackup(made.path, KEY, { workDir: join(p.paths.root, 'backup-work'), now: NOW })).toMatchObject({ ok: true, documents: { expected: 1 } })
+    await expect(stageRestore(made.path, KEY, { dataDir: p.paths.root, docsDir: p.paths.documents, writeKey: false, actor: partner, now: NOW })).resolves.toMatchObject({ documents: { unchanged: 1, toRestore: 0 } })
+  })
+
+  it('reads only what changed since the last one, and forgets a file that has gone', async () => {
+    const p = practice()
+    p.addDocument('CL0001/engagement.pdf', 'a stored document')
+    const place = madePlace({ [LETTER]: 'the letter', [RETURN]: 'the return' })
+    const store = scratch()
+    const first = await backUp(p, store, place.source())
+    const remembered = (): string[] => p.db.prepare("SELECT rel FROM backup_document_hashes WHERE rel LIKE 'folders:%' ORDER BY rel").pluck().all() as string[]
+    expect(remembered()).toEqual([`folders:${LETTER}`, `folders:${RETURN}`])
+    // A fingerprint that is remembered is believed while the size and the times are the same: a wrong one shows it wasn't read again.
+    p.db.prepare("UPDATE backup_document_hashes SET sha256 = ? WHERE rel = ?").run((await listOf(first.path)).folders![0].sha256, `folders:${RETURN}`)
+    renameSync(place.put(LETTER, 'the letter, changed'), join(place.root, 'CL0001 Made Up Trading Ltd', 'General', 'Letter signed.pdf'))
+    const second = await backUp(p, store, place.source(), undefined, new Date('2026-12-28T09:00:00Z'))
+    const [signed, taxReturn] = (await listOf(second.path)).folders!
+    expect(await contentOf(store, signed.blob!)).toBe('the letter, changed')
+    expect(await contentOf(store, taxReturn.blob!)).toBe('the letter')
+    expect(remembered()).toEqual(['folders:CL0001 Made Up Trading Ltd/General/Letter signed.pdf', `folders:${RETURN}`])
+    // The documents' own are left as they are.
+    expect(p.db.prepare("SELECT rel FROM backup_document_hashes WHERE rel NOT LIKE 'folders:%'").pluck().all()).toEqual(['CL0001/engagement.pdf'])
+    expect(blobsIn(store)).toHaveLength(4)
+    // And one whose times changed is read again.
+    utimesSync(join(place.root, RETURN), new Date('2026-12-01'), new Date('2026-12-01'))
+    const third = await backUp(p, store, place.source(), undefined, new Date('2026-12-29T09:00:00Z'))
+    expect(await contentOf(store, (await listOf(third.path)).folders![1].blob!)).toBe('the return')
+    // Its size and each of its two times are compared by themselves.
+    for (const [n, column] of ['size', 'mtime_ms', 'ctime_ms'].entries()) {
+      p.db.prepare(`UPDATE backup_document_hashes SET ${column} = ${column} + 1, sha256 = ? WHERE rel = ?`).run(signed.sha256, `folders:${RETURN}`)
+      const again = await backUp(p, store, place.source(), undefined, new Date(Date.UTC(2026, 11, 29, 10 + n)))
+      expect((await listOf(again.path)).folders![1].blob, column).toBe((await listOf(third.path)).folders![1].blob)
+    }
+    // Nothing is forgotten by a backup that couldn't look at everything.
+    await backUp(p, store, place.source({ list: async () => ({ files: [], unread: 1 }) }), undefined, new Date('2026-12-30T09:00:00Z'))
+    expect(remembered()).toHaveLength(2)
+  })
+
+  it('are kept by the tidy while any backup lists them, and go once none does', async () => {
+    const p = practice()
+    const place = madePlace({ [LETTER]: 'the letter', [RETURN]: 'the return' })
+    const store = scratch()
+    const first = await backUp(p, store, place.source())
+    rmSync(join(place.root, RETURN))
+    const second = await backUp(p, store, place.source(), undefined, new Date('2026-12-28T09:00:00Z'))
     const later = Date.now() + 3 * 86_400_000
-    expect(await cleanUpStore(store, keys, keyFingerprint(KEY), later)).toEqual({ removed: 1, kept: 2, skipped: null })
-    expect(blobsIn(store).sort()).toEqual([aDocument, aFile])
-    rmSync(path)
-    expect(await cleanUpStore(store, keys, keyFingerprint(KEY), later)).toMatchObject({ removed: 2 })
+    expect(await cleanUpStore(store, keys, keyFingerprint(KEY), later)).toEqual({ removed: 0, kept: 2, skipped: null })
+    rmSync(first.path)
+    expect(await cleanUpStore(store, keys, keyFingerprint(KEY), later)).toEqual({ removed: 1, kept: 1, skipped: null })
+    expect(await contentOf(store, (await listOf(second.path)).folders![0].blob!)).toBe('the letter')
+  })
+
+  it('leaves out a backup folder that lies among them, and nothing else of the kind', async () => {
+    const p = practice()
+    const place = madePlace({ [LETTER]: 'the letter' })
+    const store = storeFolderIn(place.root, keyFingerprint(KEY))
+    const inside = join('CL0002 Example Holdings Ltd', 'Copied here')
+    place.put(`${inside}/AETERNA CRM backups 0123-ABCD/documents/3f/${'3f'.repeat(32)}`, 'another PC’s')
+    const kept = ['AETERNA CRM backups', 'AETERNA CRM backups 0123-ABCD (2)', 'Old AETERNA CRM backups 0123-ABCD'].map((name) => `CL0002 Example Holdings Ltd/${name}/Note.txt`)
+    for (const rel of [...kept, 'CL0002 Example Holdings Ltd/General/AETERNA CRM backups 0123-ABCD']) place.put(rel, rel)
+    const all = [LETTER, ...kept, 'CL0002 Example Holdings Ltd/General/AETERNA CRM backups 0123-ABCD'].sort()
+    await backUp(p, store, place.source())
+    const second = await backUp(p, store, place.source(), undefined, new Date('2026-12-28T09:00:00Z'))
+    expect((await listOf(second.path)).folders?.map((e) => e.rel).sort()).toEqual(all)
+    expect(second.header.clientFolders).toMatchObject({ listed: 5, stored: 5, missing: 0 })
+    expect(blobsIn(store)).toHaveLength(5)
+  })
+
+  it('lists a file that can’t be read as missing, with what couldn’t be looked at, and goes on', async () => {
+    const p = practice()
+    const place = madePlace({ [LETTER]: 'the letter', [RETURN]: 'the return' })
+    const files = [
+      fileAt(LETTER, 10),
+      fileAt('CL0001 Made Up Trading Ltd/Gone.pdf', 5),
+      fileAt('CL0001 Made Up Trading Ltd/Tax', 5),
+      fileAt(RETURN, 10)
+    ]
+    const made = await backUp(p, scratch(), place.source({ list: async () => ({ files, unread: 2 }) }))
+    expect(made.header.clientFolders).toEqual({ state: 'included', listed: 4, stored: 2, bytes: 20, missing: 4 })
+    expect((await listOf(made.path)).folders?.map((e) => e.missing ?? 'there')).toEqual(['there', 'unreadable', 'unreadable', 'there'])
+  })
+
+  it('reads a file by the place its disk spells, and lists it by the other', async () => {
+    const p = practice()
+    const place = madePlace({ 'CL0001/Resume\u0301.pdf': 'made up' })
+    const files = [{ ...fileAt('CL0001/Resum\u00e9.pdf', 7), onDisk: 'CL0001/Resume\u0301.pdf' }]
+    const store = scratch()
+    const [entry] = (await listOf((await backUp(p, store, place.source({ list: async () => ({ files, unread: 0 }) }))).path)).folders!
+    expect(entry.rel).toBe('CL0001/Resum\u00e9.pdf')
+    expect(await contentOf(store, entry.blob!)).toBe('made up')
+  })
+})
+
+describe('a backup that can’t have the client folders', () => {
+  const heldBy = async (clientFolders: (() => Promise<ClientFoldersSource>) | undefined, store = scratch()): Promise<{ header: unknown; list: unknown; audited: unknown }> => {
+    const p = practice()
+    const made = await backUp(p, store, clientFolders)
+    const audited = JSON.parse(p.db.prepare("SELECT after_json FROM audit_log WHERE action = 'backup.create'").pluck().get() as string) as Record<string, unknown>
+    return { header: made.header.clientFolders, list: (await listOf(made.path)).folders, audited: audited.client_folders }
+  }
+  const nothing = { listed: 0, stored: 0, bytes: 0, missing: 0 }
+
+  it('is as it always was while they are switched off, and says so when there are none or they can’t be reached', async () => {
+    expect(await heldBy(undefined)).toEqual({ header: undefined, list: undefined, audited: undefined })
+    expect(await heldBy(async () => ({ state: 'none' }))).toEqual({ header: { state: 'none', ...nothing }, list: undefined, audited: 'none chosen' })
+    expect(await heldBy(async () => ({ state: 'unreachable' }))).toEqual({ header: { state: 'unreachable', ...nothing }, list: undefined, audited: 'not reached, so not in the backup' })
+    expect(await heldBy(madePlace({ [LETTER]: 'x' }).source({ list: async () => null }))).toMatchObject({ header: { state: 'unreachable', ...nothing }, list: undefined })
+    expect(await heldBy(madePlace().source())).toEqual({ header: { state: 'included', ...nothing }, list: [], audited: 'in the backup' })
+  })
+
+  it('is made without them when their place goes while they are read', async () => {
+    const place = madePlace({ [LETTER]: 'the letter', [RETURN]: 'the return' })
+    const list = async () => {
+      const files = [LETTER, RETURN].map((rel) => fileAt(rel, 10))
+      rmSync(place.root, { recursive: true })
+      return { files, unread: 0 }
+    }
+    expect(await heldBy(place.source({ list }))).toMatchObject({ header: { state: 'unreachable', ...nothing }, list: undefined })
+  })
+
+  it('leaves them out when the drive hasn’t room for what is new in them, and counts only what is new', async () => {
+    const p = practice()
+    const place = madePlace({ [LETTER]: 'the letter', [RETURN]: 'the return' })
+    const store = scratch()
+    const source = await place.source()()
+    const keep = (room: number | null) => keepClientFolders(keys, store, source, readFingerprints(p.db), { room: async () => room })
+    expect((await keep(ROOM_LEFT + 19)).held).toEqual({ state: 'no_room', ...nothing })
+    expect(blobsIn(store)).toEqual([])
+    expect((await keep(ROOM_LEFT + 20)).held).toMatchObject({ state: 'included', stored: 2 })
+    // A drive that doesn't say its room is tried.
+    expect((await keep(null)).held).toMatchObject({ state: 'included' })
+    // Once they are in the backup folder and remembered, no room is needed for them, or asked about.
+    await backUp(p, store, place.source())
+    expect((await keep(0)).held).toMatchObject({ state: 'included', stored: 2 })
+    // Another backup folder holds none of them yet; and one that has changed is new.
+    expect((await keepClientFolders(keys, scratch(), source, readFingerprints(p.db), { room: async () => ROOM_LEFT + 19 })).held.state).toBe('no_room')
+    place.put(RETURN, 'the return, changed')
+    expect((await keepClientFolders(keys, store, await place.source()(), readFingerprints(p.db), { room: async () => ROOM_LEFT + 18 })).held.state).toBe('no_room')
+    place.put(RETURN, 'the return')
+    await backUp(p, store, place.source(), undefined, new Date('2026-12-28T09:00:00Z'))
+    place.put(COPY, 'one more')
+    const more = await place.source()()
+    expect((await keepClientFolders(keys, store, more, readFingerprints(p.db), { room: async () => ROOM_LEFT + 7 })).held.state).toBe('no_room')
+  })
+
+  it('gives up on a file that never answers, and is made without them', async () => {
+    const place = madePlace({ [LETTER]: 'the letter' })
+    const p = practice()
+    const big = place.put(RETURN, 'x'.repeat(4 * 1024 * 1024))
+    expect(existsSync(big)).toBe(true)
+    // A limit of nothing at all stands in for a server that has stopped answering.
+    const files = [fileAt(RETURN, -60 * 1024 * 1024)]
+    const kept = await keepClientFolders(keys, scratch(), await place.source({ list: async () => ({ files, unread: 0 }) })(), readFingerprints(p.db), { fileLimitMs: 0 })
+    expect(kept.held.state).toBe('unreachable')
+    // The longer a file, the longer it may take.
+    const long = [{ ...files[0], size: 1024 ** 3 }]
+    const waited = await keepClientFolders(keys, scratch(), await place.source({ list: async () => ({ files: long, unread: 0 }) })(), readFingerprints(p.db), { fileLimitMs: 0, room: async () => null })
+    expect(waited.held).toMatchObject({ state: 'included', stored: 1 })
+  })
+
+  it('is made without them when the drive fills up as they are put there', async () => {
+    const source = await madePlace({ [LETTER]: 'the letter' }).source()()
+    const p = practice()
+    drive.full = true
+    expect((await keepClientFolders(keys, scratch(), source, readFingerprints(p.db))).held).toEqual({ state: 'no_room', ...nothing })
+  })
+
+  it('stops, as for a document, when the backup folder can’t take a file', async () => {
+    const p = practice()
+    const store = scratch()
+    // Something else has the place the file would go.
+    const name = blobName(keys, createHash('sha256').update('x').digest('hex'))
+    mkdirSync(join(store, 'documents'), { recursive: true })
+    writeFileSync(join(store, 'documents', name.slice(0, 2)), 'in the way')
+    await expect(backUp(p, store, madePlace({ [LETTER]: 'x' }).source())).rejects.toThrow('No backup was made')
+    expect(readdirSync(store).filter((f) => f.endsWith('.aeterna') || f.endsWith('.partial'))).toEqual([])
+  })
+
+  it('says where it has got to, by itself, after the documents', async () => {
+    const p = practice()
+    p.addDocument('CL0001/engagement.pdf', 'a stored document')
+    const said: string[] = []
+    await backUp(p, scratch(), madePlace({ [LETTER]: 'a', [RETURN]: 'b' }).source(), (s) => void said.push(`${s.stage} ${s.done}/${s.total}`))
+    expect(said).toEqual(['database 0/1', 'database 1/1', 'documents 0/1', 'documents 1/1', 'clientFolders 0/2', 'clientFolders 1/2', 'clientFolders 2/2', 'writing 0/1', 'checking 0/1'])
+    expect(readdirSync(p.paths.root)).not.toContain('client-folders')
   })
 })
