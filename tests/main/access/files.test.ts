@@ -24,7 +24,9 @@
  * and `files.move` (P11.41) name files by their records; a move may name
  * another client, whom the person must be let see as well. `files.tag`
  * (P11.42) names files by their records and tags by theirs, and needs no
- * file on a disk. `files.forget` (P11.43a) names a missing file's record,
+ * file on a disk. `files.search` (P11.58) names no client: it answers the
+ * files of the clients a person may see, with how many there are, so it is
+ * proved by what its answer shows. `files.forget` (P11.43a) names a missing file's record,
  * and is a partner's alone. `files.seal` (P11.46) names files by their
  * records and moves each into the encrypted store; `files.unseal` names
  * sealed ones, puts each back in the folder, and is for managers and
@@ -177,6 +179,14 @@ proveClientScoping({
     },
     shows: 'refused'
   },
+  'files.search': {
+    arrange: (kit) => {
+      fileOf(kit.db, kit.clientId, 'Accounts 2026.pdf')
+      fileOf(kit.db, kit.outsiderClientId, 'Engagement letter.pdf')
+      return {}
+    },
+    shows: (page, kit) => page.rows.some((row) => row.client.id === kit.clientId)
+  },
   'files.add': {
     arrange: async (kit) => {
       diskFile(kit, await readyPlace(kit), kit.clientId, 'Accounts/Accounts 2026.pdf')
@@ -274,6 +284,77 @@ describe('the tag list', () => {
     const theirs = await kit.ipc.ok('fileTags.list', undefined)
     kit.signInAs('partner')
     expect(shape(theirs)).toEqual(shape(await kit.ipc.ok('fileTags.list', undefined)))
+  })
+})
+
+describe('the search across clients', () => {
+  it('lists and counts the files of the clients a person may see, and no others', async () => {
+    registerAllForTest()
+    const kit = scopeKit()
+    fileOf(kit.db, kit.clientId, 'Accounts 2026.pdf')
+    fileOf(kit.db, kit.clientId, 'VAT return Q3.pdf')
+    fileOf(kit.db, kit.outsiderClientId, 'Engagement letter.pdf')
+
+    const found = async (who: Parameters<ScopeKit['signInAs']>[0], req: Parameters<typeof kit.ipc.ok<'files.search'>>[1] = {}): Promise<[string[], number]> => {
+      kit.signInAs(who)
+      const page = await kit.ipc.ok('files.search', req)
+      return [page.rows.map((row) => `${row.fileName} (${row.client.id})`), page.total]
+    }
+    const ours = [`Accounts 2026.pdf (${kit.clientId})`, `VAT return Q3.pdf (${kit.clientId})`]
+    const theirs = `Engagement letter.pdf (${kit.outsiderClientId})`
+    expect(await found('outsider')).toEqual([[theirs], 1])
+    expect(await found('staff')).toEqual([ours, 2])
+    expect(await found('manager')).toEqual([[ours[0], theirs, ours[1]], 3])
+    expect(await found('partner')).toEqual([[ours[0], theirs, ours[1]], 3])
+    // Asking for the client's files by what they are called finds the outsider nothing, and counts nothing.
+    expect(await found('outsider', { text: 'accounts' })).toEqual([[], 0])
+    expect(await found('staff', { text: 'accounts' })).toEqual([[ours[0]], 1])
+    // Nothing sent is a search for everything.
+    expect(await found('staff', undefined)).toEqual([ours, 2])
+    // A client that is named is one the person must be let see.
+    kit.signInAs('outsider')
+    const refused = await kit.ipc.call('files.search', { clientId: kit.clientId })
+    expect(refused.ok ? 'served' : refused.error.code).toBe('forbidden')
+    expect((await kit.ipc.ok('files.search', { clientId: kit.outsiderClientId })).total).toBe(1)
+  })
+
+  it('finds a stored document that no list has read yet, as a sealed file of its client’s', async () => {
+    registerAllForTest()
+    const kit = scopeKit()
+    kit.db.prepare("INSERT INTO documents (client_id, file_name, rel_path, category, size_bytes, added_by) VALUES (?, 'Passport.pdf', 'made-up/Passport.pdf', 'identity', 16, ?)").run(kit.clientId, actorFor('partner').id)
+    expect(kit.db.prepare('SELECT count(*) FROM client_files').pluck().get()).toBe(0)
+    kit.signInAs('staff')
+    const page = await kit.ipc.ok('files.search', { states: ['sealed'] })
+    expect(page.rows.map((row) => [row.fileName, row.state, row.client.id, row.subFolder])).toEqual([['Passport.pdf', 'sealed', kit.clientId, null]])
+    // The record is made once: a second search writes nothing.
+    await kit.ipc.ok('files.search', {})
+    expect(kit.db.prepare('SELECT count(*) FROM client_files').pluck().get()).toBe(1)
+    // The outsider's search gives the document its record all the same, and shows them nothing of it.
+    kit.signInAs('outsider')
+    expect((await kit.ipc.ok('files.search', {})).total).toBe(0)
+  })
+
+  it('still searches while the app is read-only: it is a read', async () => {
+    const kit = scopeKit()
+    fileOf(kit.db, kit.clientId, 'Accounts 2026.pdf')
+    const readOnly = createTestIpc(kit.db, { now: kit.now, readOnly: true })
+    bindSession(readOnly.senderId, createSession(kit.db, actorFor('staff').id, kit.now()))
+    expect((await readOnly.ok('files.search', { text: 'accounts' })).rows.map((row) => row.fileName)).toEqual(['Accounts 2026.pdf'])
+  })
+
+  it('refuses what a screen could not have sent, answers nothing while client folders are switched off, and nothing signed out', async () => {
+    registerAllForTest()
+    const kit = scopeKit()
+    const signedOut = await kit.ipc.call('files.search', {})
+    expect(signedOut.ok ? 'served' : signedOut.error.code).toBe('unauthenticated')
+    kit.signInAs('partner')
+    for (const req of [[], 'accounts', { kinds: ['zip'] }, { tagIds: 'all' }, { from: 'yesterday' }, { page: 0 }, { sort: { by: 'colour' } }]) {
+      const answer = await kit.ipc.call('files.search', req as never)
+      expect(answer.ok ? 'served' : `${answer.error.code}`, JSON.stringify(req)).toBe('invalid')
+    }
+    setFilesSwitches({ clientFolders: false })
+    const off = await kit.ipc.call('files.search', {})
+    expect(off.ok ? 'served' : off.error.code).toBe('unavailable')
   })
 })
 

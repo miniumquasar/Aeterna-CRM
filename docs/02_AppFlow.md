@@ -730,12 +730,14 @@ Each table follows one pattern. "Loading / Empty / Error" quote the headline exa
 
 | Aspect (the Files tab) | Detail | Status |
 |---|---|---|
-| Channels | `files.search` (pages of 50, staff: their own clients' files), `fileTags.list`, `files.open`, `files.show`, `files.tag`, `files.seal`; event `files.changed` | target |
+| Channels | `files.search` (pages of 50, staff: their own clients' files), `fileTags.list`, `files.open`, `files.show`, `files.tag`, `files.seal`; event `files.changed` | `files.search` current (P11.58); the screen target |
 | Actions | Search as you type (sent 300 ms after the last key); filters for tags, type, date and state (present, sealed, missing); column sort; **Previous** / **Next**; tick rows for **Tags** and **Seal** | target |
 | Transitions | A row's client → `clientFile { clientId, tab: 'documents' }` | target |
 | Loading | Table `loading` | target |
 | Empty | "No files match"; with no place chosen, "Client folders have no place yet" (partners: **Open Settings** → `settings { section: 'clientFolders' }`) | target |
 | Error | `LoadProblem` "The files couldn't be loaded" with Try again | target |
+
+As built of the channel (P11.57, P11.58; `src/main/ipc/files.ts` with the rules in `src/main/files/search.ts`; 04_TRD §9.19, *The search across clients*): `files.search` is a read for anyone signed in, `unavailable` while `clientFolders` is off, and client-scoped, proved by what its answer shows (`tests/main/access/files.test.ts`): a member of staff's rows and total are of their own clients' files. It takes `{ text?, tagIds?, kinds?, from?, to?, states?, clientId?, sort?, page? }`, every part optional, and nothing at all for the first page of every file; it answers `{ rows, total, page, pageSize: 50, pages, sort }`, each row a file as the client's tab has one, with its client's id, code and name. `sort` is `{ by, dir }` with `by` one of name, client, folder, size, modified, added; by name where none is sent. A page past the last is answered with the last. A client that is named must be one the person may see (`forbidden` otherwise). Before it searches, it gives every stored document that has no record yet its record as a sealed file, as a client's list and a scan do, so a read writes here too; it stays open while the app is read-only.
 
 ### 11.5 `communications` — Communications
 

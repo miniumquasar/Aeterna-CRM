@@ -31,6 +31,7 @@ import type {
   FileLocation,
   FileLocationToConfirm,
   FileScanSummary,
+  FileSearchPage,
   FileTag,
   FileTagRemoved,
   FileTagSummary,
@@ -57,7 +58,9 @@ import { countClientFiles, countFilesAddedBy, ensureFolderRow, remakeFolder } fr
 import { listClientFiles } from '../files/listing'
 import { openClientFolder, openFile, showFile, type OpenDeps } from '../files/open'
 import { checkLocation, locationState, markerFile, newLocationId, practiceLocation, recordPracticeLocation, writeMarker, writePcPath } from '../files/location'
+import { searchFiles } from '../files/search'
 import { sealFiles, unsealFiles } from '../files/seal'
+import { reconcileSealed } from '../files/sealed-index'
 import { filesSwitches, requireClientFolders } from '../files/switch'
 import { listTags, MAX_FILES_TAGGED, removeTag, saveTag, setTags, taxYearTag } from '../files/tags'
 import { registerJob } from '../jobs'
@@ -423,6 +426,14 @@ export function registerFilesHandlers(): void {
     assertClientAccess(ctx.db, actor, clientId)
     // A stored document with no record yet is given one as the list is read, at the app's own time (sealed-index.ts).
     return listClientFiles(ctx.db, actor, clientId, { location: await locationState(ctx.db, { pcFolder: placePaths()?.pcFolder }), now: ctx.now() })
+  })
+
+  handle('files.search', async (req, ctx): Promise<FileSearchPage> => {
+    requireClientFolders()
+    const actor = ctx.requireActor()
+    // Every stored document is a sealed file of its client's: one with no record yet is given it before the index is searched, as a list and a scan give it (sealed-index.ts).
+    reconcileSealed(ctx.db, null, ctx.now())
+    return searchFiles(ctx.db, actor, req)
   })
 
   handle('files.add', async (req, ctx): Promise<AddFilesResult> => {

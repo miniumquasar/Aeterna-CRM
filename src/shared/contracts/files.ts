@@ -510,6 +510,14 @@ export interface FilesContract {
    */
   'files.list': ChannelSpec<{ clientId: number }, ClientFiles>
   /**
+   * Every client's files, searched (08 §5.3): one page of fifty of the
+   * files that match, each with its client, and how many match in all. A
+   * member of staff's answer holds their own clients' files and no others,
+   * in the count as in the rows. Nothing has to be sent: with no search it
+   * answers the first page of every file. It reads the index and no disk.
+   */
+  'files.search': ChannelSpec<FileSearchQuery | void, FileSearchPage>
+  /**
    * Adds files to a client's folder (08 §5.4). The person chooses them in
    * the file dialog the main process shows, and each is copied into the
    * sub-folder named, or into General. A screen never sends a path: a
@@ -609,6 +617,7 @@ export const filesChannels = {
   'fileTags.save': { kind: 'write' },
   'fileTags.remove': { kind: 'write' },
   'files.list': { kind: 'read' },
+  'files.search': { kind: 'read' },
   'files.add': { kind: 'write' },
   'files.open': { kind: 'read' },
   'files.show': { kind: 'read' },
