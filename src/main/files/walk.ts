@@ -93,7 +93,7 @@ export interface WalkReport {
   files: number
   /** Symbolic links, junctions and shortcuts passed over. */
   links: number
-  /** Sub-folders not entered because they lie more than MAX_DEPTH levels down. */
+  /** Sub-folders not entered because they lie more than MAX_DEPTH (or `maxDepth`) levels down. */
   tooDeep: number
   /** Names that can't be indexed: one that holds a backslash, or a second name that is the same as another once both are in NFC. */
   notIndexable: number
@@ -117,6 +117,8 @@ export interface WalkOptions {
   limitMs?: number
   /** In place of MOST_FILES. */
   mostFiles?: number
+  /** In place of MAX_DEPTH, for a walk that starts above a client's folder. */
+  maxDepth?: number
   /** Stand-ins for the two reads, for tests of what a disk here can't be made to do. */
   readdir?: (path: string) => Promise<Listed[]>
   lstat?: (path: string) => Promise<WalkStat>
@@ -142,6 +144,7 @@ const byName = (a: Listed, b: Listed): number => (a.name < b.name ? -1 : a.name 
 export async function* walkFolder(dir: string, options: WalkOptions = {}): AsyncGenerator<WalkedFile, WalkReport, void> {
   const limitMs = options.limitMs ?? REACH_LIMIT_MS
   const mostFiles = options.mostFiles ?? MOST_FILES
+  const maxDepth = options.maxDepth ?? MAX_DEPTH
   const list = options.readdir ?? ((path: string): Promise<Listed[]> => readdir(path, { withFileTypes: true }))
   const stat = options.lstat ?? ((path: string): Promise<WalkStat> => lstat(path, { bigint: true }))
   const report: WalkReport = { folders: 0, files: 0, links: 0, tooDeep: 0, notIndexable: 0, unread: [], stopped: null }
@@ -194,7 +197,7 @@ export async function* walkFolder(dir: string, options: WalkOptions = {}): Async
       }
       taken.add(nfc)
       if (stats === null) {
-        if (depth >= MAX_DEPTH) report.tooDeep++
+        if (depth >= maxDepth) report.tooDeep++
         else yield* inside(child.path, child.relPath, child.diskPath, depth + 1)
         continue
       }
