@@ -28,9 +28,18 @@ const VIEWS = ['current', 'no_longer', 'all'] as const
 export interface ClientsScreenViewProps extends ClientsScreenState {
   /** Quick add and Paste a list, while one is open; the container fills it. */
   dialogs?: ReactNode
+  /**
+   * With the Files list beside the client list (the `clientFolders` switch,
+   * 02_AppFlow §11.4): `strip` draws the screen's tabs under the title, round
+   * the panel it is given, and everything below the title is the Clients
+   * tab's panel. `files` is the Files tab's own content while that tab is
+   * the one shown, and is drawn in the panel instead. Without it, the screen
+   * is as it always was.
+   */
+  tabs?: { strip: (panel: ReactNode) => ReactNode; files: ReactNode | null }
 }
 
-export function ClientsScreenView({ searchBox, tableArea, dialogs, ...s }: ClientsScreenViewProps): JSX.Element {
+export function ClientsScreenView({ searchBox, tableArea, dialogs, tabs, ...s }: ClientsScreenViewProps): JSX.Element {
   const { view, search, query, filters, counts, searching, filtered, total, pagination } = s
 
   const columns: Array<Column<ClientListItem>> = [
@@ -69,7 +78,8 @@ export function ClientsScreenView({ searchBox, tableArea, dialogs, ...s }: Clien
   const tickedCount = s.ticked.size
   const segments = VIEWS.map((v) => ({ value: v, label: counts ? `${CLIENT_VIEW_LABELS[v]} · ${formatCount(counts[v])}` : CLIENT_VIEW_LABELS[v] }))
 
-  const header = (
+  /** The title, the header's line and its buttons, with whatever the header holds under them. */
+  const title = (under?: ReactNode): JSX.Element => (
     <PageHeader
       title="Clients"
       icon={Users}
@@ -90,63 +100,65 @@ export function ClientsScreenView({ searchBox, tableArea, dialogs, ...s }: Clien
         </>
       }
     >
-      {!s.nobodyYet && (
-        <div className="flex flex-col gap-3" data-print="hide">
-          <div className="flex flex-wrap items-center gap-3">
-            <Segmented label="Which clients" value={view} onChange={s.setView} options={segments} />
-            {/* Catches the keys the search box passes on (↓ into the list); the box itself is the control. */}
-            <div className="min-w-[16rem] flex-1" role="presentation" onKeyDown={s.fromSearch}>
-              <SearchInput ref={searchBox} value={search} onChange={s.setSearch} label="Search clients" placeholder="Name, other name, code, company number or reference" shortcut="/" />
-            </div>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            {s.canAssign && (
-              <>
-                <FilterChip label="My clients" on={filters.assignee === 'me'} onToggle={(on) => s.setFilter('assignee', on ? 'me' : null)} />
-                <FilterChip label="Unassigned" on={filters.assignee === 'unassigned'} onToggle={(on) => s.setFilter('assignee', on ? 'unassigned' : null)} />
-              </>
-            )}
-            <Select size="sm" aria-label="Type of client" value={filters.type ?? ''} placeholder="Any type" options={TYPE_OPTIONS} onChange={(v) => s.setFilter('type', v || null)} className="w-40" />
-            <Select size="sm" aria-label="Status" value={filters.status ?? ''} placeholder="Any status" options={STATUS_OPTIONS} onChange={(v) => s.setFilter('status', v || null)} className="w-40" />
-            {s.canAssign && (
-              <Select
-                size="sm"
-                aria-label="Looked after by"
-                value={typeof filters.assignee === 'number' ? String(filters.assignee) : ''}
-                placeholder="Anyone looking after"
-                options={s.people.map((p) => ({ value: String(p.id), label: p.name }))}
-                onChange={(v) => s.setFilter('assignee', v ? Number(v) : null)}
-                className="w-48"
-              />
-            )}
-            {s.services.length > 0 && (
-              <Select
-                size="sm"
-                aria-label="Service"
-                value={filters.service ?? ''}
-                placeholder="Any service"
-                options={s.services.map((sv) => ({ value: sv.key, label: `${sv.label} (${formatCount(sv.clients)})` }))}
-                onChange={(v) => s.setFilter('service', v || null)}
-                className="w-56"
-              />
-            )}
-            {(filtered || searching) && (
-              <GlassButton size="sm" variant="ghost" icon={X} onClick={s.clear}>
-                Clear the search and filters
-              </GlassButton>
-            )}
-          </div>
-          {view === 'current' && searching && counts && counts.no_longer > 0 && (
-            <p className="flex flex-wrap items-center gap-x-2 text-[13px] text-fg-muted">
-              {plural(counts.no_longer, 'match', 'matches')} among no-longer clients.
-              <GlassButton size="sm" variant="ghost" onClick={s.showEveryone}>
-                Show everyone
-              </GlassButton>
-            </p>
-          )}
-        </div>
-      )}
+      {under}
     </PageHeader>
+  )
+  /** The view switch, the search and the filters. */
+  const controls = !s.nobodyYet && (
+    <div className="flex flex-col gap-3" data-print="hide">
+      <div className="flex flex-wrap items-center gap-3">
+        <Segmented label="Which clients" value={view} onChange={s.setView} options={segments} />
+        {/* Catches the keys the search box passes on (↓ into the list); the box itself is the control. */}
+        <div className="min-w-[16rem] flex-1" role="presentation" onKeyDown={s.fromSearch}>
+          <SearchInput ref={searchBox} value={search} onChange={s.setSearch} label="Search clients" placeholder="Name, other name, code, company number or reference" shortcut="/" />
+        </div>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        {s.canAssign && (
+          <>
+            <FilterChip label="My clients" on={filters.assignee === 'me'} onToggle={(on) => s.setFilter('assignee', on ? 'me' : null)} />
+            <FilterChip label="Unassigned" on={filters.assignee === 'unassigned'} onToggle={(on) => s.setFilter('assignee', on ? 'unassigned' : null)} />
+          </>
+        )}
+        <Select size="sm" aria-label="Type of client" value={filters.type ?? ''} placeholder="Any type" options={TYPE_OPTIONS} onChange={(v) => s.setFilter('type', v || null)} className="w-40" />
+        <Select size="sm" aria-label="Status" value={filters.status ?? ''} placeholder="Any status" options={STATUS_OPTIONS} onChange={(v) => s.setFilter('status', v || null)} className="w-40" />
+        {s.canAssign && (
+          <Select
+            size="sm"
+            aria-label="Looked after by"
+            value={typeof filters.assignee === 'number' ? String(filters.assignee) : ''}
+            placeholder="Anyone looking after"
+            options={s.people.map((p) => ({ value: String(p.id), label: p.name }))}
+            onChange={(v) => s.setFilter('assignee', v ? Number(v) : null)}
+            className="w-48"
+          />
+        )}
+        {s.services.length > 0 && (
+          <Select
+            size="sm"
+            aria-label="Service"
+            value={filters.service ?? ''}
+            placeholder="Any service"
+            options={s.services.map((sv) => ({ value: sv.key, label: `${sv.label} (${formatCount(sv.clients)})` }))}
+            onChange={(v) => s.setFilter('service', v || null)}
+            className="w-56"
+          />
+        )}
+        {(filtered || searching) && (
+          <GlassButton size="sm" variant="ghost" icon={X} onClick={s.clear}>
+            Clear the search and filters
+          </GlassButton>
+        )}
+      </div>
+      {view === 'current' && searching && counts && counts.no_longer > 0 && (
+        <p className="flex flex-wrap items-center gap-x-2 text-[13px] text-fg-muted">
+          {plural(counts.no_longer, 'match', 'matches')} among no-longer clients.
+          <GlassButton size="sm" variant="ghost" onClick={s.showEveryone}>
+            Show everyone
+          </GlassButton>
+        </p>
+      )}
+    </div>
   )
 
   // Keyed, so the dialog open over the screen stays the same one when the screen changes shape under it: the first
@@ -154,24 +166,35 @@ export function ClientsScreenView({ searchBox, tableArea, dialogs, ...s }: Clien
   // dialog put back new there would lose what was typed and that last step (P4.19a).
   const dialogSlot = <Fragment key="dialogs">{dialogs}</Fragment>
 
-  if (s.problem) {
-    return (
+  /** The screen round its content: as it always was, or, with tabs, the title, the strip, and the chosen tab's panel. */
+  const page = (content: ReactNode): JSX.Element =>
+    tabs ? (
       <>
-        {header}
-        <LoadProblem title="The client list couldn’t be loaded" error={s.problem.error} onRetry={s.problem.retry} retrying={s.problem.retrying} />
+        {title()}
+        {tabs.strip(
+          tabs.files ?? (
+            <>
+              {controls && <div className="mb-[var(--gap-section)]">{controls}</div>}
+              {content}
+            </>
+          )
+        )}
+        {dialogSlot}
+      </>
+    ) : (
+      <>
+        {title(controls)}
+        {content}
         {dialogSlot}
       </>
     )
+
+  if (s.problem) {
+    return page(<LoadProblem title="The client list couldn’t be loaded" error={s.problem.error} onRetry={s.problem.retry} retrying={s.problem.retrying} />)
   }
 
   if (s.nobodyYet) {
-    return (
-      <>
-        {header}
-        <NoClientsYet canImport={s.canImport} partner={s.partner} staff={s.staff} onAdd={s.startAdding} onPaste={s.startPasting} onImport={s.openImport} />
-        {dialogSlot}
-      </>
-    )
+    return page(<NoClientsYet canImport={s.canImport} partner={s.partner} staff={s.staff} onAdd={s.startAdding} onPaste={s.startPasting} onImport={s.openImport} />)
   }
 
   const where = view === 'all' ? 'the whole list' : `${CLIENT_VIEW_LABELS[view].toLowerCase()}`
@@ -193,9 +216,8 @@ export function ClientsScreenView({ searchBox, tableArea, dialogs, ...s }: Clien
     />
   )
 
-  return (
+  return page(
     <>
-      {header}
       <div ref={tableArea}>
         <GlassTable
           caption="Clients"
@@ -286,7 +308,6 @@ export function ClientsScreenView({ searchBox, tableArea, dialogs, ...s }: Clien
           <Kbd>/</Kbd> search · <Kbd keys={['↑', '↓']} /> move · <Kbd>Enter</Kbd> open · <Kbd>Space</Kbd> tick · <Kbd>N</Kbd> add a client
         </p>
       )}
-      {dialogSlot}
     </>
   )
 }

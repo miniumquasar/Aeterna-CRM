@@ -17,7 +17,8 @@
  * block 11B); this file starts with the first.
  */
 import type { DocumentCategory } from '../domain/comms'
-import type { ClientFileSource, ClientFileState, FileScanCause, FileTagColour, FileTagKind } from '../domain/files'
+import type { CivilDate } from '../domain/dates'
+import type { ClientFileSource, ClientFileState, FileKind, FileScanCause, FileTagColour, FileTagKind } from '../domain/files'
 import type { ChannelSpec, ChannelTable } from '../ipc/spec'
 import type { PersonRef } from './clients'
 
@@ -262,6 +263,60 @@ export interface ClientFiles {
   }
 }
 
+/** What the Files list across clients can be put in order by: its columns. */
+export const FILE_SEARCH_SORT_KEYS = ['name', 'client', 'folder', 'size', 'modified', 'added'] as const
+export type FileSearchSortKey = (typeof FILE_SEARCH_SORT_KEYS)[number]
+
+export interface FileSearchSort {
+  by: FileSearchSortKey
+  dir: 'asc' | 'desc'
+}
+
+/** How many files one page of a search holds. */
+export const FILE_SEARCH_PAGE_SIZE = 50
+
+/** The most tags one search may name. */
+export const MOST_SEARCH_TAGS = 20
+
+/** What the Files list across clients asks for (08 §5.3). Every part is optional, and all of them hold together. */
+export interface FileSearchQuery {
+  /** Words that must all be in the file's name or its note. */
+  text?: string | null
+  /** Tags the file must carry, every one. A tag that has tags under it is carried by a file that carries any of those. */
+  tagIds?: number[] | null
+  /** Kinds of file, by the name's ending: a file of any one of them. */
+  kinds?: FileKind[] | null
+  /** The first UK day the file was last changed on. A file with no such date kept (a document stored sealed) goes by the day its record was made. */
+  from?: CivilDate | null
+  /** The last such day. */
+  to?: CivilDate | null
+  /** In the folder, sealed, missing: a file in any one of these. */
+  states?: ClientFileState[] | null
+  /** One client's files only. */
+  clientId?: number | null
+  /** By name, A to Z, where none is given. */
+  sort?: FileSearchSort | null
+  /** From 1. Asked for a page past the last, the last is answered. */
+  page?: number | null
+}
+
+/** A file a search found: as a client's list gives one, with whose it is. Which other files hold its content is the client's own list's to say. */
+export interface FoundFile extends Omit<ClientFile, 'sameContent'> {
+  client: FileClient
+}
+
+/** One page of the files a search found (`FILE_SEARCH_PAGE_SIZE` to a page). */
+export interface FileSearchPage {
+  rows: FoundFile[]
+  /** How many files match, among the clients the person may see. */
+  total: number
+  page: number
+  pageSize: number
+  pages: number
+  /** The order that was used. */
+  sort: FileSearchSort
+}
+
 /** A file that was not added, and why, in words. The name is the file's own, never its path. */
 export interface FileSkipped {
   name: string
@@ -455,6 +510,14 @@ export interface FilesContract {
    */
   'files.list': ChannelSpec<{ clientId: number }, ClientFiles>
   /**
+   * Every client's files, searched (08 §5.3): one page of fifty of the
+   * files that match, each with its client, and how many match in all. A
+   * member of staff's answer holds their own clients' files and no others,
+   * in the count as in the rows. Nothing has to be sent: with no search it
+   * answers the first page of every file. It reads the index and no disk.
+   */
+  'files.search': ChannelSpec<FileSearchQuery | void, FileSearchPage>
+  /**
    * Adds files to a client's folder (08 §5.4). The person chooses them in
    * the file dialog the main process shows, and each is copied into the
    * sub-folder named, or into General. A screen never sends a path: a
@@ -554,6 +617,7 @@ export const filesChannels = {
   'fileTags.save': { kind: 'write' },
   'fileTags.remove': { kind: 'write' },
   'files.list': { kind: 'read' },
+  'files.search': { kind: 'read' },
   'files.add': { kind: 'write' },
   'files.open': { kind: 'read' },
   'files.show': { kind: 'read' },

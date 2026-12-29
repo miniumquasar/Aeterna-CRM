@@ -6,11 +6,15 @@
  *   references   screens/practice/searchProvider.ts    whose reference is this?
  *   compliance   screens/compliance/searchProvider.ts  deadlines
  *   work         screens/work/searchProvider.ts        tasks and invoices
+ *   files        screens/files/searchProvider.ts       the list of every client's files, while client folders are switched on
  */
 import type { LucideIcon } from 'lucide-react'
 import type { Role } from '@shared/domain/roles'
+import type { FilesAndMessagesSwitches } from '@shared/files-and-messages'
+import { currentSwitches } from '../lib/switches'
 import { clientsSearchProvider } from '../screens/clients/searchProvider'
 import { complianceSearchProvider } from '../screens/compliance/searchProvider'
+import { filesSearchProvider } from '../screens/files/searchProvider'
 import { referencesSearchProvider } from '../screens/practice/searchProvider'
 import { workSearchProvider } from '../screens/work/searchProvider'
 import { canOpen } from './nav'
@@ -87,11 +91,14 @@ export const routesSearchProvider: SearchProvider = {
   }
 }
 
-/** Asked in this order; results show in this order. */
-export const SEARCH_PROVIDERS: readonly SearchProvider[] = [
-  clientsSearchProvider,
-  referencesSearchProvider,
-  complianceSearchProvider,
-  workSearchProvider,
-  routesSearchProvider
-]
+/**
+ * The providers for a copy's switches, asked in this order; results show in
+ * this order. The files provider is there only while client folders are
+ * switched on (block 11B): with them off, Go to… is as it always was.
+ */
+export function searchProvidersFor(switches: FilesAndMessagesSwitches): readonly SearchProvider[] {
+  return [clientsSearchProvider, referencesSearchProvider, complianceSearchProvider, workSearchProvider, ...(switches.clientFolders ? [filesSearchProvider] : []), routesSearchProvider]
+}
+
+/** The providers this copy asks. */
+export const SEARCH_PROVIDERS: readonly SearchProvider[] = searchProvidersFor(currentSwitches())
