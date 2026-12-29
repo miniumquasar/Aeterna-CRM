@@ -19410,7 +19410,7 @@ What only real PCs can show is listed by P11.68 and checked by the owner as A26,
 
 - [ ] P11.57 Search every client's files
   - Why: 08 §5.3: one Files screen searches every client's files by tag, name, type and date.
-  - Files: `src/main/files/search.ts` (new), `tests/main/files/search.test.ts` (new)
+  - Files: `src/main/files/search.ts` (new), `tests/main/files/search.test.ts` (new), `src/shared/contracts/files.ts` (the shapes of a search and its answer; the channel is P11.58's)
   - Depends on: P11.47, P11.56a
   - Acceptance: `searchFiles(db, actor, { text, tagIds, kinds, from, to, states, clientId?, sort, page })` answers pages of 50 from the index alone, each row with its client, and the total. Staff get only their own clients' files (`clientScopeSql`), in the count as in the rows. Words must all be found in the name or the note; a parent tag finds its children's files; dates are the file's modified date. The query uses the index's own indexes and never reads the disk; it is timed on 20,000 made-up rows within the list budget of `04_TRD.md` §6.4.
   - Verify: `npm run gate`; `npm test -- tests/main/files/search.test.ts`
