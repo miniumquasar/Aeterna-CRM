@@ -5,31 +5,16 @@
  * only (CLAUDE.md, State Separation; 03_UI_Spec §7.1): everything it shows
  * and does comes from useMoveDialog(). Owned by the files domain.
  */
-import { Checkbox, Field, GlassButton, GlassModal, Select } from '@renderer/components/ui'
+import { Checkbox, Field, GlassModal, Select } from '@renderer/components/ui'
 import { plural } from '@renderer/lib/format'
 import { ClientPicker } from '@renderer/screens/clients/kit/fields'
 import { FormDialog } from '@renderer/screens/clients/kit/ui'
+import { DoneButton, NamedFiles } from './NamedFiles'
 import type { MoveDialogState } from './useMoveDialog'
 
 export type MoveDialogViewProps = MoveDialogState
 
 const TITLE = 'Move files'
-
-/** Files by name, each with a sentence under it: why it stays, or what it is now called. */
-function Named({ label, rows }: { label: string; rows: Array<{ id: number; name: string; words: string }> }): JSX.Element {
-  return (
-    <ul className="flex max-h-56 flex-col gap-2 overflow-y-auto pr-1" aria-label={label}>
-      {rows.map((row) => (
-        <li key={row.id} className="min-w-0">
-          <span className="block truncate text-sm font-medium text-fg" title={row.name}>
-            {row.name}
-          </span>
-          <span className="block text-[13px] leading-5 text-fg-muted">{row.words}</span>
-        </li>
-      ))}
-    </ul>
-  )
-}
 
 /** The files that lie in no folder, said before anything is sent. */
 function LeftOut({ p }: { p: MoveDialogState }): JSX.Element | null {
@@ -44,27 +29,21 @@ function LeftOut({ p }: { p: MoveDialogState }): JSX.Element | null {
             : `None of these ${all} files can be moved:`
           : `${p.movable} of these ${all} files will be moved. ${p.leftOut.length === 1 ? 'This one stays' : `These ${p.leftOut.length} stay`} as ${p.leftOut.length === 1 ? 'it is' : 'they are'}:`}
       </p>
-      <Named label="Files that can’t be moved" rows={p.leftOut.map((file) => ({ id: file.id, name: file.name, words: file.why }))} />
+      <NamedFiles label="Files that can’t be moved" rows={p.leftOut.map((file) => ({ id: file.id, name: file.name, words: file.why }))} />
     </div>
   )
 }
-
-const done = (onClose: () => void): JSX.Element => (
-  <GlassButton variant="primary" onClick={onClose} data-autofocus>
-    Done
-  </GlassButton>
-)
 
 export function MoveDialogView(p: MoveDialogViewProps): JSX.Element {
   if (p.outcome) {
     const { outcome } = p
     return (
-      <GlassModal open onClose={p.onClose} title={TITLE} description={outcome.summary} footer={done(p.onClose)}>
+      <GlassModal open onClose={p.onClose} title={TITLE} description={outcome.summary} footer={<DoneButton onClose={p.onClose} />}>
         <div className="flex flex-col gap-4">
           {outcome.stayed.length > 0 && (
             <div className="flex flex-col gap-2">
               <p className="text-[13px] leading-5 text-fg">{outcome.stayed.length === 1 ? 'This file is where it was:' : `These ${outcome.stayed.length} files are where they were:`}</p>
-              <Named label="Files that were not moved" rows={outcome.stayed.map((file) => ({ id: file.id, name: file.name, words: file.reason }))} />
+              <NamedFiles label="Files that were not moved" rows={outcome.stayed.map((file) => ({ id: file.id, name: file.name, words: file.reason }))} />
             </div>
           )}
           {outcome.renamed.length > 0 && (
@@ -72,7 +51,7 @@ export function MoveDialogView(p: MoveDialogViewProps): JSX.Element {
               <p className="text-[13px] leading-5 text-fg">
                 {outcome.renamed.length === 1 ? 'A file of this name was already there, so this one took a number:' : `Files of these names were already there, so these ${outcome.renamed.length} took a number:`}
               </p>
-              <Named label="Files that took a number" rows={outcome.renamed.map((file) => ({ id: file.id, name: file.was, words: `Now ${file.now}` }))} />
+              <NamedFiles label="Files that took a number" rows={outcome.renamed.map((file) => ({ id: file.id, name: file.was, words: `Now ${file.now}` }))} />
             </div>
           )}
         </div>
@@ -81,7 +60,7 @@ export function MoveDialogView(p: MoveDialogViewProps): JSX.Element {
   }
   if (p.movable === 0) {
     return (
-      <GlassModal open onClose={p.onClose} title={TITLE} description={p.what} footer={done(p.onClose)}>
+      <GlassModal open onClose={p.onClose} title={TITLE} description={p.what} footer={<DoneButton onClose={p.onClose} />}>
         <LeftOut p={p} />
       </GlassModal>
     )
