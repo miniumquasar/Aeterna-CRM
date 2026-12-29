@@ -112,7 +112,8 @@ describe('the Files list across clients', () => {
     await user.click(screen.getByRole('button', { name: 'Next' }))
     await waitFor(() => expect(last()).toEqual({ page: 2 }))
     const tag = screen.getByRole('combobox', { name: 'Tag' })
-    expect(within(tag).getAllByRole('option').map((o) => o.textContent)).toEqual(['Any tag', 'Category', 'Category › Accounts', 'Category › Tax', 'Tax year', 'Tax year › 2025-26', 'Source', 'Source › Email', 'Year end pack', 'Year end pack › Signed'])
+    const paths = ['Category', 'Category › Accounts', 'Category › Tax', 'Tax year', 'Tax year › 2025-26', 'Source', 'Source › Email', 'Year end pack', 'Year end pack › Signed']
+    expect(within(tag).getAllByRole('option').map((o) => o.textContent)).toEqual(['Any tag', ...paths])
     await choose(user, 'Tag', 'Year end pack › Signed')
     await waitFor(() => expect(last()).toEqual({ tagIds: [41], page: 1 }))
     expect(within(screen.getByRole('combobox', { name: 'Type of file' })).getAllByRole('option').map((o) => o.textContent)).toEqual(['Any type', 'Documents', 'Spreadsheets', 'PDFs', 'Pictures', 'Emails', 'Other'])
