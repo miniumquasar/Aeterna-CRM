@@ -1,0 +1,231 @@
+/**
+ * The client file's Files tab, drawn: the client's files as the index has
+ * them (name, folder, tags, size, modified, added by), with Add files (to
+ * the sub-folder chosen, or sealed as an identity document), Open the
+ * folder, and a row's Open and Show in folder; above the list, in words with
+ * its one step, whatever stands between this PC and the client's folder.
+ * A sealed file says "Sealed" beside a lock, and a missing one "Missing",
+ * never the icon alone. Visual only (CLAUDE.md, State Separation;
+ * 03_UI_Spec §7.1): everything the tab shows and does comes from
+ * useClientFilesTab(). Owned by the files domain.
+ */
+import type { ReactNode } from 'react'
+import { ExternalLink, FileArchive, FileSpreadsheet, FileText, FolderInput, FolderOpen, FolderPlus, FolderSearch, Image, Link2, Lock, Mail, RefreshCw, Settings2, TriangleAlert, type LucideIcon } from 'lucide-react'
+import { WriteButton } from '@renderer/components/licence/WriteButton'
+import { Banner, type BannerTone } from '@renderer/components/system/Banner'
+import { formatBytes } from '@renderer/components/system/format'
+import { GlassBadge, GlassButton, GlassCard, GlassTable, Select, Tooltip, type Column } from '@renderer/components/ui'
+import { formatDate, plural } from '@renderer/lib/format'
+import { PersonChip, QuietEmpty } from '@renderer/screens/clients/kit/ui'
+import type { ClientFilesTabReady, FileRow, FilesNotice } from './useClientFilesTab'
+
+function iconFor(ext: string): LucideIcon {
+  if (['png', 'jpg', 'jpeg', 'gif', 'bmp', 'tif', 'tiff', 'heic', 'webp'].includes(ext)) return Image
+  if (['xls', 'xlsx', 'xlsm', 'xlsb', 'csv', 'ods', 'numbers'].includes(ext)) return FileSpreadsheet
+  if (ext === 'zip') return FileArchive
+  if (ext === 'eml' || ext === 'msg') return Mail
+  return FileText
+}
+
+/** Each thing that can stand between this PC and the client's folder, in words. */
+const NOTICE: Record<FilesNotice['kind'], { tone: BannerTone; icon: LucideIcon; title: string }> = {
+  unset: { tone: 'info', icon: FolderInput, title: 'Client folders have no place yet' },
+  unconnected: { tone: 'warning', icon: Link2, title: 'This PC isn’t connected to the client folders' },
+  unreachable: { tone: 'warning', icon: TriangleAlert, title: 'The client folders can’t be reached just now' },
+  mismatch: { tone: 'danger', icon: TriangleAlert, title: 'The folder this PC is connected to isn’t the practice’s client folders' },
+  not_made: { tone: 'info', icon: FolderPlus, title: 'This client’s folder isn’t made yet' },
+  missing: { tone: 'warning', icon: FolderSearch, title: 'This client’s folder is missing' }
+}
+
+const NO_FILES =
+  'Add the engagement letter, signed accounts and anything else worth keeping, or put files in the client’s folder with File Explorer or Finder: ' +
+  'the next scan lists them here. An identity document is added sealed, so it stays encrypted in the app.'
+
+/** The sentence under a notice's title: what it means here, and who takes the step when this person can't. */
+function noticeBody(notice: FilesNotice): string {
+  switch (notice.kind) {
+    case 'unset':
+      return `${notice.canOpenSettings ? 'Choose where they are kept in Settings → Client folders.' : 'A partner chooses where client folders are kept.'} Until then a file can only be added sealed, as an identity document.`
+    case 'unconnected':
+      return `The practice’s client folders have a place, but this PC isn’t connected to it yet. ${notice.canOpenSettings ? 'Connect it in Settings → Client folders.' : 'A manager or a partner connects this PC.'}`
+    case 'unreachable':
+      return 'A drive may be unplugged, or the share may be off. The list below is what the last scan found.'
+    case 'mismatch':
+      return notice.canOpenSettings ? 'Settings → Client folders says why, and connects this PC to the right folder.' : 'A manager or a partner connects this PC.'
+    case 'not_made':
+      return 'It is made at the next scan, or now.'
+    case 'missing':
+      return `${notice.folderName} wasn’t found in the client folders. It may have been moved, renamed or deleted outside the app. The files listed below are its records.`
+  }
+}
+
+type NoticeProps = Pick<ClientFilesTabReady, 'openSettings' | 'tryAgain' | 'trying' | 'makeFolder' | 'makingFolder'> & { notice: FilesNotice }
+
+/** A notice with its one step. */
+function Notice({ notice, openSettings, tryAgain, trying, makeFolder, makingFolder }: NoticeProps): JSX.Element {
+  const { tone, icon, title } = NOTICE[notice.kind]
+  const settings = 'canOpenSettings' in notice && notice.canOpenSettings
+  return (
+    <Banner
+      tone={tone}
+      icon={icon}
+      label="The client’s folder"
+      title={title}
+      body={noticeBody(notice)}
+      testId="files-notice"
+      actions={
+        settings ? (
+          <GlassButton size="sm" icon={Settings2} onClick={openSettings} data-testid="files-open-settings">
+            Open Settings
+          </GlassButton>
+        ) : notice.kind === 'unreachable' ? (
+          <GlassButton size="sm" icon={RefreshCw} loading={trying} onClick={tryAgain} data-testid="files-try-again">
+            Try again
+          </GlassButton>
+        ) : notice.kind === 'not_made' || notice.kind === 'missing' ? (
+          <WriteButton size="sm" icon={FolderPlus} loading={makingFolder} onClick={makeFolder} data-testid="files-make-folder">
+            Make the folder
+          </WriteButton>
+        ) : undefined
+      }
+    />
+  )
+}
+
+/** The table's columns, with each row's Show in folder. */
+function fileColumns({ showInFolder }: Pick<ClientFilesTabReady, 'showInFolder'>): Array<Column<FileRow>> {
+  return [
+    {
+      id: 'name',
+      header: 'File',
+      sortValue: (x) => x.fileName,
+      cell: (x) => {
+        const Icon = iconFor(x.extension)
+        return (
+          <span className="flex min-w-0 items-center gap-2.5">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-accent-text" aria-hidden>
+              <Icon size={15} strokeWidth={1.8} />
+            </span>
+            <span className="min-w-0">
+              <span className="flex items-center gap-2">
+                <span className="truncate font-medium text-fg">{x.fileName}</span>
+                {x.state === 'sealed' && (
+                  <GlassBadge tone="accent" size="sm" icon={Lock}>
+                    Sealed
+                  </GlassBadge>
+                )}
+                {x.state === 'missing' && (
+                  <GlassBadge tone="warning" size="sm" icon={TriangleAlert}>
+                    Missing
+                  </GlassBadge>
+                )}
+              </span>
+              {x.note && <span className="block truncate text-xs text-fg-muted">{x.note}</span>}
+            </span>
+          </span>
+        )
+      }
+    },
+    {
+      id: 'folder',
+      header: 'Folder',
+      width: '10rem',
+      sortValue: (x) => x.folder,
+      cell: (x) => (x.state === 'sealed' ? <span className="text-fg-subtle">—</span> : x.folder ? <span className="block truncate text-fg">{x.folder}</span> : <span className="text-fg-muted">Top of the folder</span>)
+    },
+    {
+      id: 'tags',
+      header: 'Tags',
+      width: '14rem',
+      hideBelow: 'lg',
+      cell: (x) =>
+        x.tagList.length ? (
+          <span className="flex flex-wrap gap-1">
+            {x.tagList.map((tag) => (
+              <GlassBadge key={tag.id} tone={tag.colour} size="sm">
+                {tag.name}
+              </GlassBadge>
+            ))}
+          </span>
+        ) : (
+          <span className="text-fg-subtle">—</span>
+        )
+    },
+    { id: 'size', header: 'Size', width: '6rem', align: 'end', hideBelow: 'md', sortValue: (x) => x.sizeBytes, cell: (x) => <span className="tabular text-fg-muted">{formatBytes(x.sizeBytes)}</span> },
+    {
+      id: 'modified',
+      header: 'Modified',
+      width: '7.5rem',
+      hideBelow: 'lg',
+      sortValue: (x) => x.modifiedAt ?? '',
+      cell: (x) => <span className="tabular text-fg">{formatDate(x.modifiedAt ? x.modifiedAt.slice(0, 10) : null)}</span>
+    },
+    {
+      id: 'added',
+      header: 'Added',
+      width: '12rem',
+      hideBelow: 'lg',
+      sortValue: (x) => x.addedAt,
+      cell: (x) => (
+        <span className="block min-w-0">
+          <span className="tabular block text-fg">{formatDate(x.addedAt.slice(0, 10))}</span>
+          <PersonChip person={x.addedBy} fallback="Found in the folder" />
+        </span>
+      )
+    },
+    {
+      id: 'actions',
+      header: '',
+      width: '4rem',
+      align: 'end',
+      cell: (x) => (
+        <span className="flex justify-end gap-0.5" data-print="hide">
+          <Tooltip content="Show in its folder" describe={false}>
+            <GlassButton size="sm" variant="ghost" iconOnly icon={ExternalLink} aria-label={`Show ${x.fileName} in its folder`} disabled={x.state === 'missing'} onClick={(e) => (e.stopPropagation(), showInFolder(x))} />
+          </Tooltip>
+        </span>
+      )
+    }
+  ]
+}
+
+export interface ClientFilesTabViewProps extends ClientFilesTabReady {
+  /** A dialog while one is open on a file (the container draws it from its own hook). */
+  dialog?: ReactNode
+}
+
+export function ClientFilesTabView(p: ClientFilesTabViewProps): JSX.Element {
+  const { files, totalBytes, notice, folderPath, targets, target, setTarget, addFiles, adding, openFile, showInFolder, canOpenFolder, openFolder, openingFolder, dialog } = p
+  const columns = fileColumns({ showInFolder })
+  return (
+    <div className="flex flex-col gap-[var(--gap-section)]">
+      {notice && <Notice notice={notice} openSettings={p.openSettings} tryAgain={p.tryAgain} trying={p.trying} makeFolder={p.makeFolder} makingFolder={p.makingFolder} />}
+      <GlassCard
+        title="Files"
+        subtitle={files.length ? `${plural(files.length, 'file')} · ${formatBytes(totalBytes)}` : 'Plain files in the client’s folder, which File Explorer and Finder can open too'}
+        padding="sm"
+        actions={
+          <>
+            <GlassButton size="sm" variant="ghost" icon={FolderOpen} loading={openingFolder} disabled={!canOpenFolder} onClick={openFolder} data-testid="files-open-folder">
+              Open the folder
+            </GlassButton>
+            <Select size="sm" aria-label="Where new files go" value={target} options={targets} onChange={setTarget} className="w-52" />
+            <WriteButton size="sm" variant="primary" icon={FolderPlus} loading={adding} onClick={addFiles} data-testid="files-add">
+              Add files
+            </WriteButton>
+          </>
+        }
+        footer={folderPath ? <p className="truncate text-xs text-fg-muted">Folder: {folderPath}</p> : undefined}
+      >
+        {files.length === 0 ? (
+          <div className="px-2 py-2">
+            <QuietEmpty icon={FileText} title="No files yet" body={NO_FILES} />
+          </div>
+        ) : (
+          <GlassTable caption="Files" columns={columns} rows={files} rowKey={(x) => x.id} onRowClick={openFile} rowLabel={(x) => `Open ${x.fileName}`} initialSort={null} dense />
+        )}
+      </GlassCard>
+      {dialog}
+    </div>
+  )
+}
