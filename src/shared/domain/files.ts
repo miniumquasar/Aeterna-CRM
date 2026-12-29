@@ -116,6 +116,9 @@ export function fileKind(extension: string): FileKind {
   return (Object.keys(FILE_KIND_ENDINGS) as Array<Exclude<FileKind, 'other'>>).find((kind) => FILE_KIND_ENDINGS[kind].includes(ending)) ?? 'other'
 }
 
+/** What is said of a search between two days when the first is after the last: by the search, which refuses it, and by the list, which doesn't ask. */
+export const DAYS_OUT_OF_ORDER = 'The first day is after the last day.'
+
 // ── A scan of the folders ───────────────────────────────────────────────────
 
 /**

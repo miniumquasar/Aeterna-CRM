@@ -37,7 +37,7 @@ import { keepPreviousData, useQueryClient } from '@tanstack/react-query'
 import { create } from 'zustand'
 import { FILE_SEARCH_SORT_KEYS, type FileSearchQuery, type FileSearchSort, type FileSearchSortKey, type FileTag, type FileTagSummary, type FoundFile } from '@shared/contracts/files'
 import type { CivilDate } from '@shared/domain/dates'
-import { CLIENT_FILE_STATE_LABELS, CLIENT_FILE_STATES, FILE_KIND_LABELS, FILE_KINDS, type ClientFileState, type FileKind } from '@shared/domain/files'
+import { CLIENT_FILE_STATE_LABELS, CLIENT_FILE_STATES, DAYS_OUT_OF_ORDER, FILE_KIND_LABELS, FILE_KINDS, type ClientFileState, type FileKind } from '@shared/domain/files'
 import { roleAtLeast } from '@shared/domain/roles'
 import type { RowKey, SelectOption, SortState } from '@renderer/components/ui'
 import { useApiQuery, type ApiCallError } from '@renderer/lib/api'
@@ -176,7 +176,7 @@ export function useFilesTab(): FilesTabState {
   const opening = useFileOpening()
 
   const query = useDebounced(search.trim(), SEARCH_AFTER_MS)
-  const daysProblem = from !== null && to !== null && from > to ? 'The first day is after the last day.' : null
+  const daysProblem = from !== null && to !== null && from > to ? DAYS_OUT_OF_ORDER : null
   const request: FileSearchQuery = {
     ...(query ? { text: query } : {}),
     ...(tagId !== null ? { tagIds: [tagId] } : {}),

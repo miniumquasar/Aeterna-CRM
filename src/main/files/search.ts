@@ -49,7 +49,7 @@ import {
   type FileSearchSortKey,
   type FoundFile
 } from '@shared/contracts/files'
-import { CLIENT_FILE_STATES, FILE_KIND_ENDINGS, FILE_KINDS, type ClientFileSource, type ClientFileState, type FileKind } from '@shared/domain/files'
+import { CLIENT_FILE_STATES, DAYS_OUT_OF_ORDER, FILE_KIND_ENDINGS, FILE_KINDS, type ClientFileSource, type ClientFileState, type FileKind } from '@shared/domain/files'
 import type { Actor } from '@shared/domain/roles'
 import { assertClientAccess, clientScopeSql } from '../access/policy'
 import type { Db } from '../db/connection'
@@ -163,7 +163,7 @@ export function searchFiles(db: Db, actor: Actor, req: unknown): FileSearchPage 
   const states = listOf(body.states, 'states', 'the states', CLIENT_FILE_STATES.length, (state) => oneOf(state, CLIENT_FILE_STATES, 'states', 'The state'))
   const from = optionalDate(body.from, 'from', 'The first day')
   const to = optionalDate(body.to, 'to', 'The last day')
-  if (from !== null && to !== null && from > to) throw invalid('The first day is after the last day.', 'to')
+  if (from !== null && to !== null && from > to) throw invalid(DAYS_OUT_OF_ORDER, 'to')
   const clientId = body.clientId === undefined || body.clientId === null ? null : requiredId(body.clientId, 'clientId', 'The client')
   const askedPage = optionalInteger(body.page, 'page', 'The page', { min: 1 }) ?? 1
   const sort = sortOf(body.sort)
