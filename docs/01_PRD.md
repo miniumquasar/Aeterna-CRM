@@ -245,7 +245,7 @@ Acceptance criteria:
 | US-LIC-02 | As a partner or manager, I want to paste the key from Bitopi's email, see what it covers, and enter it on every PC. |
 | US-LIC-03 | As a practice whose licence lapsed, I want to keep reading and exporting my records. |
 | US-LIC-04 | As the vendor, I want to issue, renew, replace and revoke keys offline, with a tamper-evident register. |
-| US-LIC-05 | As the vendor, I want to do that from a window on my own Windows PC or Mac, without a command line, with the same rules and the same register. *(Target: OD-164, P4.34 to P4.43.)* |
+| US-LIC-05 | As the vendor, I want to do that from a window on my own Windows PC or Mac, without a command line, with the same rules and the same register. *(Current since P4.43, OD-164: the Licence Desk, §6.5. The Windows program has not yet been run on Windows, and the Mac app has not yet been built.)* |
 
 Acceptance criteria: see §6 for the full licensing specification. In summary: `TRIAL_DAYS = 60`, `REMINDER_DAYS = 30`, `GRACE_DAYS = 3`, `LICENCE_PRICE_PENCE = 17_500`, `LICENCE_TERM_MONTHS = 12` (`src/shared/contracts/licence.ts:25-31`); keys checked offline with Ed25519 against `TRUSTED_KEYS` (`src/main/licence/public-keys.ts`); `licence.activate` and `licence.chooseTrial` stay open while read-only.
 
