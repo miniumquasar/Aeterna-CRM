@@ -11,7 +11,7 @@
  * useClientFilesTab(). Owned by the files domain.
  */
 import type { ReactNode } from 'react'
-import { Copy, Eraser, ExternalLink, FileSearch, FileText, FolderInput, FolderOpen, FolderPlus, Lock, LockOpen, Pencil, Tags, X } from 'lucide-react'
+import { ClipboardPaste, Copy, Eraser, ExternalLink, FileSearch, FileText, FolderInput, FolderOpen, FolderPlus, Lock, LockOpen, Pencil, Tags, X } from 'lucide-react'
 import { WriteButton } from '@renderer/components/licence/WriteButton'
 import { Banner } from '@renderer/components/system/Banner'
 import { formatBytes } from '@renderer/components/system/format'
@@ -119,6 +119,11 @@ export function ClientFilesTabView(p: ClientFilesTabViewProps): JSX.Element {
               Open the folder
             </GlassButton>
             <Select size="sm" aria-label="Where new files go" value={target} options={targets} onChange={setTarget} className="w-64" />
+            <Tooltip content="A picture, or a file you copied: paste files one at a time" describe>
+              <WriteButton size="sm" icon={ClipboardPaste} loading={p.pasting} onClick={p.paste} data-testid="files-paste">
+                Paste
+              </WriteButton>
+            </Tooltip>
             <WriteButton size="sm" variant="primary" icon={FolderPlus} loading={adding} onClick={addFiles} data-testid="files-add">
               Add files
             </WriteButton>

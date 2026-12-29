@@ -15,9 +15,15 @@
  * dragged over the tab, `dropWords` says where they would go. The tab reads
  * no path: it hands the files to the bridge.
  *
+ * `files.paste`: what the clipboard holds, a copied file or a picture, read
+ * by the main process and added where new files go. By the button, or by
+ * Ctrl V (⌘V on a Mac) while the focus is in the tab, on its name in the row
+ * of tabs, or nowhere, and no text box or dialog has it. A clipboard with
+ * nothing to file is a quiet notice, not an error.
+ *
  *   const adding = useAddingFiles(clientId, q.data)
  */
-import { useState, type DragEvent } from 'react'
+import { useEffect, useRef, useState, type DragEvent } from 'react'
 import type { AddFilesResult, AlreadyFiled, ClientFiles } from '@shared/contracts/files'
 import type { Channel } from '@shared/ipc/contract'
 import { useReadOnly } from '@renderer/components/licence/useLicence'
@@ -54,6 +60,9 @@ export interface AddingFiles {
   addFiles: () => void
   /** True while files chosen or dropped are being added. */
   adding: boolean
+  /** Adds what the clipboard holds to `target`. */
+  paste: () => void
+  pasting: boolean
   /** Where what is being dragged over the tab would go, in words; null while nothing is. */
   dropWords: string | null
   /** What the tab's outermost element hears of files dragged over it. */
@@ -145,6 +154,33 @@ export function useAddingFiles(clientId: number, list: ClientFiles | undefined):
       else toast.warning('Nothing was added', { description: 'Only files can be added. Drop them from File Explorer or Finder.' })
     }
   }
+
+  // Pasting on the tab.
+  const pasting = useApiMutation('files.paste', {
+    invalidates: FILES_QUERIES,
+    onSuccess: (r, sent) => told(r, sent.clientId),
+    onError: (err) => (err.field === 'clipboard' ? toast.info('Nothing to paste', { description: err.message }) : notAdded(err))
+  })
+  const paste = (): void => {
+    if (!pasting.isPending) pasting.mutate(asRequest(clientId, target))
+  }
+  const latestPaste = useRef(paste)
+  useEffect(() => {
+    latestPaste.current = paste
+  })
+  useEffect(() => {
+    const onPaste = (e: ClipboardEvent): void => {
+      const at = e.target
+      if (!(at instanceof Element) || isTextBox(at) || document.querySelector('[aria-modal="true"]')) return
+      // The tab's outermost element carries data-files-tab: a paste anywhere else on the page is for something else.
+      if (at !== document.body && !at.closest('[data-files-tab], [role="tab"]')) return
+      e.preventDefault()
+      latestPaste.current()
+    }
+    document.addEventListener('paste', onPaste)
+    return () => document.removeEventListener('paste', onPaste)
+  }, [])
+
   const overLabel = targets.find((t) => t.value === over)?.label
 
   return {
@@ -155,6 +191,8 @@ export function useAddingFiles(clientId: number, list: ClientFiles | undefined):
     adding: add.isPending || drop.isPending,
     dropWords: over === null ? null : readOnly ? 'Nothing can be changed while AETERNA CRM is read-only' : over === SEALED_IDENTITY ? 'Drop to add sealed, as an identity document' : `Drop to add to ${overLabel ?? target}`,
     dropArea,
+    paste,
+    pasting: pasting.isPending,
     alreadyFiled: filed.clientId === clientId ? filed.notes : [],
     dismissAlreadyFiled: () => setFiled({ clientId, notes: [] })
   }
