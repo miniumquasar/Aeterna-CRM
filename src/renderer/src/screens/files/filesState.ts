@@ -10,6 +10,7 @@
  */
 import type { ClientFile } from '@shared/contracts/files'
 import { MONTHS_LONG } from '@shared/domain/dates'
+import { FILE_KIND_LABELS, FILE_KINDS, fileKind, type FileKind } from '@shared/domain/files'
 
 /** What the rules read of a file: any record that has these fields passes through them unchanged. */
 export type ListedFile = Pick<ClientFile, 'id' | 'fileName' | 'extension' | 'folder' | 'state' | 'sizeBytes' | 'modifiedAt' | 'addedAt' | 'note' | 'tags'>
@@ -21,32 +22,8 @@ export interface ListedTag {
 }
 export type TagTable = ReadonlyMap<number, ListedTag>
 
-/** The kinds of file a person tells apart, from the name's ending. */
-export const FILE_KINDS = ['document', 'spreadsheet', 'pdf', 'picture', 'email', 'other'] as const
-export type FileKind = (typeof FILE_KINDS)[number]
-
-export const FILE_KIND_LABELS: Record<FileKind, string> = {
-  document: 'Documents',
-  spreadsheet: 'Spreadsheets',
-  pdf: 'PDFs',
-  picture: 'Pictures',
-  email: 'Emails',
-  other: 'Other'
-}
-
-const ENDINGS: Record<Exclude<FileKind, 'other'>, readonly string[]> = {
-  document: ['doc', 'docx', 'docm', 'dot', 'dotx', 'odt', 'rtf', 'txt', 'pages'],
-  spreadsheet: ['xls', 'xlsx', 'xlsm', 'xlsb', 'csv', 'ods', 'numbers'],
-  pdf: ['pdf'],
-  picture: ['png', 'jpg', 'jpeg', 'gif', 'bmp', 'tif', 'tiff', 'heic', 'webp'],
-  email: ['eml', 'msg']
-}
-
-/** The kind of a file, from its name's ending (lower case, no dot); anything not listed is Other. */
-export function fileKind(extension: string): FileKind {
-  const ending = extension.toLowerCase()
-  return (Object.keys(ENDINGS) as Array<Exclude<FileKind, 'other'>>).find((kind) => ENDINGS[kind].includes(ending)) ?? 'other'
-}
+// The kinds of file are both processes' (the search across clients asks the database for them): they are passed on from here to the screens.
+export { FILE_KIND_LABELS, FILE_KINDS, fileKind, type FileKind }
 
 /** Text as a search compares it: without regard to case or accents. */
 export const foldText = (text: string): string =>

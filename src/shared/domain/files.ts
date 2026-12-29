@@ -15,6 +15,11 @@
  *
  * It also holds the words both processes use for one thing, so that they are
  * written once (tests/shared/duplicate-messages.test.ts): FILE_LOCATION_STEPS.
+ *
+ * And the kinds of file a person tells apart (FILE_KINDS, fileKind()): no
+ * column's list, but one both processes go by, so that the client's tab,
+ * which groups what it has read, and the search across clients, which asks
+ * the database, call the same files spreadsheets.
  */
 
 import type { CivilDate } from './dates'
@@ -79,6 +84,36 @@ export const CLIENT_FILE_SOURCE_LABELS: Record<ClientFileSource, string> = {
   whatsapp: 'WhatsApp',
   scan: 'Scanned',
   generated: 'Made by the app'
+}
+
+// ── Kinds of file ───────────────────────────────────────────────────────────
+
+/** The kinds of file a person tells apart, from the name's ending: what the files screens group and filter by. */
+export const FILE_KINDS = ['document', 'spreadsheet', 'pdf', 'picture', 'email', 'other'] as const
+export type FileKind = (typeof FILE_KINDS)[number]
+
+export const FILE_KIND_LABELS: Record<FileKind, string> = {
+  document: 'Documents',
+  spreadsheet: 'Spreadsheets',
+  pdf: 'PDFs',
+  picture: 'Pictures',
+  email: 'Emails',
+  other: 'Other'
+}
+
+/** Each kind's endings, in lower case and without the dot. Any other ending, and a name with none, is `other`. */
+export const FILE_KIND_ENDINGS: Record<Exclude<FileKind, 'other'>, readonly string[]> = {
+  document: ['doc', 'docx', 'docm', 'dot', 'dotx', 'odt', 'rtf', 'txt', 'pages'],
+  spreadsheet: ['xls', 'xlsx', 'xlsm', 'xlsb', 'csv', 'ods', 'numbers'],
+  pdf: ['pdf'],
+  picture: ['png', 'jpg', 'jpeg', 'gif', 'bmp', 'tif', 'tiff', 'heic', 'webp'],
+  email: ['eml', 'msg']
+}
+
+/** The kind of a file, from its name's ending (no dot; any case); anything not listed is Other. */
+export function fileKind(extension: string): FileKind {
+  const ending = extension.toLowerCase()
+  return (Object.keys(FILE_KIND_ENDINGS) as Array<Exclude<FileKind, 'other'>>).find((kind) => FILE_KIND_ENDINGS[kind].includes(ending)) ?? 'other'
 }
 
 // ── A scan of the folders ───────────────────────────────────────────────────
