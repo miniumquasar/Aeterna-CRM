@@ -18,7 +18,8 @@
  * those who may see the client and to nobody else. `files.add` (P11.36)
  * names a client too, and copies the files chosen in the file dialog's
  * stand-in into that client's folder; `files.paste` (P11.60a) copies what
- * the clipboard's stand-in holds, a picture. `files.open` and `files.show`
+ * the clipboard's stand-in holds, a picture, and `files.addDropped`
+ * (P11.61) the file named. `files.open` and `files.show`
  * (P11.38) name a file by its record, and `files.openFolder` names a
  * client; what opens a file is a stand-in. `files.makeFolder` (P11.38a)
  * names a client, and makes its folder in the scratch place. `files.update`
@@ -203,6 +204,14 @@ proveClientScoping({
       diskFile(kit, await readyPlace(kit), kit.clientId, 'Accounts/Accounts 2026.pdf')
       setFilingClipboard({ buffer: async () => Buffer.alloc(0), png: async () => Buffer.from('a made-up picture'), realPath: async (path) => path })
       return { clientId: kit.clientId }
+    },
+    shows: 'refused'
+  },
+  'files.addDropped': {
+    arrange: async (kit) => {
+      diskFile(kit, await readyPlace(kit), kit.clientId, 'Accounts/Accounts 2026.pdf')
+      chooses('Engagement letter.pdf')
+      return { clientId: kit.clientId, paths: [join(scratch, 'inbox', 'Engagement letter.pdf')] }
     },
     shows: 'refused'
   },

@@ -21,11 +21,13 @@
  * and takes the token once. A path is told only to a manager or a partner,
  * and never written to the database, the audit log or the app's log. The
  * files to add come from the dialog the main process shows (`files.add`) or
- * from the clipboard, which it reads itself (`files.paste`).
+ * from the clipboard, which it reads itself (`files.paste`), or are files
+ * dropped on a screen, whose paths the bridge alone reads and sends
+ * (`files.addDropped`).
  */
 import { randomUUID } from 'node:crypto'
 import { rmSync } from 'node:fs'
-import { join } from 'node:path'
+import { isAbsolute, join } from 'node:path'
 import type {
   AddFilesResult,
   ClientFiles,
@@ -53,7 +55,7 @@ import { registerPersonLinkCheck } from '../auth'
 import { dataPaths } from '../app/paths'
 import { backupPlatform } from '../backup/platform'
 import type { Db } from '../db/connection'
-import { addFiles, addSealedFiles, type AddDeps } from '../files/add'
+import { addFiles, addSealedFiles, MOST_FILES_ADDED, TOO_MANY_FILES, type AddDeps } from '../files/add'
 import { filesNamed, forgetFile, moveFiles, updateFile, type ChangeDeps } from '../files/change'
 import { pastedPictureName, readClipboardForFiling, withPastedPicture } from '../files/clipboard'
 import type { FileScansRow } from '../db/schema.generated'
@@ -197,12 +199,13 @@ interface SettledAdd {
  * Settles everything that would refuse a request to add files, before the
  * person is asked to choose any or the clipboard is read. A path a screen
  * sends is never read, looked at or kept (04_TRD §5.8): a request that
- * carries `paths` is refused, in the words given.
+ * carries `paths` is refused in the words given. Null where the paths are
+ * the bridge's (`files.addDropped`).
  */
-async function settledAdd(req: unknown, ctx: HandlerContext, noPaths: string): Promise<SettledAdd> {
+async function settledAdd(req: unknown, ctx: HandlerContext, noPaths: string | null): Promise<SettledAdd> {
   const actor = ctx.requireActor()
   const body = record(req)
-  if (Object.prototype.hasOwnProperty.call(body, 'paths')) throw invalid(noPaths, 'paths')
+  if (noPaths !== null && Object.prototype.hasOwnProperty.call(body, 'paths')) throw invalid(noPaths, 'paths')
   const clientId = clientIdOf(req)
   assertClientAccess(ctx.db, actor, clientId)
   // Sealed from the start (08 §5.5): the files go straight into the encrypted store, so no place has to be ready and no sub-folder can be named.
@@ -220,6 +223,14 @@ async function settledAdd(req: unknown, ctx: HandlerContext, noPaths: string): P
   // An add of no files settles what is left that would refuse the request: the category, the sub-folder, the client's folder.
   await add([])
   return { clientId, sealed, add }
+}
+
+/** The paths the bridge read from the files dropped on a screen: whole paths, at most as many as one add takes, each once. What is at each is looked at by the add. */
+function droppedPaths(value: unknown): string[] {
+  if (!Array.isArray(value) || value.length === 0) throw invalid('Drop at least one file.', 'paths')
+  if (value.length > MOST_FILES_ADDED) throw invalid(TOO_MANY_FILES, 'paths')
+  if (!value.every((path) => typeof path === 'string' && isAbsolute(path) && !path.includes('\0'))) throw invalid('Each dropped file is named by its whole path.', 'paths')
+  return [...new Set(value as string[])]
 }
 
 /** What opening and showing need. The place is asked for only when a file in a folder is to be reached, and the documents store only for a sealed file. */
@@ -489,6 +500,13 @@ export function registerFilesHandlers(): void {
     const held = await readClipboardForFiling()
     if (held === null) throw invalid('There is nothing on the clipboard that can be filed.', 'clipboard')
     return held.kind === 'file' ? add([held.path]) : withPastedPicture(held.png, pastedPictureName(ctx.now()), (path) => add([path]))
+  })
+
+  handle('files.addDropped', async (req, ctx): Promise<AddFilesResult> => {
+    requireClientFolders()
+    const paths = droppedPaths(record(req).paths)
+    const { add } = await settledAdd(req, ctx, null)
+    return add(paths)
   })
 
   handle('files.open', async (req, ctx): Promise<OpenFileResult> => {
