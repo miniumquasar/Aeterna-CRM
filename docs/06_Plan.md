@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `feat/files-tab`, from the integration branch at `20ddb92`; the app's code is as at `ba4cf07` · **Last recorded pass:** 380, on `f1afb21` (the Licence Desk's Windows program built on Linux; the last full check is 379, on `f7d6164`; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `feat/files-tab`, from the integration branch at `20ddb92`; the app's code is as at `d397d1d` · **Last recorded pass:** 380, on `f1afb21` (the Licence Desk's Windows program built on Linux; the last full check is 379, on `f7d6164`; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
@@ -45,8 +45,8 @@
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 139 of 139 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 331 of 339 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A, 9B and 9D now (OD-113), 9G, the Mac app, now (OD-132), the later blocks when the owner says yes; *(13 Dec 2026, OD-144)* 9G's P9.61 to P9.68c were built and ticked on `chore/merge-9g`, which never merges here; 9G's Close, P9.69 and every later Mac task are done in Aeterna-CRM-MAC. *(pass 365, F1)* Was: "9G and every later Mac task are built in Aeterna-CRM-MAC" | 73 of 101 done |
-| 11 | Client files, messages and onboarding (the owner's approval of 25 Dec 2026, OD-146; `08_Client_Files_Messages_Onboarding.md`): block 11A, clear the way; then client folders and tags (11B, filed 25 Dec 2026 by P11.6), enquiries and the review list (11C), email in and out (11D), group reminders by email (11E), the WhatsApp link after its trial (11F), onboarding (11G), proposals and letters (11H) and Microsoft 365 mailboxes (11I), each block filed by its own design task | 119 of 153 done |
-| **All** | | **1715 of 1788 done** |
+| 11 | Client files, messages and onboarding (the owner's approval of 25 Dec 2026, OD-146; `08_Client_Files_Messages_Onboarding.md`): block 11A, clear the way; then client folders and tags (11B, filed 25 Dec 2026 by P11.6), enquiries and the review list (11C), email in and out (11D), group reminders by email (11E), the WhatsApp link after its trial (11F), onboarding (11G), proposals and letters (11H) and Microsoft 365 mailboxes (11I), each block filed by its own design task | 120 of 153 done |
+| **All** | | **1716 of 1788 done** |
 | Build order | The owner's actions A1–A26 and the stage steps S2.1–S7.3 and S11.1 (*Build order*). *(25 Dec 2026, OD-146)* Was: "A1–A20", 16 of 44. *(25 Dec 2026, P11.6)* Was: "A1–A25 and the stage steps S2.1–S7.3", 16 of 49. *(28 Dec 2026, A25)* Was: 16 of 51 | 17 of 51 done |
 
 ---
@@ -277,7 +277,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 521 (516 done) | Stage 5 done | S6.5 |
 | **7. Income Tax live** | HMRC's approval after SDST's answer, the production scope, a release and a reconnect; shadow mode and the pilot | 2 | SDST confirms (A4 a) | S7.3 |
 | **8. Later** | 07's C12: Income Tax filing, the Assist APIs, the Self Assessment account, each after its own design pass (parked list) | — | HMRC availability; owner decisions | — |
-| **11. Phase 11: client files, messages and onboarding** | The owner's approval of 25 Dec 2026 (OD-146; `08_Client_Files_Messages_Onboarding.md`). Block 11A clears the way: the decisions, the unzipper override (OD-134 as changed), what else the audits report, the plan tools, the Close of `fix/key-and-temp-store` and block 11B's design. Then blocks 11B to 11I in 08 §11's order, each filed by its own design task and switched on by its own task. *(25 Dec 2026, P11.6)* Block 11B, client folders and tags, is filed: P11.7 to P11.72, on twelve branches | 153 (119 done) | Now (the owner's approval of 25 Dec 2026, OD-146) | Each block's switch-on task and its Installer pass (A21 to A26). For block 11B: P11.71, after A21 and A26 |
+| **11. Phase 11: client files, messages and onboarding** | The owner's approval of 25 Dec 2026 (OD-146; `08_Client_Files_Messages_Onboarding.md`). Block 11A clears the way: the decisions, the unzipper override (OD-134 as changed), what else the audits report, the plan tools, the Close of `fix/key-and-temp-store` and block 11B's design. Then blocks 11B to 11I in 08 §11's order, each filed by its own design task and switched on by its own task. *(25 Dec 2026, P11.6)* Block 11B, client folders and tags, is filed: P11.7 to P11.72, on twelve branches | 153 (120 done) | Now (the owner's approval of 25 Dec 2026, OD-146) | Each block's switch-on task and its Installer pass (A21 to A26). For block 11B: P11.71, after A21 and A26 |
 
 ### The order in full
 
@@ -19302,7 +19302,7 @@ What only real PCs can show is listed by P11.68 and checked by the owner as A26,
   - Documents in the same commit: `02_AppFlow.md` §13.12, `03_UI_Spec.md` §7.6
   - Note: *(29 Dec 2026)* Built: `src/renderer/src/screens/files/useMoveDialog.ts` (which files can move, the folder or the other client and its folders, one `files.move`, and what it came to), `MoveDialogView.tsx` and `MoveDialog.tsx` (the container). As built: only files that are in the client's folder are sent; a sealed and a missing file are listed first with why; the folder has no choice standing until one is made; when everything moved under its own name a toast says so and the dialog closes, and otherwise the dialog shows the count, the files that stayed with the main process's own reason and the files that took a number. No test draws it yet: P11.53b opens it from the bar and P11.53c tests it. Looked at in the built app with client folders switched on (a scratch run): three files ticked, one of them sealed, moved to the folder one of them was already in: "1 of 2 files moved to Tax returns", and "The file is already in that sub-folder." under the other. ui-consistency: the pieces and the words are the file dialog's (P11.50), which sits beside it; checked by its author. `02_AppFlow.md` §13.12 and `03_UI_Spec.md` §7.6 say what is built. Gates on ba4cf07: typecheck and lint pass; `tests/repo` and the presenter ratchet pass; the *Full check* is the branch's, at its merge.
 
-- [ ] P11.53b Open the move dialog from the bar, and test it
+- [x] P11.53b Open the move dialog from the bar, and test it — d397d1d
   - Why: Split from P11.53a under plan rule 2.
   - Files: `src/renderer/src/screens/files/ClientFilesTab.tsx`, `src/renderer/src/screens/files/useClientFilesTab.ts`, `src/renderer/src/screens/files/ClientFilesTabView.tsx`
   - Depends on: P11.53a
@@ -19310,6 +19310,7 @@ What only real PCs can show is listed by P11.68 and checked by the owner as A26,
   - Verify: `npm run gate`; `npm test -- tests/renderer/files`; when a screen changed, `npx electron-vite build` and `AETERNA_CLIENT_FOLDERS=1 npm run smoke`, with a look at the new screenshots
   - Branch: `feat/files-tab`
   - Commit: `feat(files): open the move dialog from the bar`
+  - Note: *(29 Dec 2026)* Built: `src/renderer/src/screens/files/useClientFilesTab.ts` (`moving`, `move(files)`, `closeMoving`), `ClientFilesTabView.tsx` (**Move…** on the bar, after **Tags…**) and `ClientFilesTab.tsx` (the move dialog in the view's dialog slot, after the file dialog and the picker). P11.53c tests it. The files tests still pass (7 files, 160 cases). Gates on d397d1d: typecheck and lint pass, and the commit's hook ran the related tests; `npx electron-vite build` passes; the *Full check* is the branch's, at its merge.
 
 - [ ] P11.53c Test the move dialog from the bar
   - Why: Split from P11.53b under plan rule 2: the hook, the view and the container are that task's three code files.
