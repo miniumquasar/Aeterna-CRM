@@ -589,7 +589,7 @@ There are 21 main → renderer events, declared in `ApiEvents` and `EVENT_NAMES`
 
 ### 5.7 Renderer access (`src/renderer/src/lib/api.ts`)
 
-`invoke` and `call`; `useApiQuery` and `useApiMutation` on @tanstack/react-query, with query keys `[channel, req ?? null]`. A refused call becomes an `ApiCallError` carrying `code` and `field`. When `window.aeterna` is absent, calls go to `demo/backend.ts`, which answers `unavailable`.
+`invoke` and `call`; `useApiQuery` and `useApiMutation` on @tanstack/react-query, with query keys `[channel, req ?? null]`. A refused call becomes an `ApiCallError` carrying `code` and `field`. When `window.aeterna` is absent, calls go to `demo/backend.ts`, which answers `unavailable`. `useAddDropped()` (P11.61b) is `useApiMutation()` for files dropped on a screen, and the one way a screen reaches the bridge's `addDropped` (§5.6): it hands on the `File`s and where they go, and no path is on the page.
 
 `src/renderer/src/lib/switches.ts` (P11.8c) gives the page the Phase 11 switches: `currentSwitches()` is the bridge's `info.switches` (§5.6), read through `appInfo()`, so `lib/api.ts` stays the one file that touches `window.aeterna`. Where no bridge carries them (the browser preview, a test's stand-in) it is the constant `FILES_AND_MESSAGES`. Under Node, where there is no window at all, `AETERNA_CLIENT_FOLDERS=1` turns client folders on, so that the smoke test's own import of the registries (`e2e/smoke.mjs`) agrees with the app it drives; a page never reads the environment. Nothing runs when the module is loaded. No registry reads it yet: the Settings section (P11.16) and the Files tab (P11.49) are the first.
 

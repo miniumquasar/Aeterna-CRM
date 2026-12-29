@@ -80,7 +80,13 @@ export function ClientFilesTabView(p: ClientFilesTabViewProps): JSX.Element {
   const { files, totalBytes, notice, folderPath, targets, target, setTarget, addFiles, adding, openFile, showInFolder, canOpenFolder, openFolder, openingFolder, dialog } = p
   const columns = fileColumns({ showInFolder, edit: p.edit, tag: p.tag, seal: p.seal, unseal: p.unseal, canUnseal: p.canUnseal, forget: p.forget, canForget: p.canForget })
   return (
-    <div className="flex flex-col gap-[var(--gap-section)]">
+    <div className="relative flex flex-col gap-[var(--gap-section)]" data-files-tab {...p.dropArea}>
+      {p.dropWords !== null && (
+        // Over the whole tab, and never in the way of what is under the pointer; the words sit on its top edge, and stay in sight while the page scrolls.
+        <div className="pointer-events-none absolute -inset-2 z-20 rounded-2xl border-2 border-dashed border-accent-text bg-accent-soft" data-testid="files-drop-area">
+          <p className="glass-raised sticky top-4 mx-auto -mt-5 w-fit rounded-xl px-4 py-2.5 text-sm font-semibold text-fg shadow-lg">{p.dropWords}</p>
+        </div>
+      )}
       {notice && <FilesNoticeBanner notice={notice} openSettings={p.openSettings} tryAgain={p.tryAgain} trying={p.trying} makeFolder={p.makeFolder} makingFolder={p.makingFolder} />}
       {p.alreadyFiled.length > 0 && (
         <Banner
@@ -137,7 +143,7 @@ export function ClientFilesTabView(p: ClientFilesTabViewProps): JSX.Element {
             ) : (
               <div className="flex flex-col gap-5">
                 {p.groups.map((group) => (
-                  <section key={group.key} aria-label={group.title || undefined}>
+                  <section key={group.key} aria-label={group.title || undefined} data-group={group.key}>
                     {group.title && (
                       <h4 className="mb-1 text-[13px] font-semibold text-fg">
                         {group.title} <span className="font-normal text-fg-muted">· {plural(group.files.length, 'file')}</span>

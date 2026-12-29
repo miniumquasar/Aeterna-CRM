@@ -9,12 +9,19 @@
  * toast says what was added, a warning names each file that wasn't, with
  * why, and the files whose content was filed already are kept for a notice.
  *
+ * Files dropped on the tab (useAddDropped()): added to the sub-folder of the
+ * row or the group they are dropped on, else where new files go; sealed
+ * wherever they are dropped when that is what is chosen. While they are
+ * dragged over the tab, `dropWords` says where they would go. The tab reads
+ * no path: it hands the files to the bridge.
+ *
  *   const adding = useAddingFiles(clientId, q.data)
  */
-import { useState } from 'react'
+import { useState, type DragEvent } from 'react'
 import type { AddFilesResult, AlreadyFiled, ClientFiles } from '@shared/contracts/files'
 import type { Channel } from '@shared/ipc/contract'
-import { useApiMutation } from '@renderer/lib/api'
+import { useReadOnly } from '@renderer/components/licence/useLicence'
+import { useAddDropped, useApiMutation, type ApiCallError } from '@renderer/lib/api'
 import { plural } from '@renderer/lib/format'
 import { toast } from '@renderer/stores/toast'
 
@@ -45,7 +52,16 @@ export interface AddingFiles {
   setTarget: (value: string) => void
   /** The main process shows the file dialog and copies what is chosen to `target`. */
   addFiles: () => void
+  /** True while files chosen or dropped are being added. */
   adding: boolean
+  /** Where what is being dragged over the tab would go, in words; null while nothing is. */
+  dropWords: string | null
+  /** What the tab's outermost element hears of files dragged over it. */
+  dropArea: {
+    onDragOver: (e: DragEvent<HTMLElement>) => void
+    onDragLeave: (e: DragEvent<HTMLElement>) => void
+    onDrop: (e: DragEvent<HTMLElement>) => void
+  }
   /** The files of the last add whose content was filed already; empty when there were none, or once the notice is put away. */
   alreadyFiled: AlreadyFiledNote[]
   dismissAlreadyFiled: () => void
@@ -66,6 +82,12 @@ export function alreadyFiledInWords(already: AlreadyFiled): string {
   return `Already filed ${listed([hereWords, elsewhere, others])}`
 }
 
+/** Whether this is a text box, which takes the text dragged into it itself. */
+const isTextBox = (at: EventTarget): boolean => at instanceof Element && at.closest('input, textarea') !== null
+/** Where new files go, as a request says it. */
+const asRequest = (clientId: number, to: string): { clientId: number; sealAs: 'identity' } | { clientId: number; subFolder: string } =>
+  to === SEALED_IDENTITY ? { clientId, sealAs: 'identity' } : { clientId, subFolder: to.slice(FOLDER.length) }
+
 /** Adding files to this client's folder; `list` is what `files.list` answered, once it has. */
 export function useAddingFiles(clientId: number, list: ClientFiles | undefined): AddingFiles {
   const [chosen, setChosen] = useState<string | null>(null)
@@ -78,25 +100,61 @@ export function useAddingFiles(clientId: number, list: ClientFiles | undefined):
   const target = chosen !== null && targets.some((t) => t.value === chosen) ? chosen : general.value
 
   /** Says what an add came to. */
-  const told = (r: AddFilesResult): void => {
+  const told = (r: AddFilesResult, clientId: number): void => {
     if (r.cancelled) return
     if (r.added.length) toast.success(plural(r.added.length, 'file') + ' added', { description: r.added.map((x) => x.fileName).join(', ') })
     setFiled({ clientId, notes: r.added.flatMap((x) => (x.already ? [{ id: x.id, name: x.fileName, words: alreadyFiledInWords(x.already) }] : [])) })
     for (const s of r.skipped) toast.warning(`${s.name} wasn’t added`, { description: s.reason })
   }
 
+  const notAdded = (err: ApiCallError): void => void toast.error('The files couldn’t be added', { description: err.message })
   const addFiles = (): void =>
-    add.mutate(target === SEALED_IDENTITY ? { clientId, sealAs: 'identity' } : { clientId, subFolder: target.slice(FOLDER.length) }, {
-      onSuccess: told,
-      onError: (err) => toast.error('The files couldn’t be added', { description: err.message })
-    })
+    add.mutate(asRequest(clientId, target), { onSuccess: (r) => told(r, clientId), onError: notAdded })
+
+  // Files dropped on the tab.
+  const { readOnly } = useReadOnly()
+  const drop = useAddDropped({ invalidates: FILES_QUERIES, onSuccess: (r, sent) => told(r, sent.req.clientId), onError: notAdded })
+  /** Where a drop would go now; null while nothing is dragged over the tab. */
+  const [over, setOver] = useState<string | null>(null)
+  /** Where a drop at this point goes: the sub-folder of the row under the pointer, or of the group. A choice to seal stands wherever that is. */
+  const targetAt = (at: EventTarget): string => {
+    if (target === SEALED_IDENTITY || !(at instanceof Element)) return target
+    const row = at.closest('[data-row-key]')
+    const file = row ? list?.files.find((f) => String(f.id) === row.getAttribute('data-row-key')) : undefined
+    const named = file ? FOLDER + (file.subFolder ?? '') : at.closest('[data-group]')?.getAttribute('data-group')
+    return targets.some((t) => t.value === named) && named ? named : target
+  }
+  const dropArea: AddingFiles['dropArea'] = {
+    onDragOver: (e) => {
+      // A dialog of the tab's is drawn elsewhere on the page, though its events pass through here.
+      if (!e.currentTarget.contains(e.target as Node)) return
+      if (isTextBox(e.target) && !e.dataTransfer.types.includes('Files')) return
+      e.preventDefault()
+      e.dataTransfer.dropEffect = readOnly ? 'none' : 'copy'
+      setOver(targetAt(e.target))
+    },
+    onDragLeave: (e) => {
+      if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(null)
+    },
+    onDrop: (e) => {
+      setOver(null)
+      if (!e.currentTarget.contains(e.target as Node) || (isTextBox(e.target) && !e.dataTransfer.types.includes('Files'))) return
+      e.preventDefault()
+      const dropped = [...e.dataTransfer.files]
+      if (dropped.length) drop.mutate({ req: asRequest(clientId, targetAt(e.target)), files: dropped })
+      else toast.warning('Nothing was added', { description: 'Only files can be added. Drop them from File Explorer or Finder.' })
+    }
+  }
+  const overLabel = targets.find((t) => t.value === over)?.label
 
   return {
     targets,
     target,
     setTarget: setChosen,
     addFiles,
-    adding: add.isPending,
+    adding: add.isPending || drop.isPending,
+    dropWords: over === null ? null : readOnly ? 'Nothing can be changed while AETERNA CRM is read-only' : over === SEALED_IDENTITY ? 'Drop to add sealed, as an identity document' : `Drop to add to ${overLabel ?? target}`,
+    dropArea,
     alreadyFiled: filed.clientId === clientId ? filed.notes : [],
     dismissAlreadyFiled: () => setFiled({ clientId, notes: [] })
   }
