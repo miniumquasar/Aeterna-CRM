@@ -37,7 +37,7 @@ import { recordChange, type SystemActor } from '../access/audit'
 import type { Db } from '../db/connection'
 import { keyFingerprint } from '../security/recovery-sheet'
 import { renameWithRetry } from '../system/atomic-write'
-import { forgetGoneFiles, HELD_IN_WORDS, keepClientFolders, type ClientFoldersSource } from './client-folders'
+import { forgetGoneFiles, HELD_IN_WORDS, heldColumns, keepClientFolders, type ClientFoldersSource } from './client-folders'
 import { backupKeys, type BackupKeys } from './crypto'
 import { countsIn, migrationsIn, openCopy, snapshotDatabase } from './database-copy'
 import { auditHeadIn, headerIsGenuine, readBackupHeader, sealIndex, writeBackupFile, type BackupHeader, type BackupIndex, type IndexEntry } from './file'
@@ -236,8 +236,9 @@ export async function makeBackup(src: BackupSource, store: string, opts: MakeBac
         src.db
           .prepare(
             `INSERT INTO backups (file_name, file_path, folder, kind, bytes, key_fingerprint, app_version, schema_version,
-               clients, documents, documents_bytes, documents_missing, new_documents, note, made_by, created_at, updated_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+               clients, documents, documents_bytes, documents_missing, new_documents, client_folders, client_files, client_files_bytes, client_files_missing,
+               note, made_by, created_at, updated_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
           )
           .run(
             fileName,
@@ -253,6 +254,7 @@ export async function makeBackup(src: BackupSource, store: string, opts: MakeBac
             header.documents.bytes,
             header.documents.missing,
             newDocuments,
+            ...heldColumns(header.clientFolders),
             opts.note,
             user?.id ?? null,
             now.toISOString(),

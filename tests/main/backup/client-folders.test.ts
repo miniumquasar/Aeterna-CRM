@@ -247,6 +247,25 @@ describe('the client folders in a backup', () => {
   })
 })
 
+describe('the list of backups', () => {
+  const COLUMNS = 'client_folders, client_files, client_files_bytes, client_files_missing'
+
+  it('says of each what it holds of them', async () => {
+    const p = practice()
+    const place = madePlace({ [LETTER]: 'the letter', [RETURN]: 'the return' })
+    const store = scratch()
+    const list = async () => ({ files: [LETTER, RETURN, COPY].map((rel) => fileAt(rel, 10)), unread: 3 })
+    const sources = [undefined, async () => ({ state: 'none' as const }), async () => ({ state: 'unreachable' as const }), place.source({ list })]
+    for (const [day, source] of sources.entries()) await backUp(p, store, source, undefined, new Date(Date.UTC(2026, 11, 20 + day, 9)))
+    expect(p.db.prepare(`SELECT ${COLUMNS} FROM backups ORDER BY id`).raw().all()).toEqual([
+      ['none', 0, 0, 0],
+      ['none', 0, 0, 0],
+      ['unreachable', 0, 0, 0],
+      ['included', 2, 20, 4]
+    ])
+  })
+})
+
 describe('a backup that can’t have the client folders', () => {
   const heldBy = async (clientFolders: (() => Promise<ClientFoldersSource>) | undefined, store = scratch()): Promise<{ header: unknown; list: unknown; audited: unknown }> => {
     const p = practice()

@@ -68,6 +68,9 @@ export const HELD_IN_WORDS: Record<ClientFoldersHeld['state'], string> = {
   no_room: 'no room for them, so not in the backup'
 }
 
+/** The four columns of `backups` that say it (migration 0303), in their order. A backup that says nothing of them holds none. */
+export const heldColumns = (held: ClientFoldersHeld | undefined): [string, number, number, number] => (held ? [held.state, held.stored, held.bytes, held.missing] : ['none', 0, 0, 0])
+
 /** The room always left on the backup folder's drive. */
 export const ROOM_LEFT = 2 * 1024 ** 3
 /** How long one file may take before its place is taken to have gone: this, and a second for each MiB. */
