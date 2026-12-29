@@ -224,7 +224,7 @@ describe('the Files tab', () => {
     installBridge(table({ 'files.list': () => ok(clientFiles()) }))
     renderWithApp(<ClientFilesTab clientId={CLIENT} />)
     expect(await screen.findByText('No files yet')).toBeTruthy()
-    expect(screen.getByText(/the next scan lists them here/)).toBeTruthy()
+    expect(screen.getByText(/drop them here or paste them/)).toBeTruthy()
     expect(screen.queryByRole('table')).toBeNull()
     expect(button('Add files')).toBeTruthy()
   })
@@ -262,6 +262,8 @@ describe('the Files tab', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Add files' }).getAttribute('aria-disabled')).toBe('true'))
     const user = userEvent.setup()
     await user.click(screen.getByRole('button', { name: 'Add files' }))
+    // Its words are hidden in a narrow window, where the icon alone is shown: the name is on the button itself.
+    expect(screen.getByRole('button', { name: 'Open the folder' }).getAttribute('aria-label')).toBe('Open the folder')
     await user.click(screen.getByRole('button', { name: 'Open the folder' }))
     await waitFor(() => expect(callsTo(bridge, 'files.openFolder')).toHaveLength(1))
     expect(callsTo(bridge, 'files.add')).toEqual([])

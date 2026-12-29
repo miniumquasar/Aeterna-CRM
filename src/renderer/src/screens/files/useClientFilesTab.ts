@@ -6,14 +6,12 @@
  *
  * It holds `files.list` (what the index has for the client, and where the
  * place and the client's folder stand on this PC) and `fileTags.list` (the
- * practice's tags, to draw each file's by name), where new files go, and the
- * tab's actions: `files.add` (the main process shows the file dialog and
- * copies what is chosen into the sub-folder, or adds it sealed as an
- * identity document; a toast says what was added, and a warning names each
- * file that wasn't, with why), `files.open` (in its own program, where it
- * is; a sealed file as a read-only copy) and `files.show`, both through
- * useFileOpening(), `files.openFolder` and `files.makeFolder`. It also holds the file the file dialog is open on
- * (FileDialog, from its own hook).
+ * practice's tags, to draw each file's by name), and the tab's actions:
+ * adding files (useAddingFiles(): where new files go, and the ways to add
+ * them), `files.open` (in its own program, where it is; a sealed file as a
+ * read-only copy) and `files.show`, both through useFileOpening(),
+ * `files.openFolder` and `files.makeFolder`. It also holds the file the file
+ * dialog is open on (FileDialog, from its own hook).
  *
  * A screen never sends a path: every call names the client or a file by its
  * record. Every action that changes the list invalidates FILES_QUERIES.
@@ -27,22 +25,20 @@
  */
 import { useCallback, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import type { AlreadyFiled, ClientFile, FileElsewhere, FileTag, FileTagSummary, SameContent } from '@shared/contracts/files'
+import type { ClientFile, FileElsewhere, FileTag, FileTagSummary, SameContent } from '@shared/contracts/files'
 import { roleAtLeast } from '@shared/domain/roles'
-import type { Channel } from '@shared/ipc/contract'
 import type { RowKey, SortState } from '@renderer/components/ui'
 import { apiQueryKey, useApiMutation, useApiQuery, type ApiCallError } from '@renderer/lib/api'
-import { plural } from '@renderer/lib/format'
 import { navigate } from '@renderer/stores/router'
 import { useConfirm } from '@renderer/stores/confirm'
 import { useActor } from '@renderer/stores/session'
 import { toast } from '@renderer/stores/toast'
 import { FILE_GROUPING_LABELS, FILE_GROUPINGS, filterFiles, groupFiles, sortFiles, type FileGroup, type FileGrouping } from './filesState'
+import { alreadyFiledInWords, FILES_QUERIES, listed, placeOf, useAddingFiles, type AddingFiles } from './useAddingFiles'
 import { useFileOpening } from './useFileOpening'
 import { useLiveFiles } from './useLiveFiles'
 
-/** What a change to a client's files makes stale: the lists of files and of tags, and the stored documents a sealed file is. */
-export const FILES_QUERIES: readonly Channel[] = ['files.list', 'fileTags.list', 'documents.list']
+export { alreadyFiledInWords, FILES_QUERIES }
 
 /** A file as the tab draws it: its record, with the tags it carries by name. */
 export interface FileRow extends ClientFile {
@@ -50,13 +46,6 @@ export interface FileRow extends ClientFile {
   tagList: FileTagSummary[]
   /** Where else the same content is filed, in words, as far as this person may be told; null, or left out, when it is filed nowhere else. */
   sameAs?: string | null
-}
-
-/** A file just added whose content was filed already, with where, in words. */
-export interface AlreadyFiledNote {
-  id: number
-  name: string
-  words: string
 }
 
 /**
@@ -72,17 +61,7 @@ export type FilesNotice =
   | { kind: 'not_made' }
   | { kind: 'missing'; folderName: string }
 
-/** Where new files go, as the tab's list offers it. */
-export interface AddTarget {
-  value: string
-  label: string
-}
-
-/** The list's entry that adds a file sealed, as an identity document, with no plain copy in the folder. */
-export const SEALED_IDENTITY = 'sealed:identity'
-const FOLDER = 'folder:'
-
-export interface ClientFilesTabReady {
+export interface ClientFilesTabReady extends AddingFiles {
   state: 'ready'
   /** Every file the index holds for the client, in the order of their places. */
   files: FileRow[]
@@ -91,12 +70,6 @@ export interface ClientFilesTabReady {
   notice: FilesNotice | null
   /** The client's folder on this PC, for display; null while it isn't there to show. */
   folderPath: string | null
-  targets: readonly AddTarget[]
-  target: string
-  setTarget: (value: string) => void
-  /** The main process shows the file dialog and copies what is chosen to `target`. */
-  addFiles: () => void
-  adding: boolean
   /** Opens a file in its own program, or shows it in its folder when its type isn't one that opens from here. */
   openFile: (file: FileRow) => void
   showInFolder: (file: FileRow) => void
@@ -133,9 +106,6 @@ export interface ClientFilesTabReady {
   untickAll: () => void
   /** The files the search leaves that are missing from the folder, in name order: listed last, under their own heading, whatever the grouping. */
   missing: FileRow[]
-  /** The files of the last add whose content was filed already; empty when there were none, or once the notice is put away. */
-  alreadyFiled: AlreadyFiledNote[]
-  dismissAlreadyFiled: () => void
   /** True for a partner, who may forget a missing file's record. */
   canForget: boolean
   /** Asks first; then the record and its tags go, and no file is deleted. */
@@ -167,8 +137,6 @@ export type ClientFilesTabState = { state: 'loading' } | { state: 'error'; error
 
 const NO_TICKS: ReadonlySet<RowKey> = new Set()
 
-/** Where a file lies, after its name: its sub-folder, or the top of the client's folder. */
-const placeOf = (subFolder: string | null): string => subFolder ?? 'the top of the folder'
 const under = (elsewhere: readonly FileElsewhere[]): string => elsewhere.map((file) => `${file.fileName} under ${file.client.name}`).join(', ')
 /** Files under clients that are not named: those past the first ten, and those under clients the person may not see. */
 function unnamed(count: number, alone: boolean): string {
@@ -176,7 +144,6 @@ function unnamed(count: number, alone: boolean): string {
   if (alone) return count === 1 ? 'a file under another client' : `${count} files under other clients`
   return count === 1 ? 'one more under another client' : `${count} more under other clients`
 }
-const listed = (parts: readonly string[]): string => parts.filter(Boolean).join('; ')
 
 /** Where else a file's content is filed, in words: the client's other files that hold it, then other clients', never naming one the person may not see. */
 export function sameContentInWords(file: ClientFile, same: SameContent, files: readonly ClientFile[]): string | null {
@@ -187,15 +154,6 @@ export function sameContentInWords(file: ClientFile, same: SameContent, files: r
   return `Same content as ${listed([named, under(same.elsewhere), unnamed(more, !named && !same.elsewhere.length)])}`
 }
 
-/** Where an added file's content was filed already, in words, never naming a client the person may not see. */
-export function alreadyFiledInWords(already: AlreadyFiled): string {
-  const here = already.here.map((file) => `${file.fileName} (${placeOf(file.subFolder)})`).join(', ')
-  const more = already.elsewhereMore + already.hidden
-  const hereWords = here ? `here as ${here}${already.hereMore ? ` and ${already.hereMore} more` : ''}` : ''
-  const elsewhere = already.elsewhere.length ? `under ${already.elsewhere.map((file) => `${file.client.name} as ${file.fileName}`).join(', ')}` : ''
-  const others = more ? (here || elsewhere ? (more === 1 ? 'under one more client' : `under ${more} more clients`) : more === 1 ? 'under another client' : `under ${more} other clients`) : ''
-  return `Already filed ${listed([hereWords, elsewhere, others])}`
-}
 const GROUPINGS = FILE_GROUPINGS.map((value) => ({ value, label: FILE_GROUPING_LABELS[value] }))
 
 /** The tree of tags as a table by id, in the list's own order. */
@@ -222,15 +180,12 @@ export function useClientFilesTab(clientId: number): ClientFilesTabState {
   useLiveFiles(readAgain, (clientIds) => clientIds === null || clientIds.includes(clientId))
   const q = useApiQuery('files.list', { clientId })
   const tags = useApiQuery('fileTags.list', undefined)
-  const [chosen, setChosen] = useState<string | null>(null)
   const [editing, setEditing] = useState<FileRow | null>(null)
   const [search, setSearch] = useState('')
   const [grouping, setGrouping] = useState<FileGrouping>('none')
   const [sort, setSort] = useState<SortState | null>(null)
   /** The ticks, with the client they are for: another client's are no ticks here. */
   const [ticks, setTicks] = useState<{ clientId: number; ids: ReadonlySet<RowKey> }>({ clientId, ids: NO_TICKS })
-  /** The last add's files whose content was filed already, with the client they were added to. */
-  const [filed, setFiled] = useState<{ clientId: number; notes: AlreadyFiledNote[] }>({ clientId, notes: [] })
   const confirm = useConfirm()
   const forgetFile = useApiMutation('files.forget', { invalidates: FILES_QUERIES })
   /** The files the tag picker is open on, by id: the picker reads them from the list, so a tag put on meanwhile is seen. */
@@ -238,7 +193,7 @@ export function useClientFilesTab(clientId: number): ClientFilesTabState {
   /** The files the move dialog is open on: as they were when it opened, so what it says afterwards is about the files it was asked to move. */
   const [moving, setMoving] = useState<FileRow[] | null>(null)
   const [sealing, setSealing] = useState<{ mode: 'seal' | 'unseal'; files: FileRow[] } | null>(null)
-  const add = useApiMutation('files.add', { invalidates: FILES_QUERIES })
+  const adding = useAddingFiles(clientId, q.data)
   const opening = useFileOpening()
   const folder = useApiMutation('files.openFolder')
   const make = useApiMutation('files.makeFolder', { invalidates: FILES_QUERIES })
@@ -274,10 +229,6 @@ export function useClientFilesTab(clientId: number): ClientFilesTabState {
   const stillListed = taggingIds === null ? [] : files.filter((file) => taggingIds.includes(file.id))
   const tagging = stillListed.length ? stillListed : null
 
-  const targets: AddTarget[] = [...d.subFolders.map((name) => ({ value: FOLDER + name, label: name })), { value: SEALED_IDENTITY, label: 'Identity document (sealed)' }]
-  const general = targets.find((t) => t.value === `${FOLDER}General`) ?? targets[0]
-  const target = chosen !== null && targets.some((t) => t.value === chosen) ? chosen : general.value
-
   const manager = roleAtLeast(role, 'manager')
   const made = d.folder?.state === 'made'
   const notice: FilesNotice | null =
@@ -295,16 +246,6 @@ export function useClientFilesTab(clientId: number): ClientFilesTabState {
                 ? null
                 : { kind: 'not_made' }
 
-  const addFiles = (): void =>
-    add.mutate(target === SEALED_IDENTITY ? { clientId, sealAs: 'identity' } : { clientId, subFolder: target.slice(FOLDER.length) }, {
-      onSuccess: (r) => {
-        if (r.cancelled) return
-        if (r.added.length) toast.success(plural(r.added.length, 'file') + ' added', { description: r.added.map((x) => x.fileName).join(', ') })
-        setFiled({ clientId, notes: r.added.flatMap((x) => (x.already ? [{ id: x.id, name: x.fileName, words: alreadyFiledInWords(x.already) }] : [])) })
-        for (const s of r.skipped) toast.warning(`${s.name} wasn’t added`, { description: s.reason })
-      },
-      onError: (err) => toast.error('The files couldn’t be added', { description: err.message })
-    })
   const forget = async (file: FileRow): Promise<void> => {
     if (!(await confirm({ title: `Forget “${file.fileName}”?`, body: 'Its record and its tags go. No file is deleted.', confirmLabel: 'Forget it', tone: 'danger' }))) return
     forgetFile.mutate({ id: file.id }, { onSuccess: () => toast.success('Record forgotten', { description: file.fileName }), onError: (err) => toast.error(`${file.fileName} couldn’t be forgotten`, { description: err.message }) })
@@ -312,15 +253,11 @@ export function useClientFilesTab(clientId: number): ClientFilesTabState {
 
   return {
     state: 'ready',
+    ...adding,
     files,
     totalBytes: d.files.reduce((sum, file) => (file.state === 'missing' ? sum : sum + file.sizeBytes), 0),
     notice,
     folderPath: d.folder?.path ?? null,
-    targets,
-    target,
-    setTarget: setChosen,
-    addFiles,
-    adding: add.isPending,
     openFile: opening.openFile,
     showInFolder: opening.showInFolder,
     canOpenFolder: d.location === 'ready' && made,
@@ -345,8 +282,6 @@ export function useClientFilesTab(clientId: number): ClientFilesTabState {
     groups,
     shown: left.length,
     missing,
-    alreadyFiled: filed.clientId === clientId ? filed.notes : [],
-    dismissAlreadyFiled: () => setFiled({ clientId, notes: [] }),
     canForget: d.can.forget,
     forget: (file) => void forget(file),
     ticked,

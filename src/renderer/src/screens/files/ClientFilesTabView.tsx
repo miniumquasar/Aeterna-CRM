@@ -11,7 +11,7 @@
  * useClientFilesTab(). Owned by the files domain.
  */
 import type { ReactNode } from 'react'
-import { Copy, Eraser, ExternalLink, FileSearch, FileText, FolderInput, FolderOpen, FolderPlus, Lock, LockOpen, Pencil, Tags, X } from 'lucide-react'
+import { ClipboardPaste, Copy, Eraser, ExternalLink, FileSearch, FileText, FolderInput, FolderOpen, FolderPlus, Lock, LockOpen, Pencil, Tags, X } from 'lucide-react'
 import { WriteButton } from '@renderer/components/licence/WriteButton'
 import { Banner } from '@renderer/components/system/Banner'
 import { formatBytes } from '@renderer/components/system/format'
@@ -25,8 +25,8 @@ import type { ClientFilesTabReady, FileRow } from './useClientFilesTab'
 const MISSING_FROM_FOLDER = 'Missing from the folder'
 
 const NO_FILES =
-  'Add the engagement letter, signed accounts and anything else worth keeping, or put files in the client’s folder with File Explorer or Finder: ' +
-  'the next scan lists them here. An identity document is added sealed, so it stays encrypted in the app.'
+  'Add the engagement letter, signed accounts and anything else worth keeping: choose files, drop them here or paste them. ' +
+  'Files put in the client’s folder with File Explorer or Finder are listed at the next scan. An identity document is added sealed, so it stays encrypted in the app.'
 
 type RowActions = Pick<ClientFilesTabReady, 'showInFolder' | 'edit' | 'tag' | 'seal' | 'unseal' | 'canUnseal' | 'forget' | 'canForget'>
 
@@ -80,7 +80,13 @@ export function ClientFilesTabView(p: ClientFilesTabViewProps): JSX.Element {
   const { files, totalBytes, notice, folderPath, targets, target, setTarget, addFiles, adding, openFile, showInFolder, canOpenFolder, openFolder, openingFolder, dialog } = p
   const columns = fileColumns({ showInFolder, edit: p.edit, tag: p.tag, seal: p.seal, unseal: p.unseal, canUnseal: p.canUnseal, forget: p.forget, canForget: p.canForget })
   return (
-    <div className="flex flex-col gap-[var(--gap-section)]">
+    <div className="relative flex flex-col gap-[var(--gap-section)]" data-files-tab {...p.dropArea}>
+      {p.dropWords !== null && (
+        // Over the whole tab, and never in the way of what is under the pointer; the words sit on its top edge, and stay in sight while the page scrolls.
+        <div className="pointer-events-none absolute -inset-2 z-20 rounded-2xl border-2 border-dashed border-accent-text bg-accent-soft" data-testid="files-drop-area">
+          <p className="glass-raised sticky top-4 mx-auto -mt-5 w-fit rounded-xl px-4 py-2.5 text-sm font-semibold text-fg shadow-lg">{p.dropWords}</p>
+        </div>
+      )}
       {notice && <FilesNoticeBanner notice={notice} openSettings={p.openSettings} tryAgain={p.tryAgain} trying={p.trying} makeFolder={p.makeFolder} makingFolder={p.makingFolder} />}
       {p.alreadyFiled.length > 0 && (
         <Banner
@@ -109,10 +115,18 @@ export function ClientFilesTabView(p: ClientFilesTabViewProps): JSX.Element {
         padding="sm"
         actions={
           <>
-            <GlassButton size="sm" variant="ghost" icon={FolderOpen} loading={openingFolder} disabled={!canOpenFolder} onClick={openFolder} data-testid="files-open-folder">
-              Open the folder
-            </GlassButton>
+            {/* The icon alone in a narrow window, so the count of files beside the buttons keeps its one line. */}
+            <Tooltip content={folderPath ? `Open the folder: ${folderPath}` : 'Open the folder'} describe={false}>
+              <GlassButton size="sm" variant="ghost" icon={FolderOpen} aria-label="Open the folder" loading={openingFolder} disabled={!canOpenFolder} onClick={openFolder} data-testid="files-open-folder">
+                <span className="hidden xl:inline">Open the folder</span>
+              </GlassButton>
+            </Tooltip>
             <Select size="sm" aria-label="Where new files go" value={target} options={targets} onChange={setTarget} className="w-64" />
+            <Tooltip content="A picture, or a file you copied: paste files one at a time" describe>
+              <WriteButton size="sm" icon={ClipboardPaste} loading={p.pasting} onClick={p.paste} data-testid="files-paste">
+                Paste
+              </WriteButton>
+            </Tooltip>
             <WriteButton size="sm" variant="primary" icon={FolderPlus} loading={adding} onClick={addFiles} data-testid="files-add">
               Add files
             </WriteButton>
@@ -137,7 +151,7 @@ export function ClientFilesTabView(p: ClientFilesTabViewProps): JSX.Element {
             ) : (
               <div className="flex flex-col gap-5">
                 {p.groups.map((group) => (
-                  <section key={group.key} aria-label={group.title || undefined}>
+                  <section key={group.key} aria-label={group.title || undefined} data-group={group.key}>
                     {group.title && (
                       <h4 className="mb-1 text-[13px] font-semibold text-fg">
                         {group.title} <span className="font-normal text-fg-muted">· {plural(group.files.length, 'file')}</span>
