@@ -238,6 +238,12 @@ describe('GlassTable', () => {
     expect(names()).toEqual(['Cedar LLP', 'beech & co', 'Alder Ltd'])
   })
 
+  it('says on each row which it is, by its key, however the rows are sorted', async () => {
+    render(<GlassTable caption="Clients" columns={columns} rows={rows} rowKey={(r) => r.id} initialSort={{ columnId: 'name', direction: 'asc' }} />)
+    const said = screen.getAllByRole('row').map((r) => [r.getAttribute('data-row-key'), r.querySelector('td')?.textContent])
+    expect(said).toEqual([[null, undefined], ['2', 'Alder Ltd'], ['1', 'beech & co'], ['3', 'Cedar LLP']])
+  })
+
   it('moves between rows with the arrow keys and opens one with Enter', async () => {
     const user = userEvent.setup()
     const open = vi.fn()

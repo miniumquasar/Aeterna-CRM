@@ -45,7 +45,7 @@ export type RowKey = string | number
 /**
  * @prop caption           What the table holds; read by screen readers (shown when `showCaption`).
  * @prop columns, rows     The data.
- * @prop rowKey            A stable key per row.
+ * @prop rowKey            A stable key per row; the row's element carries it as `data-row-key`, for what is dropped on it.
  * @prop onRowClick        Makes rows open something (click, or Enter on the focused row).
  * @prop rowLabel          The accessible name of a row's action: (row) => `Open ${row.name}`.
  * @prop sort / onSortChange   Controlled sorting; or `initialSort` for the table to keep its own.
@@ -215,6 +215,7 @@ export function GlassTable<T>({
                     key={key}
                     ref={highlighted ? bringIntoView : undefined}
                     data-row
+                    data-row-key={key}
                     tabIndex={index === activeIndex ? 0 : -1}
                     aria-selected={selectable ? selected : undefined}
                     aria-current={highlighted ? 'true' : undefined}
