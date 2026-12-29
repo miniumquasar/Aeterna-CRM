@@ -168,7 +168,7 @@ Migrations are the only source of the schema (`src/main/db/migrate.ts:1`). Core'
 | core | 0001–0099 | `migrations/0001_core.ts` | `0001_core` | `app_meta`, `users`, `sessions`, `invites`, `sign_in_events`, `firm`, `settings`, `clients`, `client_services`, `client_contacts`, `audit_log` (+2 triggers), `data_issues`, `notifications` | — |
 | auth | 0100–0199 | `0100_auth/` | `0101_people`, `0102_totp` | `user_totp` (0102) | `users` (+`idle_minutes`); indexes on `sign_in_events`, `invites`; `sessions` (+`second_factor_at` in 0102) |
 | licence | 0200–0299 | `0200_licence/` | `0201_licence` | `licence_state`, `licence_keys` | — |
-| backup (and system) | 0300–0399 | `0300_backup/` | `0301_backups`, `0302_instant_shape` | `backups`, `backup_document_hashes`, `recovery_sheets` | the two instant triggers (OD-9) on every table of 0001–0399 with an `*_at` column, 19 tables, in 0302 |
+| backup (and system) | 0300–0399 | `0300_backup/` | `0301_backups`, `0302_instant_shape`, `0303_backup_client_folders` | `backups`, `backup_document_hashes`, `recovery_sheets` | the two instant triggers (OD-9) on every table of 0001–0399 with an `*_at` column, 19 tables, in 0302 |
 | clients | 0400–0499 | `0400_clients/` | `0410_client_registers`, `0411_payroll_contact_index`, `0412_tax_year_rule`, `0413_capital_sign`, `0414_vat_registered_on`, `0415_client_stop_dates` (0401–0409 left free for test fixtures, folder `index.ts`) | `client_other_names`, `client_links`, `payroll_schemes`, `payroll_scheme_years`, `pension_schemes`, `sa_registrations`, `client_income_sources`, `client_members` | `clients` (+5 columns, 2 indexes), `client_contacts` (+2 columns); seeds `app_meta.clients_last_code_number`; `payroll_schemes` (`payroll_schemes_contact` in 0411); `payroll_scheme_years` (+2 triggers on `tax_year`) and `sa_registrations` (+4 triggers on `first_year_on_file` and `last_year_on_file`) in 0412; `client_members` (+2 triggers on `capital_pence`) in 0413; `clients.vat_registered_on` in 0414; `clients.ceased_on` and `clients.trading_ceased_on` in 0415 |
 | compliance | 0500–0599 | `0500_compliance/` | `0501_compliance`, `0502_tax_year_rule`, `0503_deadline_historic`, `0504_instant_shape`, `0505_accounting_periods`, `0506_ct_notice_served` (folder `index.ts`) | `deadlines`, `hmrc_submission_log`, `onboarding_marks`, `accounting_periods` | `deadlines` (+2 triggers on `tax_year`) and `hmrc_submission_log` (+2 triggers on `tax_year`) in 0502; `deadlines` (+`historic`, 1 partial index) in 0503; the two instant triggers (OD-9) on every table of 0400–0599 with an `*_at` column, 11 tables, in 0504; `accounting_periods` (+its own 2 instant triggers, 3 indexes) in 0505; `accounting_periods` (+`ct_notice_served_on`) in 0506 |
 | work | 0600–0699 | `0600_work/` | `0601_work` | `tasks`, `invoices`, `invoice_lines`, `receipts`, `wip_entries` | — |
@@ -4076,7 +4076,7 @@ Indexes:
 |---|---|
 | Purpose | Backups taken: where they are, who made them, what they hold and when each was last tested. |
 | Grain | One row per backup. |
-| Created by | `0301_backups` (`src/main/db/migrations/0300_backup/0301_backups.ts`); triggers `backups_instant_insert` and `backups_instant_update` added by `0302_instant_shape` (`src/main/db/migrations/0300_backup/0302_instant_shape.ts`, OD-9): a new row, or a changed value, in `tested_at`, `created_at`, `updated_at` must be NULL or a real instant shaped `YYYY-MM-DDTHH:MM:SS.mmmZ`; rows written before it are not checked (GAP-SC-06) |
+| Created by | `0301_backups` (`src/main/db/migrations/0300_backup/0301_backups.ts`); altered by `0303_backup_client_folders` (adds `client_folders`, `client_files`, `client_files_bytes`, `client_files_missing`); triggers `backups_instant_insert` and `backups_instant_update` added by `0302_instant_shape` (`src/main/db/migrations/0300_backup/0302_instant_shape.ts`, OD-9): a new row, or a changed value, in `tested_at`, `created_at`, `updated_at` must be NULL or a real instant shaped `YYYY-MM-DDTHH:MM:SS.mmmZ`; rows written before it are not checked (GAP-SC-06) |
 | Owning domain | backup |
 | STRICT | yes |
 | Primary key | `id` (INTEGER PRIMARY KEY, the rowid) |
@@ -4110,6 +4110,10 @@ Columns:
 | `tested_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL |  |
 | `created_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant, ISO 8601 UTC (not CHECKed) |
 | `updated_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant, ISO 8601 UTC (not CHECKed) |
+| `client_folders` | TEXT | yes | `'none'` | one of `none`, `included`, `unreachable`, `no_room` | What the backup holds of the client folders (block 11B): every file in them that could be read; nothing, because their place couldn't be reached; nothing, because the backup folder's drive hadn't room for them; or nothing, because no place is chosen for them or they are switched off. Backups made before 0303 read `none`. |
+| `client_files` | INTEGER | yes | `0` | ≥ 0 | Client-folder files the backup holds. |
+| `client_files_bytes` | INTEGER | yes | `0` | ≥ 0 | Their size, before they are encrypted. |
+| `client_files_missing` | INTEGER | yes | `0` | ≥ 0 | Files and folders in the client folders that couldn't be read when the backup was made. |
 
 Table constraints:
 
@@ -4134,8 +4138,8 @@ Indexes:
 
 | | |
 |---|---|
-| Purpose | Fingerprints of stored documents, so a backup reads a document again only when it has changed. Keyed by the document's relative path. |
-| Grain | One row per stored document. |
+| Purpose | Fingerprints of stored documents, and of the files in the client folders (block 11B), so a backup reads a file again only when it has changed. Keyed by the document's relative path; a client-folder file's key is `folders:` and its place in the client folders, which no document's path can be (none holds a colon). |
+| Grain | One row per stored document or client-folder file. |
 | Created by | `0301_backups` (`src/main/db/migrations/0300_backup/0301_backups.ts`); triggers `backup_document_hashes_instant_insert` and `backup_document_hashes_instant_update` added by `0302_instant_shape` (`src/main/db/migrations/0300_backup/0302_instant_shape.ts`, OD-9): a new row, or a changed value, in `created_at` must be NULL or a real instant shaped `YYYY-MM-DDTHH:MM:SS.mmmZ`; rows written before it are not checked (GAP-SC-06) |
 | Owning domain | backup |
 | STRICT | yes |
@@ -4147,7 +4151,7 @@ Columns:
 
 | Column | Type | Not null | Default | Rules (CHECK, UNIQUE, references) | Notes |
 |---|---|---|---|---|---|
-| `rel` | TEXT | yes |  | **PK**; not empty | The document's place in the documents folder, with forward slashes. |
+| `rel` | TEXT | yes |  | **PK**; not empty | The document's place in the documents folder, with forward slashes; or `folders:` and a client-folder file's place in the client folders. |
 | `size` | INTEGER | yes |  | ≥ 0 |  |
 | `mtime_ms` | REAL | yes |  |  | file modified time, ms since epoch (REAL) |
 | `ctime_ms` | REAL | yes |  |  | file change time, ms since epoch (REAL) |

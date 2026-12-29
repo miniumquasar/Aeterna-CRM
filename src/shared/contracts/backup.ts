@@ -25,6 +25,10 @@ export type * from '../domain/recovery'
 
 export type BackupKind = 'automatic' | 'manual'
 
+/** What a backup holds of the client folders: every file in them that could be read; nothing, because their place couldn't be reached or there was no room for them; or nothing, because there are none. */
+export const BACKUP_CLIENT_FOLDERS = ['none', 'included', 'unreachable', 'no_room'] as const
+export type BackupClientFolders = (typeof BACKUP_CLIENT_FOLDERS)[number]
+
 /** How many automatic backups are kept (the newest). Manual ones stay until deleted. */
 export const KEEP_AUTOMATIC_BACKUPS = 14
 /** The time of day automatic backups are made, unless a partner or manager changes it. */
@@ -184,6 +188,25 @@ export interface RestoreFileInput {
   token: string
   /** The key as typed from the recovery sheet; left out when this PC's own key opens the backup. */
   recoveryKey?: string | null
+}
+
+/** What putting a backup's client folders back came to, in files. */
+export interface ClientFoldersPutBack {
+  /** The files the backup holds. */
+  expected: number
+  /** Put back, those under a numbered name among them. */
+  putBack: number
+  /** Put back under a numbered name, because a different file has theirs. */
+  numbered: number
+  /** There already, with the same content. */
+  alreadyThere: number
+  /** Not in the documents folder beside the backup. */
+  notInFolder: number
+  damaged: number
+  /** Not taken by the place: a name it can't have, or a file or a link in the way. */
+  refused: number
+  /** Why it stopped before the end: the place went, or its drive is full. */
+  stopped: 'gone' | 'full' | null
 }
 
 export interface RestorePrepared {
