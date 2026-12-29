@@ -252,7 +252,11 @@ export const SCHEMA: readonly TableDescription[] = [
       { name: 'test_problems', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
       { name: 'tested_by', type: 'INTEGER', notNull: false, default: null, primaryKey: 0 },
       { name: 'created_at', type: 'TEXT', notNull: true, default: "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", primaryKey: 0 },
-      { name: 'updated_at', type: 'TEXT', notNull: true, default: "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", primaryKey: 0 }
+      { name: 'updated_at', type: 'TEXT', notNull: true, default: "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", primaryKey: 0 },
+      { name: 'client_folders', type: 'TEXT', notNull: true, default: "'none'", primaryKey: 0 },
+      { name: 'client_files', type: 'INTEGER', notNull: true, default: '0', primaryKey: 0 },
+      { name: 'client_files_bytes', type: 'INTEGER', notNull: true, default: '0', primaryKey: 0 },
+      { name: 'client_files_missing', type: 'INTEGER', notNull: true, default: '0', primaryKey: 0 }
     ],
     foreignKeys: [
       { columns: ['made_by'], table: 'users', references: ['id'], onUpdate: 'NO ACTION', onDelete: 'SET NULL' },
@@ -2681,6 +2685,10 @@ export interface BackupsRow {
   tested_by: number | null
   created_at: string
   updated_at: string
+  client_folders: string
+  client_files: number
+  client_files_bytes: number
+  client_files_missing: number
 }
 
 /** A row of `ch_changes`. */
