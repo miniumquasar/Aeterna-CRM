@@ -19451,14 +19451,14 @@ What only real PCs can show is listed by P11.68 and checked by the owner as A26,
   - Commit: `refactor(files): share the files columns and the place's notice`
   - Note: *(29 Dec 2026)* Built: `src/renderer/src/screens/files/filesKit.tsx` (new, 224 lines: `fileDataColumns<T>(order?)`, `FilesNoticeBanner`, `ShownFile`, and the file's icon and a missing file's line, which only they use) and `ClientFilesTabView.tsx` (213 lines, from 391), which draws its five data columns and its notice from there and keeps its own actions column, bar and sections. Checked by a script: every line the view lost is in the kit but for the ones meant to change (the notice takes `everyClient` and may be given no way to make a folder; a column sorts by an order it is given, or by its own value as before). No test changed: `tests/renderer/files`, `tests/repo` and the presenter ratchet pass as they were (13 files, 429 cases). The kit's three new turns (`everyClient`, an order given, no folder to make) are first used, and tested, by P11.59's list. ui-consistency: nothing a person sees changed. Gates on 9765bc5: typecheck and lint pass; the *Full check* is the branch's, at its merge.
 
-- [ ] P11.58b Share the opening of a file between the two files lists
-  - Why: both lists open a file by its record and show it in its folder, with the same words when a file is shown instead of opened. Filed with P11.58a *(29 Dec 2026)*.
-  - Files: `src/renderer/src/screens/files/useFileOpening.ts` (new), `src/renderer/src/screens/files/useClientFilesTab.ts`
-  - Depends on: P11.49
-  - Acceptance: `useFileOpening()` holds `files.open` and `files.show` with their toasts, moved word for word; the client's tab uses it, and its tests pass unchanged.
+- [ ] P11.58b Share the opening of a file and the keeping live between the two files lists
+  - Why: both lists open a file by its record and show it in its folder, with the same words when a file is shown instead of opened, and both are kept live the same way (P11.56). Filed with P11.58a *(29 Dec 2026)*.
+  - Files: `src/renderer/src/screens/files/useFileOpening.ts` (new), `src/renderer/src/screens/files/useLiveFiles.ts` (new), `src/renderer/src/screens/files/useClientFilesTab.ts`
+  - Depends on: P11.49, P11.56
+  - Acceptance: `useFileOpening()` holds `files.open` and `files.show` with their toasts, and `useLiveFiles(readAgain, concerns)` the listening for `files.changed` and for the window's return, each moved word for word; the client's tab uses both and says which events are its own, and its tests pass unchanged. `tagsById()` is exported where it is, for the second list to name tags by.
   - Verify: `npm run gate`; `npm test -- tests/renderer/files`
   - Branch: `feat/files-screen`
-  - Commit: `refactor(files): share the opening of a file`
+  - Commit: `refactor(files): share the opening of a file and the keeping live`
 
 - [ ] P11.59 The Files list across clients
   - Why: 08 §4, §5.3: Clients gains the tab Files.

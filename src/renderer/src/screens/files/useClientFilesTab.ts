@@ -11,33 +11,35 @@
  * copies what is chosen into the sub-folder, or adds it sealed as an
  * identity document; a toast says what was added, and a warning names each
  * file that wasn't, with why), `files.open` (in its own program, where it
- * is; a sealed file as a read-only copy), `files.show`, `files.openFolder`
- * and `files.makeFolder`. It also holds the file the file dialog is open on
+ * is; a sealed file as a read-only copy) and `files.show`, both through
+ * useFileOpening(), `files.openFolder` and `files.makeFolder`. It also holds the file the file dialog is open on
  * (FileDialog, from its own hook).
  *
  * A screen never sends a path: every call names the client or a file by its
  * record. Every action that changes the list invalidates FILES_QUERIES.
  *
- * The list is kept live (P11.56, useLiveFiles below): it is read again when
+ * The list is kept live (P11.56, useLiveFiles()): it is read again when
  * the main process says this client's files changed, and when the window
  * comes back to the front.
  *
  *   const t = useClientFilesTab(clientId)
  *   if (t.state === 'ready') <ClientFilesTabView {...t} />
  */
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import type { AlreadyFiled, ClientFile, FileElsewhere, FileTag, FileTagSummary, SameContent } from '@shared/contracts/files'
 import { roleAtLeast } from '@shared/domain/roles'
 import type { Channel } from '@shared/ipc/contract'
 import type { RowKey, SortState } from '@renderer/components/ui'
-import { apiQueryKey, useApiEvent, useApiMutation, useApiQuery, type ApiCallError } from '@renderer/lib/api'
+import { apiQueryKey, useApiMutation, useApiQuery, type ApiCallError } from '@renderer/lib/api'
 import { plural } from '@renderer/lib/format'
 import { navigate } from '@renderer/stores/router'
 import { useConfirm } from '@renderer/stores/confirm'
 import { useActor } from '@renderer/stores/session'
 import { toast } from '@renderer/stores/toast'
 import { FILE_GROUPING_LABELS, FILE_GROUPINGS, filterFiles, groupFiles, sortFiles, type FileGroup, type FileGrouping } from './filesState'
+import { useFileOpening } from './useFileOpening'
+import { useLiveFiles } from './useLiveFiles'
 
 /** What a change to a client's files makes stale: the lists of files and of tags, and the stored documents a sealed file is. */
 export const FILES_QUERIES: readonly Channel[] = ['files.list', 'fileTags.list', 'documents.list']
@@ -197,7 +199,7 @@ export function alreadyFiledInWords(already: AlreadyFiled): string {
 const GROUPINGS = FILE_GROUPINGS.map((value) => ({ value, label: FILE_GROUPING_LABELS[value] }))
 
 /** The tree of tags as a table by id, in the list's own order. */
-function tagsById(tree: readonly FileTag[]): Map<number, FileTagSummary> {
+export function tagsById(tree: readonly FileTag[]): Map<number, FileTagSummary> {
   const byId = new Map<number, FileTagSummary>()
   const walk = (tags: readonly FileTag[]): void => {
     for (const { id, name, colour, kind, parentId, children } of tags) {
@@ -209,44 +211,15 @@ function tagsById(tree: readonly FileTag[]): Map<number, FileTagSummary> {
   return byId
 }
 
-/** The window coming back to the front reads the list again, but not more often than this (milliseconds). */
-export const FOCUS_READ_EVERY_MS = 5_000
-
-/**
- * Keeps the client's list live. The main process says whose files changed
- * after a scan and after every change made through the app: the list is read
- * again when that names this client, or names no one (too many to name). A
- * change made on another PC, or to a share this PC can't watch, tells nobody
- * here, so the list is also read again when the window comes back to the
- * front, at most once in five seconds (by a clock that never goes back).
- * Only the reads are done again: the ticks, the search and an open dialog are
- * the tab's own state, and stay.
- */
-function useLiveFiles(clientId: number): void {
+export function useClientFilesTab(clientId: number): ClientFilesTabState {
+  const role = useActor()?.role
+  // Kept live (P11.56): the list and the tags are read again when this client's files changed, or files changed with no client named.
   const queryClient = useQueryClient()
   const readAgain = useCallback((): void => {
     void queryClient.invalidateQueries({ queryKey: apiQueryKey('files.list', { clientId }) })
     void queryClient.invalidateQueries({ queryKey: ['fileTags.list'] })
   }, [queryClient, clientId])
-  useApiEvent('files.changed', ({ clientIds }) => {
-    if (clientIds === null || clientIds.includes(clientId)) readAgain()
-  })
-  const lastFocusRead = useRef<number | null>(null)
-  useEffect(() => {
-    const onFocus = (): void => {
-      const now = performance.now()
-      if (lastFocusRead.current !== null && now - lastFocusRead.current < FOCUS_READ_EVERY_MS) return
-      lastFocusRead.current = now
-      readAgain()
-    }
-    window.addEventListener('focus', onFocus)
-    return () => window.removeEventListener('focus', onFocus)
-  }, [readAgain])
-}
-
-export function useClientFilesTab(clientId: number): ClientFilesTabState {
-  const role = useActor()?.role
-  useLiveFiles(clientId)
+  useLiveFiles(readAgain, (clientIds) => clientIds === null || clientIds.includes(clientId))
   const q = useApiQuery('files.list', { clientId })
   const tags = useApiQuery('fileTags.list', undefined)
   const [chosen, setChosen] = useState<string | null>(null)
@@ -266,8 +239,7 @@ export function useClientFilesTab(clientId: number): ClientFilesTabState {
   const [moving, setMoving] = useState<FileRow[] | null>(null)
   const [sealing, setSealing] = useState<{ mode: 'seal' | 'unseal'; files: FileRow[] } | null>(null)
   const add = useApiMutation('files.add', { invalidates: FILES_QUERIES })
-  const open = useApiMutation('files.open')
-  const show = useApiMutation('files.show')
+  const opening = useFileOpening()
   const folder = useApiMutation('files.openFolder')
   const make = useApiMutation('files.makeFolder', { invalidates: FILES_QUERIES })
 
@@ -333,17 +305,6 @@ export function useClientFilesTab(clientId: number): ClientFilesTabState {
       },
       onError: (err) => toast.error('The files couldn’t be added', { description: err.message })
     })
-  const openFile = (file: FileRow): void =>
-    open.mutate(
-      { id: file.id },
-      {
-        onSuccess: (r) => {
-          if (r.shownInFolder) toast.info(`${file.fileName} is shown in its folder`, { description: 'Only document types open from here (PDFs, Office files, pictures…), so nothing is ever run by mistake.' })
-        },
-        onError: (err) => toast.error(`${file.fileName} couldn’t be opened`, { description: err.message })
-      }
-    )
-
   const forget = async (file: FileRow): Promise<void> => {
     if (!(await confirm({ title: `Forget “${file.fileName}”?`, body: 'Its record and its tags go. No file is deleted.', confirmLabel: 'Forget it', tone: 'danger' }))) return
     forgetFile.mutate({ id: file.id }, { onSuccess: () => toast.success('Record forgotten', { description: file.fileName }), onError: (err) => toast.error(`${file.fileName} couldn’t be forgotten`, { description: err.message }) })
@@ -360,8 +321,8 @@ export function useClientFilesTab(clientId: number): ClientFilesTabState {
     setTarget: setChosen,
     addFiles,
     adding: add.isPending,
-    openFile,
-    showInFolder: (file) => show.mutate({ id: file.id }, { onError: (err) => toast.error('The folder couldn’t be opened', { description: err.message }) }),
+    openFile: opening.openFile,
+    showInFolder: opening.showInFolder,
     canOpenFolder: d.location === 'ready' && made,
     openFolder: () => folder.mutate({ clientId }, { onError: (err) => toast.error('The folder couldn’t be opened', { description: err.message }) }),
     openingFolder: folder.isPending,
