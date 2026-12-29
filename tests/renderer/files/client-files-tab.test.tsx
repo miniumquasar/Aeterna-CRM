@@ -79,8 +79,24 @@ describe('the Files tab', () => {
     const first = within(rows[1])
     expect(first.getByText('Accounts 2026.pdf')).toBeTruthy()
     expect(first.getByText('Signed by both directors')).toBeTruthy()
-    // Its tags by name, in the list's own order (Category before the practice's own), whatever order the record has them in.
-    expect(first.getAllByText(/^(Accounts|Signed)$/).map((el) => el.textContent)).toEqual(['Accounts', 'Accounts', 'Signed'])
+    // Its tags by name, in the list's own order (Category before the practice's own), whatever order the record has them in:
+    // under the file's name, in the same cell, before the folder (which here is also called Accounts).
+    expect(first.getAllByText(/^(Accounts|Signed)$/).map((el) => el.textContent)).toEqual(['Accounts', 'Signed', 'Accounts'])
+    const nameCell = first.getByText('Accounts 2026.pdf').closest('td')
+    expect(first.getByText('Signed').closest('td')).toBe(nameCell)
+    expect(first.getByText('Signed by both directors').closest('td')).toBe(nameCell)
+    expect(nameCell?.textContent).toContain('Tags: ')
+    // A name or a note too long for its column is cut short on the screen, so each is whole in its hint; so is a folder's name.
+    expect(first.getByText('Accounts 2026.pdf').getAttribute('title')).toBe('Accounts 2026.pdf')
+    expect(first.getByText('Signed by both directors').getAttribute('title')).toBe('Signed by both directors')
+    expect(first.getAllByText('Accounts')[1].getAttribute('title')).toBe('Accounts')
+    // The columns, and which of them give way as the window narrows: size under 1,536 px, the two dates under 1,280 px.
+    const headers = within(rows[0]).getAllByRole('columnheader')
+    expect(headers.map((th) => th.textContent)).toEqual(['File', 'Folder', 'Size', 'Modified', 'Added', ''])
+    expect(headers.map((th) => (th.className.match(/hidden (\w+):table-cell/) ?? [])[1] ?? 'always')).toEqual(['always', 'always', '2xl', 'xl', 'xl', 'always'])
+    // A file with no tags has no line for them.
+    expect(first.getByText('Tags:')).toBeTruthy()
+    expect(within(rows[2]).queryByText('Tags:')).toBeNull()
     expect(first.getByText('200 KB')).toBeTruthy()
     expect(first.getByText('10 Dec 2026')).toBeTruthy()
     expect(first.getByText('11 Dec 2026')).toBeTruthy()

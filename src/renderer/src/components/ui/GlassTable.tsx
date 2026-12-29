@@ -27,7 +27,8 @@ export interface SortState {
  * @prop sortValue  Makes the column sortable by this value (text sorts in UK order, numbers numerically, null last).
  * @prop align      'start' (default), 'end' (numbers, money) or 'center'.
  * @prop width      A CSS width for the column ('8rem', '20%').
- * @prop hideBelow  Hide the column on narrow windows: 'md' | 'lg' | 'xl'.
+ * @prop hideBelow  Hide the column on narrow windows: 'md' | 'lg' | 'xl' | '2xl' (the window is never under 1,024 px wide, so 'md' and
+ *                  'lg' hide nothing in the app itself: 'xl' hides under 1,280 px and '2xl' under 1,536 px).
  */
 export interface Column<T> {
   id: string
@@ -36,7 +37,7 @@ export interface Column<T> {
   sortValue?: (row: T) => string | number | null | undefined
   align?: 'start' | 'end' | 'center'
   width?: string
-  hideBelow?: 'md' | 'lg' | 'xl'
+  hideBelow?: 'md' | 'lg' | 'xl' | '2xl'
 }
 
 export type RowKey = string | number
@@ -79,7 +80,7 @@ export interface GlassTableProps<T> {
   className?: string
 }
 
-const HIDE: Record<NonNullable<Column<unknown>['hideBelow']>, string> = { md: 'hidden md:table-cell', lg: 'hidden lg:table-cell', xl: 'hidden xl:table-cell' }
+const HIDE: Record<NonNullable<Column<unknown>['hideBelow']>, string> = { md: 'hidden md:table-cell', lg: 'hidden lg:table-cell', xl: 'hidden xl:table-cell', '2xl': 'hidden 2xl:table-cell' }
 const ALIGN = { start: 'text-left', end: 'text-right', center: 'text-center' } as const
 
 /**

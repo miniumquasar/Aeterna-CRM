@@ -19240,7 +19240,7 @@ What only real PCs can show is listed by P11.68 and checked by the owner as A26,
 
 - [ ] P11.51c Fit the files table to the window
   - Why: found on 29 Dec 2026, looking at the built app: with a third button on each row the table is 962 px wide in the 894 px the tab has at the window's opening width, so it scrolls sideways and the last button is cut off; at the window's least width (1,024 px) it has 638 px. A long file name widens the table too, since a table cell's text does not shorten by itself.
-  - Files: `src/renderer/src/screens/files/ClientFilesTabView.tsx`, `tests/renderer/files/client-files-tab.test.tsx`
+  - Files: `src/renderer/src/screens/files/ClientFilesTabView.tsx`, `src/renderer/src/components/ui/GlassTable.tsx` (*(29 Dec 2026)* added while building: the table hid columns under 1,280 px at the widest, and size has to give way under 1,536 px), `tests/renderer/files/client-files-tab.test.tsx`
   - Depends on: P11.51b
   - Acceptance: At 1,280 px and at 1,024 px wide the table does not scroll sideways with four buttons on a row and a tick box before it (P11.53, P11.54a), and a long file name is cut short with "…" and shown whole in a hint. A file's tags are drawn under its name, with its note, and no longer in a column of their own (**differs from P11.49's row and `03_UI_Spec.md` §7.6**, which gave tags a column: six columns and a row's buttons do not fit). Size and Added are hidden under 1,280 px. Measured in the built app at both widths.
   - Verify: `npm run gate`; `npm test -- tests/renderer/files`; when a screen changed, `npx electron-vite build` and `AETERNA_CLIENT_FOLDERS=1 npm run smoke`, with a look at the new screenshots

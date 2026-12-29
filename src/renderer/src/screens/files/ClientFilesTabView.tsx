@@ -1,6 +1,7 @@
 /**
  * The client file's Files tab, drawn: the client's files as the index has
- * them (name, folder, tags, size, modified, added by), with Add files (to
+ * them (name, with its note and its tags under it, folder, size, modified,
+ * added by; fewer columns as the window narrows), with Add files (to
  * the sub-folder chosen, or sealed as an identity document), Open the
  * folder, and a row's Open, Show in folder, Tags and Change; above the list, in words with
  * its one step, whatever stands between this PC and the client's folder.
@@ -14,7 +15,7 @@ import { ExternalLink, FileArchive, FileSpreadsheet, FileText, FolderInput, Fold
 import { WriteButton } from '@renderer/components/licence/WriteButton'
 import { Banner, type BannerTone } from '@renderer/components/system/Banner'
 import { formatBytes } from '@renderer/components/system/format'
-import { GlassBadge, GlassButton, GlassCard, GlassTable, Select, Tooltip, type Column } from '@renderer/components/ui'
+import { GlassBadge, GlassButton, GlassCard, GlassTable, Select, Tooltip, VisuallyHidden, type Column } from '@renderer/components/ui'
 import { formatDate, plural } from '@renderer/lib/format'
 import { PersonChip, QuietEmpty } from '@renderer/screens/clients/kit/ui'
 import type { ClientFilesTabReady, FileRow, FilesNotice } from './useClientFilesTab'
@@ -102,25 +103,45 @@ function fileColumns({ showInFolder, edit, tag }: Pick<ClientFilesTabReady, 'sho
       cell: (x) => {
         const Icon = iconFor(x.extension)
         return (
-          <span className="flex min-w-0 items-center gap-2.5">
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-accent-text" aria-hidden>
-              <Icon size={15} strokeWidth={1.8} />
-            </span>
-            <span className="min-w-0">
-              <span className="flex items-center gap-2">
-                <span className="truncate font-medium text-fg">{x.fileName}</span>
-                {x.state === 'sealed' && (
-                  <GlassBadge tone="accent" size="sm" icon={Lock}>
-                    Sealed
-                  </GlassBadge>
+          // The column takes the room the others leave, and never under 12rem. The inner box adds nothing to the table's
+          // least width, so a long name is cut short (and shown whole in its hint) and the table isn't widened by it.
+          <span className="block min-w-[12rem]">
+            <span className="flex w-0 min-w-full items-center gap-2.5">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-accent-text" aria-hidden>
+                <Icon size={15} strokeWidth={1.8} />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="flex items-center gap-2">
+                  <span className="truncate font-medium text-fg" title={x.fileName}>
+                    {x.fileName}
+                  </span>
+                  {x.state === 'sealed' && (
+                    <GlassBadge tone="accent" size="sm" icon={Lock} className="shrink-0">
+                      Sealed
+                    </GlassBadge>
+                  )}
+                  {x.state === 'missing' && (
+                    <GlassBadge tone="warning" size="sm" icon={TriangleAlert} className="shrink-0">
+                      Missing
+                    </GlassBadge>
+                  )}
+                </span>
+                {x.note && (
+                  <span className="block truncate text-xs text-fg-muted" title={x.note}>
+                    {x.note}
+                  </span>
                 )}
-                {x.state === 'missing' && (
-                  <GlassBadge tone="warning" size="sm" icon={TriangleAlert}>
-                    Missing
-                  </GlassBadge>
+                {x.tagList.length > 0 && (
+                  <span className="mt-1 flex flex-wrap gap-1 pb-0.5">
+                    <VisuallyHidden>Tags: </VisuallyHidden>
+                    {x.tagList.map((tag) => (
+                      <GlassBadge key={tag.id} tone={tag.colour} size="sm">
+                        {tag.name}
+                      </GlassBadge>
+                    ))}
+                  </span>
                 )}
               </span>
-              {x.note && <span className="block truncate text-xs text-fg-muted">{x.note}</span>}
             </span>
           </span>
         )
@@ -129,42 +150,34 @@ function fileColumns({ showInFolder, edit, tag }: Pick<ClientFilesTabReady, 'sho
     {
       id: 'folder',
       header: 'Folder',
-      width: '10rem',
+      width: '9.5rem',
       sortValue: (x) => x.folder,
-      cell: (x) => (x.state === 'sealed' ? <span className="text-fg-subtle">—</span> : x.folder ? <span className="block truncate text-fg">{x.folder}</span> : <span className="text-fg-muted">Top of the folder</span>)
-    },
-    {
-      id: 'tags',
-      header: 'Tags',
-      width: '14rem',
-      hideBelow: 'lg',
       cell: (x) =>
-        x.tagList.length ? (
-          <span className="flex flex-wrap gap-1">
-            {x.tagList.map((tag) => (
-              <GlassBadge key={tag.id} tone={tag.colour} size="sm">
-                {tag.name}
-              </GlassBadge>
-            ))}
+        x.state === 'sealed' ? (
+          <span className="text-fg-subtle">—</span>
+        ) : x.folder ? (
+          <span className="block max-w-[8rem] truncate text-fg" title={x.folder}>
+            {x.folder}
           </span>
         ) : (
-          <span className="text-fg-subtle">—</span>
+          <span className="whitespace-nowrap text-fg-muted">Top of the folder</span>
         )
     },
-    { id: 'size', header: 'Size', width: '6.5rem', align: 'end', hideBelow: 'md', sortValue: (x) => x.sizeBytes, cell: (x) => <span className="tabular whitespace-nowrap text-fg-muted">{formatBytes(x.sizeBytes)}</span> },
+    // What is shown narrows with the window (03_UI_Spec §7.6): size from 1,536 px wide, the two dates from 1,280 px.
+    { id: 'size', header: 'Size', width: '6.5rem', align: 'end', hideBelow: '2xl', sortValue: (x) => x.sizeBytes, cell: (x) => <span className="tabular whitespace-nowrap text-fg-muted">{formatBytes(x.sizeBytes)}</span> },
     {
       id: 'modified',
       header: 'Modified',
       width: '8rem',
-      hideBelow: 'lg',
+      hideBelow: 'xl',
       sortValue: (x) => x.modifiedAt ?? '',
       cell: (x) => <span className="tabular whitespace-nowrap text-fg">{formatDate(x.modifiedAt ? x.modifiedAt.slice(0, 10) : null)}</span>
     },
     {
       id: 'added',
       header: 'Added',
-      width: '12rem',
-      hideBelow: 'lg',
+      width: '9rem',
+      hideBelow: 'xl',
       sortValue: (x) => x.addedAt,
       cell: (x) => (
         <span className="block min-w-0">
@@ -176,7 +189,8 @@ function fileColumns({ showInFolder, edit, tag }: Pick<ClientFilesTabReady, 'sho
     {
       id: 'actions',
       header: '',
-      width: '8rem',
+      // No wider than its buttons.
+      width: '1%',
       align: 'end',
       cell: (x) => (
         <span className="flex justify-end gap-0.5" data-print="hide">
