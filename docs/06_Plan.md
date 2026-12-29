@@ -19473,7 +19473,7 @@ What only real PCs can show is listed by P11.68 and checked by the owner as A26,
 
 - [ ] P11.59a Give the Clients screen its Files tab behind the switch, and test it
   - Why: The sidebar stays at 16 entries (OD-67; 08 §4), so Files is a tab of Clients, chosen by the route as Communications' tabs are. Split from P11.59 under plan rule 2.
-  - Files: `src/renderer/src/screens/clients/ClientsScreen.tsx`, `src/renderer/src/screens/clients/ClientsTabsView.tsx` (new), `tests/renderer/files/files-tab.test.tsx` (new)
+  - Files: `src/renderer/src/screens/clients/ClientsScreen.tsx`, `src/renderer/src/screens/clients/ClientsScreenView.tsx` (a place for the strip under the title; no `ClientsTabsView.tsx`: the container draws the `Tabs` itself, as Security's and Activity's do), `tests/renderer/files/files-tab.test.tsx` (new)
   - Depends on: P11.59
   - Acceptance: With the switch on (`currentSwitches()`, P11.8c), the Clients screen draws a tab strip, *Clients* and *Files*, under its title; `#/clients?tab=files` shows the Files list and anything else the client list as today. With the switch off there is no strip and the screen is exactly today's. The strip is a `Tabs` with the arrow keys of the others. The test covers both settings, the route and a member of staff who sees only their own clients' files.
   - Verify: `npm run gate`; `npm test -- tests/renderer/files tests/renderer/clients tests/renderer/router.test.ts`; when a screen changed, `npx electron-vite build` and `AETERNA_CLIENT_FOLDERS=1 npm run smoke`, with a look at the new screenshots
