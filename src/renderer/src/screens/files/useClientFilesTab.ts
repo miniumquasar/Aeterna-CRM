@@ -22,13 +22,14 @@
  *   if (t.state === 'ready') <ClientFilesTabView {...t} />
  */
 import { useState } from 'react'
-import type { ClientFile, FileTag, FileTagSummary } from '@shared/contracts/files'
+import type { AlreadyFiled, ClientFile, FileElsewhere, FileTag, FileTagSummary, SameContent } from '@shared/contracts/files'
 import { roleAtLeast } from '@shared/domain/roles'
 import type { Channel } from '@shared/ipc/contract'
 import type { RowKey, SortState } from '@renderer/components/ui'
 import { useApiMutation, useApiQuery, type ApiCallError } from '@renderer/lib/api'
 import { plural } from '@renderer/lib/format'
 import { navigate } from '@renderer/stores/router'
+import { useConfirm } from '@renderer/stores/confirm'
 import { useActor } from '@renderer/stores/session'
 import { toast } from '@renderer/stores/toast'
 import { FILE_GROUPING_LABELS, FILE_GROUPINGS, filterFiles, groupFiles, sortFiles, type FileGroup, type FileGrouping } from './filesState'
@@ -40,6 +41,15 @@ export const FILES_QUERIES: readonly Channel[] = ['files.list', 'fileTags.list',
 export interface FileRow extends ClientFile {
   /** Its tags as the practice's list has them, in the list's order. A tag the list no longer has is left out. */
   tagList: FileTagSummary[]
+  /** Where else the same content is filed, in words, as far as this person may be told; null, or left out, when it is filed nowhere else. */
+  sameAs?: string | null
+}
+
+/** A file just added whose content was filed already, with where, in words. */
+export interface AlreadyFiledNote {
+  id: number
+  name: string
+  words: string
 }
 
 /**
@@ -114,6 +124,15 @@ export interface ClientFilesTabReady {
   /** The ticked files that are still listed, in the list's order, whether or not the search shows them. */
   tickedFiles: FileRow[]
   untickAll: () => void
+  /** The files the search leaves that are missing from the folder, in name order: listed last, under their own heading, whatever the grouping. */
+  missing: FileRow[]
+  /** The files of the last add whose content was filed already; empty when there were none, or once the notice is put away. */
+  alreadyFiled: AlreadyFiledNote[]
+  dismissAlreadyFiled: () => void
+  /** True for a partner, who may forget a missing file's record. */
+  canForget: boolean
+  /** Asks first; then the record and its tags go, and no file is deleted. */
+  forget: (file: FileRow) => void
   /** The client's sub-folders, for the dialogs that move a file. */
   subFolders: readonly string[]
   /** The file the file dialog is open on; null when it is shut. */
@@ -140,6 +159,36 @@ export interface ClientFilesTabReady {
 export type ClientFilesTabState = { state: 'loading' } | { state: 'error'; error: ApiCallError; retry: () => void; retrying: boolean } | ClientFilesTabReady
 
 const NO_TICKS: ReadonlySet<RowKey> = new Set()
+
+/** Where a file lies, after its name: its sub-folder, or the top of the client's folder. */
+const placeOf = (subFolder: string | null): string => subFolder ?? 'the top of the folder'
+const under = (elsewhere: readonly FileElsewhere[]): string => elsewhere.map((file) => `${file.fileName} under ${file.client.name}`).join(', ')
+/** Files under clients that are not named: those past the first ten, and those under clients the person may not see. */
+function unnamed(count: number, alone: boolean): string {
+  if (count === 0) return ''
+  if (alone) return count === 1 ? 'a file under another client' : `${count} files under other clients`
+  return count === 1 ? 'one more under another client' : `${count} more under other clients`
+}
+const listed = (parts: readonly string[]): string => parts.filter(Boolean).join('; ')
+
+/** Where else a file's content is filed, in words: the client's other files that hold it, then other clients', never naming one the person may not see. */
+export function sameContentInWords(file: ClientFile, same: SameContent, files: readonly ClientFile[]): string | null {
+  const here = same.files.filter((id) => id !== file.id).flatMap((id) => files.filter((other) => other.id === id))
+  const more = same.elsewhereMore + same.hidden
+  if (!here.length && !same.elsewhere.length && !more) return null
+  const named = here.map((other) => `${other.fileName} (${other.state === 'sealed' ? 'sealed' : placeOf(other.subFolder)})`).join(', ')
+  return `Same content as ${listed([named, under(same.elsewhere), unnamed(more, !named && !same.elsewhere.length)])}`
+}
+
+/** Where an added file's content was filed already, in words, never naming a client the person may not see. */
+export function alreadyFiledInWords(already: AlreadyFiled): string {
+  const here = already.here.map((file) => `${file.fileName} (${placeOf(file.subFolder)})`).join(', ')
+  const more = already.elsewhereMore + already.hidden
+  const hereWords = here ? `here as ${here}${already.hereMore ? ` and ${already.hereMore} more` : ''}` : ''
+  const elsewhere = already.elsewhere.length ? `under ${already.elsewhere.map((file) => `${file.client.name} as ${file.fileName}`).join(', ')}` : ''
+  const others = more ? (here || elsewhere ? (more === 1 ? 'under one more client' : `under ${more} more clients`) : more === 1 ? 'under another client' : `under ${more} other clients`) : ''
+  return `Already filed ${listed([hereWords, elsewhere, others])}`
+}
 const GROUPINGS = FILE_GROUPINGS.map((value) => ({ value, label: FILE_GROUPING_LABELS[value] }))
 
 /** The tree of tags as a table by id, in the list's own order. */
@@ -166,6 +215,10 @@ export function useClientFilesTab(clientId: number): ClientFilesTabState {
   const [sort, setSort] = useState<SortState | null>(null)
   /** The ticks, with the client they are for: another client's are no ticks here. */
   const [ticks, setTicks] = useState<{ clientId: number; ids: ReadonlySet<RowKey> }>({ clientId, ids: NO_TICKS })
+  /** The last add's files whose content was filed already, with the client they were added to. */
+  const [filed, setFiled] = useState<{ clientId: number; notes: AlreadyFiledNote[] }>({ clientId, notes: [] })
+  const confirm = useConfirm()
+  const forgetFile = useApiMutation('files.forget', { invalidates: FILES_QUERIES })
   /** The files the tag picker is open on, by id: the picker reads them from the list, so a tag put on meanwhile is seen. */
   const [taggingIds, setTaggingIds] = useState<readonly number[] | null>(null)
   /** The files the move dialog is open on: as they were when it opened, so what it says afterwards is about the files it was asked to move. */
@@ -188,12 +241,19 @@ export function useClientFilesTab(clientId: number): ClientFilesTabState {
     tagList: [...file.tags]
       .sort((a, b) => order.indexOf(a) - order.indexOf(b))
       .map((id) => names.get(id))
-      .filter((tag): tag is FileTagSummary => tag !== undefined)
+      .filter((tag): tag is FileTagSummary => tag !== undefined),
+    sameAs: file.sameContent !== null && d.sameContent[file.sameContent] ? sameContentInWords(file, d.sameContent[file.sameContent], d.files) : null
   }))
 
   // The search, then name order (the tables sort by a column from there, files that tie staying in name order), then the groups.
-  const left = filterFiles(files, search, [], [], names)
-  const groups = groupFiles(sortFiles(left), grouping, names)
+  const left = sortFiles(filterFiles(files, search, [], [], names))
+  // A missing file is in no folder now: it is listed last, under its own heading, whatever the grouping.
+  const groups = groupFiles(
+    left.filter((file) => file.state !== 'missing'),
+    grouping,
+    names
+  )
+  const missing = left.filter((file) => file.state === 'missing')
 
   const ticked = ticks.clientId === clientId ? ticks.ids : NO_TICKS
   const tickedFiles = files.filter((file) => ticked.has(file.id))
@@ -227,6 +287,7 @@ export function useClientFilesTab(clientId: number): ClientFilesTabState {
       onSuccess: (r) => {
         if (r.cancelled) return
         if (r.added.length) toast.success(plural(r.added.length, 'file') + ' added', { description: r.added.map((x) => x.fileName).join(', ') })
+        setFiled({ clientId, notes: r.added.flatMap((x) => (x.already ? [{ id: x.id, name: x.fileName, words: alreadyFiledInWords(x.already) }] : [])) })
         for (const s of r.skipped) toast.warning(`${s.name} wasn’t added`, { description: s.reason })
       },
       onError: (err) => toast.error('The files couldn’t be added', { description: err.message })
@@ -241,6 +302,11 @@ export function useClientFilesTab(clientId: number): ClientFilesTabState {
         onError: (err) => toast.error(`${file.fileName} couldn’t be opened`, { description: err.message })
       }
     )
+
+  const forget = async (file: FileRow): Promise<void> => {
+    if (!(await confirm({ title: `Forget “${file.fileName}”?`, body: 'Its record and its tags go. No file is deleted.', confirmLabel: 'Forget it', tone: 'danger' }))) return
+    forgetFile.mutate({ id: file.id }, { onSuccess: () => toast.success('Record forgotten', { description: file.fileName }), onError: (err) => toast.error(`${file.fileName} couldn’t be forgotten`, { description: err.message }) })
+  }
 
   return {
     state: 'ready',
@@ -276,6 +342,11 @@ export function useClientFilesTab(clientId: number): ClientFilesTabState {
     setSort,
     groups,
     shown: left.length,
+    missing,
+    alreadyFiled: filed.clientId === clientId ? filed.notes : [],
+    dismissAlreadyFiled: () => setFiled({ clientId, notes: [] }),
+    canForget: d.can.forget,
+    forget: (file) => void forget(file),
     ticked,
     setTicked: (ids) => setTicks({ clientId, ids }),
     tickedFiles,

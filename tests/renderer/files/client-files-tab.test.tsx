@@ -76,7 +76,8 @@ describe('the Files tab', () => {
       })
     )
     renderWithApp(<ClientFilesTab clientId={CLIENT} />)
-    const rows = within(await screen.findByRole('table', { name: 'Files' })).getAllByRole('row')
+    // The files that are there in one table, and the missing one in a table of its own, last (P11.55).
+    const rows = [...within(await screen.findByRole('table', { name: 'Files' })).getAllByRole('row'), ...within(screen.getByRole('table', { name: 'Files: Missing from the folder' })).getAllByRole('row').slice(1)]
     expect(rows).toHaveLength(4)
     const first = within(rows[1])
     expect(first.getByText('Accounts 2026.pdf')).toBeTruthy()
@@ -99,19 +100,19 @@ describe('the Files tab', () => {
     expect(headers.map((th) => (th.className.match(/hidden (\w+):table-cell/) ?? [])[1] ?? 'always')).toEqual(['always', 'always', 'always', '2xl', 'xl', 'xl', 'always'])
     // A file with no tags has no line for them.
     expect(first.getByText('Tags:')).toBeTruthy()
-    expect(within(rows[3]).queryByText('Tags:')).toBeNull()
+    expect(within(rows[2]).queryByText('Tags:')).toBeNull()
     expect(first.getByText('200 KB')).toBeTruthy()
     expect(first.getByText('10 Dec 2026')).toBeTruthy()
     expect(first.getByText('11 Dec 2026')).toBeTruthy()
     expect(first.getByText('Found in the folder')).toBeTruthy()
-    // The files stand in name order until a heading is pressed: Accounts 2026.pdf, Old letter.docx, Passport.jpg.
-    expect(rows.slice(1).map((row) => row.getAttribute('aria-label'))).toEqual(['Open Accounts 2026.pdf', 'Open Old letter.docx', 'Open Passport.jpg'])
+    // The files stand in name order until a heading is pressed, the missing one after them: Accounts 2026.pdf, Passport.jpg, then Old letter.docx.
+    expect(rows.slice(1).map((row) => row.getAttribute('aria-label'))).toEqual(['Open Accounts 2026.pdf', 'Open Passport.jpg', 'Open Old letter.docx'])
     // A sealed file says so in a word, and lies in no folder; it names who added it.
-    const sealed = within(rows[3])
+    const sealed = within(rows[2])
     expect(sealed.getByText('Sealed')).toBeTruthy()
     expect(sealed.getByText('Morgan Manager')).toBeTruthy()
     // A missing file says so too, and can't be shown in a folder it isn't in.
-    const missing = within(rows[2])
+    const missing = within(rows[3])
     expect(missing.getByText('Missing')).toBeTruthy()
     expect(missing.getByText('Top of the folder')).toBeTruthy()
     expect((missing.getByRole('button', { name: 'Show Old letter.docx in its folder' }) as HTMLButtonElement).disabled).toBe(true)

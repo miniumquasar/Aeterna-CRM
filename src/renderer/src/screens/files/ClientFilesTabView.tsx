@@ -12,8 +12,8 @@
  */
 import type { ReactNode } from 'react'
 import {
-  ExternalLink, FileArchive, FileSearch, FileSpreadsheet, FileText, FolderInput, FolderOpen, FolderPlus, FolderSearch, Image, Link2,
-  Lock, LockOpen, Mail, Pencil, RefreshCw, Settings2, Tags, TriangleAlert, X, type LucideIcon
+  Copy, Eraser, ExternalLink, FileArchive, FileSearch, FileSpreadsheet, FileText, FolderInput, FolderOpen, FolderPlus, FolderSearch, Image,
+  Link2, Lock, LockOpen, Mail, Pencil, RefreshCw, Settings2, Tags, TriangleAlert, X, type LucideIcon
 } from 'lucide-react'
 import { WriteButton } from '@renderer/components/licence/WriteButton'
 import { Banner, type BannerTone } from '@renderer/components/system/Banner'
@@ -41,6 +41,8 @@ const NOTICE: Record<FilesNotice['kind'], { tone: BannerTone; icon: LucideIcon; 
   not_made: { tone: 'info', icon: FolderPlus, title: 'This client’s folder isn’t made yet' },
   missing: { tone: 'warning', icon: FolderSearch, title: 'This client’s folder is missing' }
 }
+
+const MISSING_FROM_FOLDER = 'Missing from the folder'
 
 const NO_FILES =
   'Add the engagement letter, signed accounts and anything else worth keeping, or put files in the client’s folder with File Explorer or Finder: ' +
@@ -97,8 +99,17 @@ function Notice({ notice, openSettings, tryAgain, trying, makeFolder, makingFold
   )
 }
 
-/** The table's columns, with each row's Show in folder, Tags, Seal or Unseal, and Change. */
-function fileColumns({ showInFolder, edit, tag, seal, unseal, canUnseal }: Pick<ClientFilesTabReady, 'showInFolder' | 'edit' | 'tag' | 'seal' | 'unseal' | 'canUnseal'>): Array<Column<FileRow>> {
+/** A missing file's line under its name: since when it has been missing, and how its record came to be. */
+function missingFacts(x: FileRow): string {
+  const added = formatDate(x.addedAt.slice(0, 10))
+  const since = x.missingSince ? `Missing since ${formatDate(x.missingSince.slice(0, 10))}` : 'Missing'
+  return `${since} · ${x.addedBy ? `added ${added} by ${x.addedBy.name}` : `found in the folder ${added}`}`
+}
+
+type RowActions = Pick<ClientFilesTabReady, 'showInFolder' | 'edit' | 'tag' | 'seal' | 'unseal' | 'canUnseal' | 'forget' | 'canForget'>
+
+/** The table's columns, with each row's Show in folder, Tags, Seal or Unseal (Forget, for a partner, on a missing file), and Change. */
+function fileColumns({ showInFolder, edit, tag, seal, unseal, canUnseal, forget, canForget }: RowActions): Array<Column<FileRow>> {
   return [
     {
       id: 'name',
@@ -129,7 +140,18 @@ function fileColumns({ showInFolder, edit, tag, seal, unseal, canUnseal }: Pick<
                       Missing
                     </GlassBadge>
                   )}
+                  {x.sameAs && (
+                    <GlassBadge tone="info" size="sm" icon={Copy} className="shrink-0">
+                      Copy
+                    </GlassBadge>
+                  )}
                 </span>
+                {x.state === 'missing' && <span className="block truncate text-xs text-fg-muted">{missingFacts(x)}</span>}
+                {x.sameAs && (
+                  <span className="block truncate text-xs text-fg-muted" title={x.sameAs}>
+                    {x.sameAs}
+                  </span>
+                )}
                 {x.note && (
                   <span className="block truncate text-xs text-fg-muted" title={x.note}>
                     {x.note}
@@ -209,6 +231,10 @@ function fileColumns({ showInFolder, edit, tag, seal, unseal, canUnseal }: Pick<
             <Tooltip content={canUnseal ? 'Unseal' : 'A manager or a partner unseals a file'} describe={false}>
               <GlassButton size="sm" variant="ghost" iconOnly icon={LockOpen} aria-label={`Unseal ${x.fileName}`} disabled={!canUnseal} onClick={(e) => (e.stopPropagation(), unseal([x]))} />
             </Tooltip>
+          ) : x.state === 'missing' && canForget ? (
+            <Tooltip content="Forget its record" describe={false}>
+              <GlassButton size="sm" variant="ghost" iconOnly icon={Eraser} aria-label={`Forget ${x.fileName}`} onClick={(e) => (e.stopPropagation(), forget(x))} />
+            </Tooltip>
           ) : (
             <Tooltip content={x.state === 'missing' ? 'A missing file can’t be sealed' : 'Seal'} describe={false}>
               <GlassButton size="sm" variant="ghost" iconOnly icon={Lock} aria-label={`Seal ${x.fileName}`} disabled={x.state === 'missing'} onClick={(e) => (e.stopPropagation(), seal([x]))} />
@@ -230,10 +256,29 @@ export interface ClientFilesTabViewProps extends ClientFilesTabReady {
 
 export function ClientFilesTabView(p: ClientFilesTabViewProps): JSX.Element {
   const { files, totalBytes, notice, folderPath, targets, target, setTarget, addFiles, adding, openFile, showInFolder, canOpenFolder, openFolder, openingFolder, dialog } = p
-  const columns = fileColumns({ showInFolder, edit: p.edit, tag: p.tag, seal: p.seal, unseal: p.unseal, canUnseal: p.canUnseal })
+  const columns = fileColumns({ showInFolder, edit: p.edit, tag: p.tag, seal: p.seal, unseal: p.unseal, canUnseal: p.canUnseal, forget: p.forget, canForget: p.canForget })
   return (
     <div className="flex flex-col gap-[var(--gap-section)]">
       {notice && <Notice notice={notice} openSettings={p.openSettings} tryAgain={p.tryAgain} trying={p.trying} makeFolder={p.makeFolder} makingFolder={p.makingFolder} />}
+      {p.alreadyFiled.length > 0 && (
+        <Banner
+          tone="info"
+          icon={Copy}
+          label="Files that were already filed"
+          testId="files-already-filed"
+          title={p.alreadyFiled.length === 1 ? 'A file you added was already filed' : `${p.alreadyFiled.length} of the files you added were already filed`}
+          body={
+            <ul className="flex flex-col">
+              {p.alreadyFiled.map((note) => (
+                <li key={note.id}>
+                  <span className="font-medium text-fg">{note.name}</span>: {note.words}
+                </li>
+              ))}
+            </ul>
+          }
+          onDismiss={p.dismissAlreadyFiled}
+        />
+      )}
       <GlassCard
         title="Files"
         subtitle={
@@ -263,7 +308,7 @@ export function ClientFilesTabView(p: ClientFilesTabViewProps): JSX.Element {
               <SearchInput label="Search this client’s files" placeholder="Name, tag or note" value={p.search} onChange={p.setSearch} size="sm" className="w-full sm:w-72" />
               <Segmented size="sm" label="Group the files" value={p.grouping} onChange={p.setGrouping} options={p.groupings} />
             </div>
-            {p.groups.length === 0 ? (
+            {p.groups.length === 0 && p.missing.length === 0 ? (
               <div className="px-2 py-2">
                 <QuietEmpty icon={FileSearch} title="No files match" body={`No file of this client’s has “${p.search.trim()}” in its name, its note or a tag.`} />
               </div>
@@ -291,6 +336,26 @@ export function ClientFilesTabView(p: ClientFilesTabViewProps): JSX.Element {
                     />
                   </section>
                 ))}
+                {p.missing.length > 0 && (
+                  <section aria-label={MISSING_FROM_FOLDER}>
+                    <h4 className="mb-1 text-[13px] font-semibold text-fg">
+                      {MISSING_FROM_FOLDER} <span className="font-normal text-fg-muted">· {plural(p.missing.length, 'file')}</span>
+                    </h4>
+                    <GlassTable
+                      caption={`Files: ${MISSING_FROM_FOLDER}`}
+                      columns={columns}
+                      rows={p.missing}
+                      rowKey={(x) => x.id}
+                      onRowClick={openFile}
+                      rowLabel={(x) => `Open ${x.fileName}`}
+                      sort={p.sort}
+                      onSortChange={p.setSort}
+                      selectedKeys={p.ticked}
+                      onSelectionChange={p.setTicked}
+                      dense
+                    />
+                  </section>
+                )}
               </div>
             )}
           </>
