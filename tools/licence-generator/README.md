@@ -73,6 +73,70 @@ tie a key to an invoice. `help` lists every option.
 **Before every release**, run `trust-file --write`, then build. That ships the
 current list of withdrawn keys.
 
+## The Licence Desk
+
+The same tool in a window: *AETERNA Licence Desk*, a separate small app for
+Bitopi only. On Windows it is one file that runs without installing
+(`AETERNA Licence Desk 1.0.0.exe`); on a Mac with Apple silicon it is an app in
+a disk image. It needs no Node.js and no copy of this repository. It is never
+put on a download page, never sent to a firm and never part of AETERNA CRM's
+installer.
+
+It reads and writes **the same folder and the same register** as the commands
+(`~/.aeterna-licensing`, or `LICENCE_HOME`; **Change folder…** picks another,
+such as the folder on a USB drive), and it runs the same code, so what a
+command refuses the Desk refuses, in the same words. Work done in one shows in
+the other. A key isn't tied to Windows or to the Mac: one Desk, on either,
+issues keys for both versions of the app.
+
+| Page | Does what this command does |
+| --- | --- |
+| Licences | `list`, newest first, with a box to find a firm, a number or a reference. Each licence has **Renew**, **Send again** and **Withdraw**. |
+| New licence | `issue` |
+| Renew | `renew` |
+| Change of name | `replace --firm` |
+| Withdraw | `revoke` |
+| Send a key again | `show` |
+| Clock reset | `clock-reset` |
+| HMRC block | `hmrc-secret` |
+| Check a key | `verify` |
+| Signing key | `init` |
+| Trust file | `trust-file`, saved where you choose |
+
+- **The passphrase** is typed for each action that signs, used for that one
+  action and kept nowhere. So is the HMRC client secret, for an HMRC block.
+- **A licence number** is typed as the list shows it: `12` or `000012`. When a
+  second signing key has issued the same number, the list shows `1/000012`
+  (signing key 1), and that is typed too.
+- **The message for the firm** has **Copy message** and **Copy key** under it.
+- **The trust file.** Where a result says `npm run licence -- trust-file
+  --write`, the Desk's *Trust file* page does that job: save `public-keys.ts`
+  over `src/main/licence/public-keys.ts` in the app's source, commit it, and
+  build the release from it.
+- **Left to the commands:** test keys (`--dev`; the development key lives in
+  this repository, which the Desk doesn't have) and a chosen issue date
+  (`--issued`).
+
+**The first time on a new computer:** copy the licensing folder there from a
+backup (or point the Desk at it with **Change folder…**). With no signing key
+in the folder the Desk opens on *Signing key*, which is right only for a
+first-ever setup: a new key on a second computer would be a second key, and
+the app trusts only the keys in its trust file.
+
+**Building it** (`docs/04_TRD.md` §12.9):
+
+| Command | Makes | Where |
+| --- | --- | --- |
+| `npm run desk:win` | `release/desk/AETERNA Licence Desk 1.0.0.exe`, for Windows x64, with `SHA256SUMS.txt` | on Windows, or on Linux (no Wine needed) |
+| `npm run desk:mac` | `release/desk/AETERNA Licence Desk 1.0.0 arm64.dmg`, signed ad hoc | on a Mac with Apple silicon only |
+| `npm run desk:start` | nothing: builds the Desk and runs it from source | anywhere |
+| `npm run desk:smoke` | nothing: drives the built Desk from its window on a new, empty folder (`npm run desk:smoke:packed` drives the packed one) | anywhere; under xvfb where there is no display |
+
+Neither file is signed with a certificate, so Windows shows SmartScreen's
+*More info → Run anyway* the first time, and a Mac asks once for System
+Settings → Privacy & Security → *Open Anyway*. The Desk's own version (1.0.0)
+is in `licence-desk.yml`, apart from the app's.
+
 ## The HMRC block
 
 The production HMRC client secret reaches each firm in an *HMRC block*
@@ -104,6 +168,13 @@ anything until the register is restored from a backup.
   1. `init --key-id 1`, then `trust-file --write` and release. The app now
      trusts both keys.
   2. Give every firm a replacement under the new key: `replace --serial N --key-id 1`.
+     **Refused today (found 29 Dec 2026, P4.34a in `docs/06_Plan.md`):** the
+     tool reads `--key-id` here as the key the licence was *issued* under, finds
+     no licence N under the new key and stops with "There is no licence N in the
+     register". Until P4.34a is built, a firm is moved to the new key with
+     `revoke` and `issue --new-account --firm … --starts …` with the firm's
+     dates. The Desk's *Change of name* page offers no signing key for the same
+     reason.
   3. Only then remove the old key's file from the folder and release again.
      Keys signed with a removed id stop working, including ones already entered.
 - **Lost passphrase or key file:** you can't issue keys the current app accepts.

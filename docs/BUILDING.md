@@ -201,7 +201,12 @@ the foundation settled while it was being built.
   `people.directory` for person pickers and `firm.get` for the firm's details.
 - **licence:** replace `src/main/licence/gate.ts`, keeping `isReadOnly()` and `licenceHolder()`.
   Fill `startLicence()` in `src/main/licence/startup.ts` (step 5; may return a Promise) and the tool
-  in `tools/licence-generator/`.
+  in `tools/licence-generator/`. The tool's window, the Licence Desk (`tools/licence-desk/`,
+  `04_TRD.md` §12.9), has no licence rules of its own: a new command or option goes in
+  `commands.ts`, then in `contract.ts`'s `ACTIONS` as data (its fields and the secret it needs),
+  and the window draws it. Its views are presenters (`*View.tsx`); `useDesk.ts` holds the state
+  and `desk.ts` is the only file that names `window.desk`. Run it with `npm run desk:start` and
+  drive it with `npm run desk:smoke`.
   Others use: `<WriteButton>` (`components/licence/WriteButton.tsx`) for every save button — it stays
   focusable and explains itself while read-only — `useReadOnly()` (`components/licence/useLicence.ts`),
   `<ReadOnlyNote what="add clients" />`, and in the main process `licenceHolder()` and
