@@ -19498,7 +19498,7 @@ What only real PCs can show is listed by P11.68 and checked by the owner as A26,
   - Why: `02_AppFlow.md` §8.4: every screen a person can reach is found by Go to… (Ctrl K). The Files list is a tab, not a route, so it needs a provider of its own (`navigation/searchProviders.ts`). Split from P11.59a under plan rule 2.
   - Files: `src/renderer/src/screens/files/searchProvider.ts` (new), `src/renderer/src/navigation/searchProviders.ts`, `tests/renderer/files/files-tab.test.tsx`
   - Depends on: P11.59a
-  - Acceptance: With the switch on (`currentSwitches()`), typing "files" in Go to… offers "Files: every client's files", which opens `clients { tab: 'files' }`. With the switch off the provider gives nothing, and Go to… is exactly today's. The provider calls no channel. `tests/renderer/slots.test.tsx` passes.
+  - Acceptance: With the switch on (`currentSwitches()`), typing "files" in Go to… offers "Files: every client's files", which opens `clients { tab: 'files' }`. With the switch off the provider is not one of Go to…'s providers (`searchProvidersFor(switches)`, as the client's tabs and the Settings sections are listed for a copy's switches), so it gives nothing and Go to… is exactly today's. The provider calls no channel. `tests/renderer/slots.test.tsx` passes.
   - Verify: `npm run gate`; `npm test -- tests/renderer/files tests/renderer/slots.test.tsx`
   - Branch: `feat/files-screen`
   - Commit: `feat(files): let Go to… find the Files list`

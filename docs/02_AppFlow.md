@@ -542,7 +542,7 @@ An in-app zustand store, not URLs (`stores/router.ts`). `navigate(id, params, { 
 
 ### 8.4 Go to… (Ctrl K)
 
-Providers asked in order (`navigation/searchProviders.ts`); results show in this order. Empty text: "Start typing a client’s name or code, or the name of a screen."; no results: "Nothing matches “{q}”. Try part of a name, a client code or a company number."
+Providers asked in order (`searchProvidersFor(switches)` in `navigation/searchProviders.ts`, which leaves the files provider out while the `clientFolders` switch is off, so Go to… is then as it was before block 11B); results show in this order. Empty text: "Start typing a client’s name or code, or the name of a screen."; no results: "Nothing matches “{q}”. Try part of a name, a client code or a company number."
 
 | Provider | Heading | Minimum characters | Channel | Opens |
 |---|---|---|---|---|
@@ -550,6 +550,7 @@ Providers asked in order (`navigation/searchProviders.ts`); results show in this
 | references | Whose reference is this? | 4 (`LOOKUP_MIN_LENGTH`) | `references.lookup` | A client's reference → `clientFile { clientId, tab: 'references' }`; the practice's own → `settings { section: 'firm' }` (firm details) or `practice` |
 | deadlines | Deadlines | 2 | `deadlines.list` | Shortcuts ("my…", "over…", "unassigned") → `deadlines` with params; a deadline → `clientFile { clientId, tab: 'deadlines' }` |
 | work | Tasks and invoices | 2 | `invoices.list`, `tasks.list` | Shortcuts → `tasks { assignee: 'me' }`, `billing { tab: 'owed' }`, `wip`; an invoice → `billing { tab: 'invoices', invoice }`; a task → `tasks { task }` |
+| files (only while `clientFolders` is on; P11.59b) | Files | 1 | none | "Files: every client’s files" → `clients { tab: 'files' }`, the Files list (§3.4). Offered when what was typed starts "files", "every client’s files", "client files", "documents" or "folders", or a word inside them |
 | screens | Screens | 0 | none | Every route the person can open that needs no parameter |
 
 A provider whose search fails throws (a `SearchFailed`, from `navigation/searchFailed.ts`, carrying its shortcuts, when it has some); Go to… then shows "{noun} couldn’t be searched just now" under its heading (the provider's `noun`, or its heading), with any shortcuts, and the other providers' results still show. "Nothing matches …" shows only when every provider answered and none found anything (GAP-AF-06, P3.15; the providers stop swallowing their failures in P3.15a and P3.15c).

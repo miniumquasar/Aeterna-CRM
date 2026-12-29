@@ -32,7 +32,7 @@ places (the `ApiEvents` interface and the `EVENT_NAMES` table; the compiler chec
 | Settings sections | `src/renderer/src/screens/settings/<Name>Section.tsx` (listed in `sections.ts`) |
 | Client file tabs | the tab files listed in `src/renderer/src/screens/clients/clientFileTabs.ts` (each gets `{ clientId }`) |
 | Setup wizard steps | `src/renderer/src/screens/setup/<Name>Step.tsx` (listed in `steps.ts`) |
-| Go to… results | your provider, listed in `navigation/searchProviders.ts`: clients `screens/clients/searchProvider.ts`, references `screens/practice/searchProvider.ts` (whose reference is this?), compliance `screens/compliance/searchProvider.ts`, work `screens/work/searchProvider.ts` |
+| Go to… results | your provider, listed in `navigation/searchProviders.ts`: clients `screens/clients/searchProvider.ts`, references `screens/practice/searchProvider.ts` (whose reference is this?), compliance `screens/compliance/searchProvider.ts`, work `screens/work/searchProvider.ts`, files `screens/files/searchProvider.ts` (the Files list; listed only while `clientFolders` is on) |
 | Banners in the shell | `components/licence/LicenceBanner.tsx`, `components/system/DatabaseStatusBanner.tsx`, `components/recovery/RecoveryPrompt.tsx`, `components/session/IdleWarning.tsx`, `components/notifications/NotificationBell.tsx` |
 | The splash (design) | `components/layout/Splash.tsx`, rendered by `App.tsx` over everything; render null when done |
 | Start-up hooks (backup) | `src/main/backup/startup.ts`: `applyPendingRestore()` runs before the key is read; `recoverDatabaseKey()` runs when the key file is missing, damaged or wrong, and may open an unlock window on the app's page at `#/unlock`, where `App.tsx` shows `components/recovery/UnlockApp.tsx` |
@@ -426,7 +426,7 @@ last task before the switch brings this entry in line with the code (P11.69 for 
   (the switches of Phase 11), `src/main/files/**`, `src/main/ipc/files.ts` (the handlers) and `src/main/ipc/files-jobs.ts` (the scan and the listening as jobs, P11.57a), migrations `1300`–`1399`
   (`src/main/db/migrations/1300_files/`), `src/renderer/src/screens/files/**` (the client file's
   `ClientFilesTab.tsx`, which takes the place of the comms domain's Documents tab when the switch is on, and
-  the Files list shown as a tab of Clients), `src/renderer/src/screens/settings/ClientFoldersSection.tsx` with
+  the Files list shown as a tab of Clients, the Go to… provider `searchProvider.ts`), `src/renderer/src/screens/settings/ClientFoldersSection.tsx` with
   `useClientFoldersSection.ts` and `ClientFoldersSectionView.tsx`, `src/renderer/src/lib/switches.ts`, the tests under `tests/*/files/` and `tests/main/access/files.test.ts`,
   `e2e/flows/client-files.mjs`.
 - **Uses, and does not own:** the comms domain's encrypted store, as the sealed store (`storeSealedFile`,

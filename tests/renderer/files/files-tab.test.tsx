@@ -5,16 +5,21 @@
  * the switch on, a strip stands under the screen's title, the route chooses
  * the tab, and the Files tab draws the list of every client's files; with it
  * off there is no strip and the screen is as it always was, whatever the
- * route says. Made-up clients and files only.
+ * route says. And Go to… (P11.59b), which offers the Files list while the
+ * switch is on and nothing of it while it is off. Made-up clients and files
+ * only.
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { FileSearchPage, FoundFile } from '@shared/contracts/files'
 import type { Role } from '@shared/domain/roles'
+import { FILES_AND_MESSAGES } from '@shared/files-and-messages'
 import ClientsScreen from '@renderer/screens/clients/ClientsScreen'
 import { useClientList } from '@renderer/screens/clients/listState'
+import { filesSearchProvider } from '@renderer/screens/files/searchProvider'
 import { useFilesList } from '@renderer/screens/files/useFilesTab'
+import { SEARCH_PROVIDERS, searchProvidersFor, type SearchContext } from '@renderer/navigation/searchProviders'
 import { useRouter } from '@renderer/stores/router'
 import { listItem, page } from '../clients/kit'
 import { licenceStatus } from '../licence/fixtures'
@@ -146,5 +151,38 @@ describe('the Clients screen with client folders switched on', () => {
     expect(screen.getByText('1–1 of 1 file')).toBeTruthy()
     // Whose files a person sees is the main process's to decide: the screen sends a page, and no client.
     expect(callsTo(bridge, 'files.search')).toEqual([{ page: 1 }])
+  })
+})
+
+describe('Go to… and the Files list (P11.59b)', () => {
+  const went: Array<[string, unknown]> = []
+  const ctx: SearchContext = { role: 'staff', dev: false, navigate: (id, params) => void went.push([id, params]) }
+  /** What the provider offers for what was typed. */
+  const offered = async (typed: string): Promise<string[]> => (await filesSearchProvider.search(typed, ctx)).map((r) => r.title)
+
+  it('is one of Go to…’s providers only while client folders are switched on, asked before the screens', () => {
+    expect(searchProvidersFor({ ...FILES_AND_MESSAGES, clientFolders: true }).map((p) => p.id)).toEqual(['clients', 'references', 'deadlines', 'work', 'files', 'screens'])
+    // With the switch off the list is the one Go to… always had: the provider is never asked.
+    expect(FILES_AND_MESSAGES.clientFolders).toBe(false)
+    expect(searchProvidersFor(FILES_AND_MESSAGES).map((p) => p.id)).toEqual(['clients', 'references', 'deadlines', 'work', 'screens'])
+    expect(SEARCH_PROVIDERS.map((p) => p.id)).toEqual(searchProvidersFor(FILES_AND_MESSAGES).map((p) => p.id))
+    expect(filesSearchProvider).toMatchObject({ id: 'files', heading: 'Files', minQueryLength: 1 })
+  })
+
+  it('offers the list for its name and the words a person might type for it, and calls no channel', async () => {
+    const bridge = installBridge({})
+    for (const typed of ['files', 'FILES', ' fil ', 'f', 'client files', 'client fi', 'every client', "every client's files", 'client’s', 'documents', 'doc', 'folders', 'fold']) {
+      expect(await offered(typed), typed).toEqual(['Files: every client’s files'])
+    }
+    for (const typed of ['', '  ', 'tasks', 'iles', 'filesx', 'cabinet', 'ments']) expect(await offered(typed), typed).toEqual([])
+    expect(bridge.calls).toEqual([])
+  })
+
+  it('opens the Clients screen at its Files tab', async () => {
+    const [result] = await filesSearchProvider.search('files', ctx)
+    expect(result).toMatchObject({ id: 'files:list', subtitle: 'Searchable by name, note, tag, type and date', hint: 'Screen' })
+    went.length = 0
+    result.perform(ctx)
+    expect(went).toEqual([['clients', { tab: 'files' }]])
   })
 })
