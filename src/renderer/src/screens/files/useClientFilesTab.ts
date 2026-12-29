@@ -12,7 +12,8 @@
  * identity document; a toast says what was added, and a warning names each
  * file that wasn't, with why), `files.open` (in its own program, where it
  * is; a sealed file as a read-only copy), `files.show`, `files.openFolder`
- * and `files.makeFolder`.
+ * and `files.makeFolder`. It also holds the file the file dialog is open on
+ * (FileDialog, from its own hook).
  *
  * A screen never sends a path: every call names the client or a file by its
  * record. Every action that changes the list invalidates FILES_QUERIES.
@@ -91,6 +92,12 @@ export interface ClientFilesTabReady {
   /** Reads the list again, which also looks again for the place. */
   tryAgain: () => void
   trying: boolean
+  /** The client's sub-folders, for the dialogs that move a file. */
+  subFolders: readonly string[]
+  /** The file the file dialog is open on; null when it is shut. */
+  editing: FileRow | null
+  edit: (file: FileRow) => void
+  closeEditing: () => void
 }
 
 export type ClientFilesTabState = { state: 'loading' } | { state: 'error'; error: ApiCallError; retry: () => void; retrying: boolean } | ClientFilesTabReady
@@ -113,6 +120,7 @@ export function useClientFilesTab(clientId: number): ClientFilesTabState {
   const q = useApiQuery('files.list', { clientId })
   const tags = useApiQuery('fileTags.list', undefined)
   const [chosen, setChosen] = useState<string | null>(null)
+  const [editing, setEditing] = useState<FileRow | null>(null)
   const add = useApiMutation('files.add', { invalidates: FILES_QUERIES })
   const open = useApiMutation('files.open')
   const show = useApiMutation('files.show')
@@ -198,6 +206,10 @@ export function useClientFilesTab(clientId: number): ClientFilesTabState {
     makingFolder: make.isPending,
     openSettings: () => navigate('settings', { section: 'clientFolders' }),
     tryAgain: () => void q.refetch(),
-    trying: q.isFetching
+    trying: q.isFetching,
+    subFolders: d.subFolders,
+    editing,
+    edit: setEditing,
+    closeEditing: () => setEditing(null)
   }
 }

@@ -6,17 +6,20 @@
  * domain.
  *
  * The container (03_UI_Spec §7.1, OD-2 strict): useClientFilesTab() holds
- * the tab's state and calls, and ClientFilesTabView draws them.
+ * the tab's state and calls, and ClientFilesTabView draws them; while a file
+ * is being changed, FileDialog fills the view's dialog slot, from its own
+ * hook.
  */
 import { Loading } from '@renderer/components/ui'
 import type { ClientFileTabProps } from '@renderer/screens/clients/clientFileTabs'
 import { ClientProblem } from '@renderer/screens/clients/kit/ui'
 import { ClientFilesTabView } from './ClientFilesTabView'
+import { FileDialog } from './FileDialog'
 import { useClientFilesTab } from './useClientFilesTab'
 
 export default function ClientFilesTab({ clientId }: ClientFileTabProps): JSX.Element {
   const t = useClientFilesTab(clientId)
   if (t.state === 'error') return <ClientProblem error={t.error} onRetry={t.retry} retrying={t.retrying} what="The files" />
   if (t.state === 'loading') return <Loading label="Loading the files…" />
-  return <ClientFilesTabView {...t} />
+  return <ClientFilesTabView {...t} dialog={t.editing && <FileDialog key={t.editing.id} file={t.editing} clientId={clientId} subFolders={t.subFolders} onClose={t.closeEditing} />} />
 }
