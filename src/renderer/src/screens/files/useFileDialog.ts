@@ -110,10 +110,13 @@ export function useFileDialog({ file, clientId, subFolders, onClose }: FileDialo
     onClose()
   }
 
-  /** The move, once the name and the note are as asked: the file by its record, the folder by its name, the client by its id. */
-  const moveIt = (name: string): void => {
+  /**
+   * The move, once the name and the note are as asked: the file by its record, the folder by its name, the client by
+   * its id. With nothing to move, the dialog closes: saying so when something was saved, and silently when nothing was asked.
+   */
+  const moveIt = (name: string, saved: boolean): void => {
     const moving = can.move && (away ? other !== null : folder !== STAYS && folder !== file.folder)
-    if (!moving) return done('File saved', name)
+    if (!moving) return saved ? done('File saved', name) : onClose()
     move.mutate(
       { ids: [file.id], subFolder: folder, ...(away && other ? { clientId: other.id } : {}) },
       {
@@ -137,8 +140,8 @@ export function useFileDialog({ file, clientId, subFolders, onClose }: FileDialo
     if (away && !folder) return setErrors({ subFolder: 'Choose the folder it goes in.' })
     const text = note.trim() || null
     const values = { ...(can.rename && name !== file.fileName ? { fileName: name } : {}), ...(text !== (file.note ?? null) ? { note: text } : {}) }
-    if (!Object.keys(values).length) return moveIt(file.fileName)
-    update.mutate({ id: file.id, values }, { onSuccess: (x) => moveIt(x.fileName), onError: refused })
+    if (!Object.keys(values).length) return moveIt(file.fileName, false)
+    update.mutate({ id: file.id, values }, { onSuccess: (x) => moveIt(x.fileName, true), onError: refused })
   }
 
   return {
