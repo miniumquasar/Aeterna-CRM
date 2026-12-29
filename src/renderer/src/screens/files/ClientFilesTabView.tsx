@@ -289,6 +289,9 @@ export function ClientFilesTabView(p: ClientFilesTabViewProps): JSX.Element {
           <GlassButton size="sm" icon={Tags} onClick={() => p.tag(p.tickedFiles)}>
             Tags…
           </GlassButton>
+          <GlassButton size="sm" icon={FolderInput} onClick={() => p.move(p.tickedFiles)}>
+            Move…
+          </GlassButton>
           <GlassButton size="sm" variant="ghost" icon={X} className="ml-auto" onClick={p.untickAll}>
             Untick all
           </GlassButton>

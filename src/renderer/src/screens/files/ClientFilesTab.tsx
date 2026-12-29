@@ -15,6 +15,7 @@ import type { ClientFileTabProps } from '@renderer/screens/clients/clientFileTab
 import { ClientProblem } from '@renderer/screens/clients/kit/ui'
 import { ClientFilesTabView } from './ClientFilesTabView'
 import { FileDialog } from './FileDialog'
+import { MoveDialog } from './MoveDialog'
 import { TagPicker } from './TagPicker'
 import { useClientFilesTab } from './useClientFilesTab'
 
@@ -22,11 +23,13 @@ export default function ClientFilesTab({ clientId }: ClientFileTabProps): JSX.El
   const t = useClientFilesTab(clientId)
   if (t.state === 'error') return <ClientProblem error={t.error} onRetry={t.retry} retrying={t.retrying} what="The files" />
   if (t.state === 'loading') return <Loading label="Loading the files…" />
-  // One dialog at a time: the file dialog, or the tag picker for the file or files it was opened on.
+  // One dialog at a time: the file dialog, the tag picker for the file or files it was opened on, or the move dialog for the ticked files.
   const dialog = t.editing ? (
     <FileDialog key={t.editing.id} file={t.editing} clientId={clientId} subFolders={t.subFolders} onClose={t.closeEditing} />
   ) : t.tagging ? (
     <TagPicker files={t.tagging} onClose={t.closeTagging} />
+  ) : t.moving ? (
+    <MoveDialog files={t.moving} clientId={clientId} subFolders={t.subFolders} onClose={t.closeMoving} />
   ) : null
   return <ClientFilesTabView {...t} dialog={dialog} />
 }

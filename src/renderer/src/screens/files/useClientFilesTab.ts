@@ -124,6 +124,10 @@ export interface ClientFilesTabReady {
   tagging: FileRow[] | null
   tag: (files: readonly FileRow[]) => void
   closeTagging: () => void
+  /** The files the move dialog is open on, as the list had them when it opened; null when it is shut. */
+  moving: FileRow[] | null
+  move: (files: readonly FileRow[]) => void
+  closeMoving: () => void
 }
 
 export type ClientFilesTabState = { state: 'loading' } | { state: 'error'; error: ApiCallError; retry: () => void; retrying: boolean } | ClientFilesTabReady
@@ -157,6 +161,8 @@ export function useClientFilesTab(clientId: number): ClientFilesTabState {
   const [ticks, setTicks] = useState<{ clientId: number; ids: ReadonlySet<RowKey> }>({ clientId, ids: NO_TICKS })
   /** The files the tag picker is open on, by id: the picker reads them from the list, so a tag put on meanwhile is seen. */
   const [taggingIds, setTaggingIds] = useState<readonly number[] | null>(null)
+  /** The files the move dialog is open on: as they were when it opened, so what it says afterwards is about the files it was asked to move. */
+  const [moving, setMoving] = useState<FileRow[] | null>(null)
   const add = useApiMutation('files.add', { invalidates: FILES_QUERIES })
   const open = useApiMutation('files.open')
   const show = useApiMutation('files.show')
@@ -272,6 +278,9 @@ export function useClientFilesTab(clientId: number): ClientFilesTabState {
     closeEditing: () => setEditing(null),
     tagging,
     tag: (chosenFiles) => setTaggingIds(chosenFiles.map((file) => file.id)),
-    closeTagging: () => setTaggingIds(null)
+    closeTagging: () => setTaggingIds(null),
+    moving,
+    move: (chosenFiles) => setMoving([...chosenFiles]),
+    closeMoving: () => setMoving(null)
   }
 }
