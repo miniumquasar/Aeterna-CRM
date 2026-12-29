@@ -175,7 +175,8 @@ export const ACTIONS: readonly Action[] = [
     nav: 'Signing key',
     title: 'Create a signing key',
     intro:
-      'Every licence key is signed with Bitopi’s signing key. This makes one in the licensing folder, sealed with a passphrase. Do it once. Then back up the folder and the passphrase, separately, and save the trust file. To replace a key that may have leaked, create the next number.',
+      'Every licence key is signed with Bitopi’s signing key. This makes one in the licensing folder, sealed with a passphrase. Do it once. ' +
+      'Then back up the folder and the passphrase, separately, and save the trust file. To replace a key that may have leaked, create the next number.',
     fields: [{ name: 'key-id', label: 'Signing key number', kind: 'number', required: false, help: 'Leave empty for 0, the first key.' }],
     secret: 'new-passphrase',
     submit: 'Create signing key',
@@ -187,7 +188,8 @@ export const ACTIONS: readonly Action[] = [
     nav: 'Trust file',
     title: 'Save the trust file',
     intro:
-      'The trust file, public-keys.ts, holds the public half of each signing key and the list of withdrawn keys. Save it over src/main/licence/public-keys.ts in the app’s source before every release, so that the release accepts new keys and refuses withdrawn ones.',
+      'The trust file, public-keys.ts, holds the public half of each signing key and the list of withdrawn keys. ' +
+      'Save it over src/main/licence/public-keys.ts in the app’s source before every release, so that the release accepts new keys and refuses withdrawn ones.',
     fields: [],
     secret: 'none',
     submit: 'Save trust file…',
