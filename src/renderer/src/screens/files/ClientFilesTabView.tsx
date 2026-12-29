@@ -11,11 +11,11 @@
  * useClientFilesTab(). Owned by the files domain.
  */
 import type { ReactNode } from 'react'
-import { ExternalLink, FileArchive, FileSpreadsheet, FileText, FolderInput, FolderOpen, FolderPlus, FolderSearch, Image, Link2, Lock, Mail, Pencil, RefreshCw, Settings2, Tags, TriangleAlert, type LucideIcon } from 'lucide-react'
+import { ExternalLink, FileArchive, FileSearch, FileSpreadsheet, FileText, FolderInput, FolderOpen, FolderPlus, FolderSearch, Image, Link2, Lock, Mail, Pencil, RefreshCw, Settings2, Tags, TriangleAlert, type LucideIcon } from 'lucide-react'
 import { WriteButton } from '@renderer/components/licence/WriteButton'
 import { Banner, type BannerTone } from '@renderer/components/system/Banner'
 import { formatBytes } from '@renderer/components/system/format'
-import { GlassBadge, GlassButton, GlassCard, GlassTable, Select, Tooltip, VisuallyHidden, type Column } from '@renderer/components/ui'
+import { GlassBadge, GlassButton, GlassCard, GlassTable, SearchInput, Segmented, Select, Tooltip, VisuallyHidden, type Column } from '@renderer/components/ui'
 import { formatDate, plural } from '@renderer/lib/format'
 import { PersonChip, QuietEmpty } from '@renderer/screens/clients/kit/ui'
 import type { ClientFilesTabReady, FileRow, FilesNotice } from './useClientFilesTab'
@@ -222,7 +222,9 @@ export function ClientFilesTabView(p: ClientFilesTabViewProps): JSX.Element {
       {notice && <Notice notice={notice} openSettings={p.openSettings} tryAgain={p.tryAgain} trying={p.trying} makeFolder={p.makeFolder} makingFolder={p.makingFolder} />}
       <GlassCard
         title="Files"
-        subtitle={files.length ? `${plural(files.length, 'file')} · ${formatBytes(totalBytes)}` : 'Plain files in the client’s folder, which File Explorer and Finder can open too'}
+        subtitle={
+          !files.length ? 'Plain files in the client’s folder, which File Explorer and Finder can open too' : p.search.trim() ? `${p.shown} of ${plural(files.length, 'file')}` : `${plural(files.length, 'file')} · ${formatBytes(totalBytes)}`
+        }
         padding="sm"
         actions={
           <>
@@ -242,7 +244,40 @@ export function ClientFilesTabView(p: ClientFilesTabViewProps): JSX.Element {
             <QuietEmpty icon={FileText} title="No files yet" body={NO_FILES} />
           </div>
         ) : (
-          <GlassTable caption="Files" columns={columns} rows={files} rowKey={(x) => x.id} onRowClick={openFile} rowLabel={(x) => `Open ${x.fileName}`} initialSort={null} dense />
+          <>
+            <div className="mb-3 flex flex-wrap items-center gap-2" data-print="hide">
+              <SearchInput label="Search this client’s files" placeholder="Name, tag or note" value={p.search} onChange={p.setSearch} size="sm" className="w-full sm:w-72" />
+              <Segmented size="sm" label="Group the files" value={p.grouping} onChange={p.setGrouping} options={p.groupings} />
+            </div>
+            {p.groups.length === 0 ? (
+              <div className="px-2 py-2">
+                <QuietEmpty icon={FileSearch} title="No files match" body={`No file of this client’s has “${p.search.trim()}” in its name, its note or a tag.`} />
+              </div>
+            ) : (
+              <div className="flex flex-col gap-5">
+                {p.groups.map((group) => (
+                  <section key={group.key} aria-label={group.title || undefined}>
+                    {group.title && (
+                      <h4 className="mb-1 text-[13px] font-semibold text-fg">
+                        {group.title} <span className="font-normal text-fg-muted">· {plural(group.files.length, 'file')}</span>
+                      </h4>
+                    )}
+                    <GlassTable
+                      caption={group.title ? `Files: ${group.title}` : 'Files'}
+                      columns={columns}
+                      rows={group.files}
+                      rowKey={(x) => x.id}
+                      onRowClick={openFile}
+                      rowLabel={(x) => `Open ${x.fileName}`}
+                      sort={p.sort}
+                      onSortChange={p.setSort}
+                      dense
+                    />
+                  </section>
+                ))}
+              </div>
+            )}
+          </>
         )}
       </GlassCard>
       {dialog}

@@ -25,11 +25,13 @@ import { useState } from 'react'
 import type { ClientFile, FileTag, FileTagSummary } from '@shared/contracts/files'
 import { roleAtLeast } from '@shared/domain/roles'
 import type { Channel } from '@shared/ipc/contract'
+import type { SortState } from '@renderer/components/ui'
 import { useApiMutation, useApiQuery, type ApiCallError } from '@renderer/lib/api'
 import { plural } from '@renderer/lib/format'
 import { navigate } from '@renderer/stores/router'
 import { useActor } from '@renderer/stores/session'
 import { toast } from '@renderer/stores/toast'
+import { FILE_GROUPING_LABELS, FILE_GROUPINGS, filterFiles, groupFiles, sortFiles, type FileGroup, type FileGrouping } from './filesState'
 
 /** What a change to a client's files makes stale: the lists of files and of tags, and the stored documents a sealed file is. */
 export const FILES_QUERIES: readonly Channel[] = ['files.list', 'fileTags.list', 'documents.list']
@@ -92,6 +94,20 @@ export interface ClientFilesTabReady {
   /** Reads the list again, which also looks again for the place. */
   tryAgain: () => void
   trying: boolean
+  /** What is typed in the search box: the list is cut down as each key is pressed. */
+  search: string
+  setSearch: (search: string) => void
+  grouping: FileGrouping
+  setGrouping: (grouping: FileGrouping) => void
+  /** The groupings offered, in words. */
+  groupings: ReadonlyArray<{ value: FileGrouping; label: string }>
+  /** The column the tables are sorted by, by its id; null for the order the files come in, which is by name. */
+  sort: SortState | null
+  setSort: (sort: SortState | null) => void
+  /** The files the search leaves, in name order, under the headings of the grouping chosen (one group with no title when there is none). */
+  groups: Array<FileGroup<FileRow>>
+  /** How many files the search leaves. */
+  shown: number
   /** The client's sub-folders, for the dialogs that move a file. */
   subFolders: readonly string[]
   /** The file the file dialog is open on; null when it is shut. */
@@ -105,6 +121,8 @@ export interface ClientFilesTabReady {
 }
 
 export type ClientFilesTabState = { state: 'loading' } | { state: 'error'; error: ApiCallError; retry: () => void; retrying: boolean } | ClientFilesTabReady
+
+const GROUPINGS = FILE_GROUPINGS.map((value) => ({ value, label: FILE_GROUPING_LABELS[value] }))
 
 /** The tree of tags as a table by id, in the list's own order. */
 function tagsById(tree: readonly FileTag[]): Map<number, FileTagSummary> {
@@ -125,6 +143,9 @@ export function useClientFilesTab(clientId: number): ClientFilesTabState {
   const tags = useApiQuery('fileTags.list', undefined)
   const [chosen, setChosen] = useState<string | null>(null)
   const [editing, setEditing] = useState<FileRow | null>(null)
+  const [search, setSearch] = useState('')
+  const [grouping, setGrouping] = useState<FileGrouping>('none')
+  const [sort, setSort] = useState<SortState | null>(null)
   /** The files the tag picker is open on, by id: the picker reads them from the list, so a tag put on meanwhile is seen. */
   const [taggingIds, setTaggingIds] = useState<readonly number[] | null>(null)
   const add = useApiMutation('files.add', { invalidates: FILES_QUERIES })
@@ -146,6 +167,10 @@ export function useClientFilesTab(clientId: number): ClientFilesTabState {
       .map((id) => names.get(id))
       .filter((tag): tag is FileTagSummary => tag !== undefined)
   }))
+
+  // The search, then name order (the tables sort by a column from there, files that tie staying in name order), then the groups.
+  const left = filterFiles(files, search, [], [], names)
+  const groups = groupFiles(sortFiles(left), grouping, names)
 
   const stillListed = taggingIds === null ? [] : files.filter((file) => taggingIds.includes(file.id))
   const tagging = stillListed.length ? stillListed : null
@@ -216,6 +241,15 @@ export function useClientFilesTab(clientId: number): ClientFilesTabState {
     openSettings: () => navigate('settings', { section: 'clientFolders' }),
     tryAgain: () => void q.refetch(),
     trying: q.isFetching,
+    search,
+    setSearch,
+    grouping,
+    setGrouping,
+    groupings: GROUPINGS,
+    sort,
+    setSort,
+    groups,
+    shown: left.length,
     subFolders: d.subFolders,
     editing,
     edit: setEditing,
