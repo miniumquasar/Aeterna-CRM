@@ -44,8 +44,13 @@ import { errorMessage, useApiEvent, useApiMutation, useApiQuery, type ApiCallErr
 import { formatCount, plural } from '@renderer/lib/format'
 import { useActor } from '@renderer/stores/session'
 
-/** What choosing or connecting the place makes stale. */
-export const FILE_LOCATION_QUERIES: readonly Channel[] = ['fileLocation.get']
+/**
+ * What choosing or connecting the place, or a scan asked for here, makes
+ * stale: where the place stands, and every client's list of files, which
+ * says where the place stands too (a Files tab opened straight afterwards
+ * would otherwise go on saying "no place yet" from the read it kept).
+ */
+export const FILE_LOCATION_QUERIES: readonly Channel[] = ['fileLocation.get', 'files.list']
 
 /** The two steps that take a folder from the main process's window. */
 type Step = 'choose' | 'connect'

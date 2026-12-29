@@ -151,14 +151,14 @@ function fileColumns({ showInFolder }: Pick<ClientFilesTabReady, 'showInFolder'>
           <span className="text-fg-subtle">—</span>
         )
     },
-    { id: 'size', header: 'Size', width: '6rem', align: 'end', hideBelow: 'md', sortValue: (x) => x.sizeBytes, cell: (x) => <span className="tabular text-fg-muted">{formatBytes(x.sizeBytes)}</span> },
+    { id: 'size', header: 'Size', width: '6.5rem', align: 'end', hideBelow: 'md', sortValue: (x) => x.sizeBytes, cell: (x) => <span className="tabular whitespace-nowrap text-fg-muted">{formatBytes(x.sizeBytes)}</span> },
     {
       id: 'modified',
       header: 'Modified',
-      width: '7.5rem',
+      width: '8rem',
       hideBelow: 'lg',
       sortValue: (x) => x.modifiedAt ?? '',
-      cell: (x) => <span className="tabular text-fg">{formatDate(x.modifiedAt ? x.modifiedAt.slice(0, 10) : null)}</span>
+      cell: (x) => <span className="tabular whitespace-nowrap text-fg">{formatDate(x.modifiedAt ? x.modifiedAt.slice(0, 10) : null)}</span>
     },
     {
       id: 'added',
@@ -209,7 +209,7 @@ export function ClientFilesTabView(p: ClientFilesTabViewProps): JSX.Element {
             <GlassButton size="sm" variant="ghost" icon={FolderOpen} loading={openingFolder} disabled={!canOpenFolder} onClick={openFolder} data-testid="files-open-folder">
               Open the folder
             </GlassButton>
-            <Select size="sm" aria-label="Where new files go" value={target} options={targets} onChange={setTarget} className="w-52" />
+            <Select size="sm" aria-label="Where new files go" value={target} options={targets} onChange={setTarget} className="w-64" />
             <WriteButton size="sm" variant="primary" icon={FolderPlus} loading={adding} onClick={addFiles} data-testid="files-add">
               Add files
             </WriteButton>
