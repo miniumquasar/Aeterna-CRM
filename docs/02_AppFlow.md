@@ -1423,6 +1423,8 @@ Block 11B (08 §5.3 to §5.5); P11.30 to P11.56. All are writes, client-scoped, 
 | **Forget** (a missing file; partners) | Confirm: "Forget {name}? Its record and tags go. No file is deleted." → `files.forget` | current since P11.55 (`useClientFilesTab.ts`, the app's own question); `files.forget` current (P11.43a). As built: the button stands on a missing file's row, where **Seal** stands on the others, for a partner (`can.forget` of `files.list`); the question names the file in quotes; afterwards a toast, and the list is read again |
 | **Make the folder** | `files.makeFolder`: makes the client's folder and sub-folders now, or again if it was deleted | the action target; `files.makeFolder` current (P11.38a, §11.17) |
 
+As built (P11.56): the tab keeps its list live. It reads the list and the tags again when `files.changed` names its client or names none, and when the window comes back to the front, at most once in five seconds. Only the reads are done again: the ticks, the search, the grouping and an open dialog with what was typed into it stay as they were, and a ticked file the list no longer has is no longer counted.
+
 As built (P11.31, P11.31a; behind the `clientFolders` switch, and `unavailable` without it), in `src/main/ipc/files.ts` with the rules in `src/main/files/tags.ts` (P11.30):
 
 - `fileTags.list` (read, anyone signed in) gives the practice's tags as a tree: Category, Tax year and Source first, each a heading for the tags under it (`heading`), then the practice's own by name. Each tag comes with how many files carry it among the clients the person may see, so the channel is client-scoped (`tests/main/access/files.test.ts`): a member of staff's counts are of their own clients' files.

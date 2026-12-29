@@ -6,11 +6,13 @@
  * state of the place and of the client's folder with its one step and who
  * may take it. And the tab's place in the client file's tab list, which it
  * takes from Documents, under the same id, only while the clientFolders
- * switch is on. Made-up clients, folders and files only.
+ * switch is on. And, since P11.56, the list kept live: read again when the
+ * main process says this client's files changed, and when the window comes
+ * back to the front. Made-up clients, folders and files only.
  */
 import { useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { FILES_AND_MESSAGES } from '@shared/files-and-messages'
 import { CLIENT_FILE_TABS, clientFileTabsFor } from '@renderer/screens/clients/clientFileTabs'
@@ -19,7 +21,7 @@ import { sortFiles, type FileSort } from '@renderer/screens/files/filesState'
 import { useRouter } from '@renderer/stores/router'
 import { toast } from '@renderer/stores/toast'
 import { licenceStatus } from '../licence/fixtures'
-import { callsTo, CLIENT_FOLDER, clientFiles, file, installBridge, ok, refuse, renderWithApp, TAGS, type Answer } from './kit'
+import { callsTo, CLIENT_FOLDER, clientFiles, file, hearEvents, installBridge, ok, refuse, renderWithApp, TAGS, type Answer } from './kit'
 
 const CLIENT = 7
 
@@ -29,6 +31,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
+  vi.useRealTimers()
   vi.restoreAllMocks()
   delete window.aeterna
   window.sessionStorage.clear()
@@ -37,6 +40,19 @@ afterEach(() => {
 const button = (name: string | RegExp): HTMLElement | null => screen.queryByRole('button', { name })
 const notice = (): HTMLElement => screen.getByTestId('files-notice')
 const table = (over: Record<string, Answer> = {}): Record<string, Answer> => ({ 'fileTags.list': () => ok(TAGS), ...over })
+
+/** The tab, with a button that shows it the next client without drawing it afresh. */
+function TwoClients(): JSX.Element {
+  const [clientId, setClientId] = useState(CLIENT)
+  return (
+    <>
+      <button type="button" onClick={() => setClientId(CLIENT + 1)}>
+        The next client
+      </button>
+      <ClientFilesTab clientId={clientId} />
+    </>
+  )
+}
 
 describe('the client file’s tab list', () => {
   it('is today’s twelve tabs while client folders are switched off', () => {
@@ -566,17 +582,6 @@ describe('the Files tab: ticked files (P11.53)', () => {
 
   it('drops the ticks when the tab is shown another client', async () => {
     installBridge(table({ 'files.list': (req) => ok(clientFiles({ files: (req as { clientId: number }).clientId === CLIENT ? THREE : [file({ id: 1, fileName: 'Another client’s.pdf' })] })) }))
-    function TwoClients(): JSX.Element {
-      const [clientId, setClientId] = useState(CLIENT)
-      return (
-        <>
-          <button type="button" onClick={() => setClientId(CLIENT + 1)}>
-            The next client
-          </button>
-          <ClientFilesTab clientId={clientId} />
-        </>
-      )
-    }
     renderWithApp(<TwoClients />)
     const user = userEvent.setup()
     await screen.findByRole('table', { name: 'Files' })
@@ -587,5 +592,132 @@ describe('the Files tab: ticked files (P11.53)', () => {
     expect(await screen.findByText('Another client’s.pdf')).toBeTruthy()
     expect(tick('Another client’s.pdf').checked).toBe(false)
     expect(bar()).toBeNull()
+  })
+})
+
+describe('the Files tab kept live (P11.56)', () => {
+  const TWO = [file({ id: 1, fileName: 'Accounts 2026.pdf' }), file({ id: 2, fileName: 'Bank letter.docx', extension: 'docx', subFolder: 'Tax', folder: 'Tax' })]
+  const FOUND = file({ id: 3, fileName: 'Found by the scan.pdf' })
+  const AT = '2026-12-29T12:00:00.000Z'
+  /** The tab on a list that has one more file once `more.now` is set, with the way to send the tab an event. */
+  const open = async (): Promise<{ user: ReturnType<typeof userEvent.setup>; reads: () => number; changed: (clientIds: number[] | null) => void; more: { now: boolean }; unmount: () => void }> => {
+    const more = { now: false }
+    const bridge = installBridge(table({ 'files.list': () => ok(clientFiles({ files: more.now ? [...TWO, FOUND] : TWO })) }))
+    const send = hearEvents(bridge)
+    const { unmount } = renderWithApp(<ClientFilesTab clientId={CLIENT} />)
+    await screen.findByRole('table', { name: 'Files' })
+    const reads = (): number => callsTo(bridge, 'files.list').filter((req) => (req as { clientId: number }).clientId === CLIENT).length
+    return { user: userEvent.setup(), reads, changed: (clientIds) => act(() => send('files.changed', { clientIds, at: AT })), more, unmount }
+  }
+  /** Lets a read that was started finish, or shows that none was. */
+  const settle = (): Promise<void> => act(async () => void (await new Promise((done) => setTimeout(done, 0))))
+  const focus = (): void => act(() => void window.dispatchEvent(new Event('focus')))
+
+  it('reads the list again when the main process says this client’s files changed, and shows the new file', async () => {
+    const { reads, changed, more } = await open()
+    expect(reads()).toBe(1)
+    more.now = true
+    changed([3, CLIENT, 12])
+    expect(await screen.findByText('Found by the scan.pdf')).toBeTruthy()
+    expect(reads()).toBe(2)
+  })
+
+  it('reads again when the event names no client, and not when it names only others', async () => {
+    const { reads, changed, more } = await open()
+    more.now = true
+    changed([3, 12])
+    changed([])
+    await settle()
+    expect(reads()).toBe(1)
+    expect(screen.queryByText('Found by the scan.pdf')).toBeNull()
+    changed(null)
+    expect(await screen.findByText('Found by the scan.pdf')).toBeTruthy()
+    expect(reads()).toBe(2)
+  })
+
+  it('keeps the ticks, the search and an open dialog through a re-read', async () => {
+    const { user, changed, more } = await open()
+    await user.click(screen.getByRole('checkbox', { name: 'Tick: Open Bank letter.docx' }))
+    await user.type(screen.getByRole('searchbox', { name: 'Search this client’s files' }), 'a')
+    await user.click(screen.getByRole('button', { name: 'Change Accounts 2026.pdf' }))
+    const dialog = await screen.findByRole('dialog', { name: 'File' })
+    await user.type(within(dialog).getByRole('textbox', { name: /Note/ }), 'Half written')
+    more.now = true
+    changed([CLIENT])
+    expect(await screen.findByText('Found by the scan.pdf')).toBeTruthy()
+    // The same dialog, with what was typed into it.
+    expect(screen.getByRole('dialog', { name: 'File' })).toBe(dialog)
+    expect((within(dialog).getByRole('textbox', { name: /Note/ }) as HTMLTextAreaElement).value).toBe('Half written')
+    expect((screen.getByRole('searchbox', { name: 'Search this client’s files', hidden: true }) as HTMLInputElement).value).toBe('a')
+    expect((screen.getByRole('checkbox', { name: 'Tick: Open Bank letter.docx', hidden: true }) as HTMLInputElement).checked).toBe(true)
+    expect(within(screen.getByRole('region', { name: 'Ticked files', hidden: true })).getByText('1 file ticked')).toBeTruthy()
+  })
+
+  it('reads again when the window comes back to the front, at most once in five seconds', async () => {
+    vi.useFakeTimers({ toFake: ['performance'] })
+    const { reads, more } = await open()
+    more.now = true
+    focus()
+    expect(await screen.findByText('Found by the scan.pdf')).toBeTruthy()
+    expect(reads()).toBe(2)
+    // Back and forth between two windows: nothing more is read for five seconds.
+    focus()
+    vi.advanceTimersByTime(4_999)
+    focus()
+    await settle()
+    expect(reads()).toBe(2)
+    // The five seconds are counted from the read, not from the last time the window came back.
+    vi.advanceTimersByTime(1)
+    focus()
+    await settle()
+    expect(reads()).toBe(3)
+    // And that read starts them again.
+    vi.advanceTimersByTime(4_999)
+    focus()
+    await settle()
+    expect(reads()).toBe(3)
+  })
+
+  it('goes by the client it is shown now', async () => {
+    const bridge = installBridge(table({ 'files.list': () => ok(clientFiles({ files: TWO })) }))
+    const send = hearEvents(bridge)
+    const readsFor = (clientId: number): number => callsTo(bridge, 'files.list').filter((req) => (req as { clientId: number }).clientId === clientId).length
+    renderWithApp(<TwoClients />)
+    await screen.findByRole('table', { name: 'Files' })
+    await userEvent.setup().click(screen.getByRole('button', { name: 'The next client' }))
+    await waitFor(() => expect(readsFor(CLIENT + 1)).toBe(1))
+    await settle()
+    act(() => send('files.changed', { clientIds: [CLIENT], at: AT }))
+    await settle()
+    expect([readsFor(CLIENT), readsFor(CLIENT + 1)]).toEqual([1, 1])
+    act(() => send('files.changed', { clientIds: [CLIENT + 1], at: AT }))
+    await settle()
+    expect([readsFor(CLIENT), readsFor(CLIENT + 1)]).toEqual([1, 2])
+    focus()
+    await settle()
+    expect([readsFor(CLIENT), readsFor(CLIENT + 1)]).toEqual([1, 3])
+  })
+
+  it('reads the tags again with the list, and listens no longer once the tab has gone', async () => {
+    const added = vi.spyOn(window, 'addEventListener')
+    const removed = vi.spyOn(window, 'removeEventListener')
+    const bridge = installBridge(table({ 'files.list': () => ok(clientFiles({ files: TWO })) }))
+    const send = hearEvents(bridge)
+    const { unmount } = renderWithApp(<ClientFilesTab clientId={CLIENT} />)
+    await screen.findByRole('table', { name: 'Files' })
+    act(() => send('files.changed', { clientIds: [CLIENT], at: AT }))
+    await settle()
+    expect(callsTo(bridge, 'fileTags.list')).toHaveLength(2)
+    expect(callsTo(bridge, 'files.list')).toEqual([{ clientId: CLIENT }, { clientId: CLIENT }])
+    unmount()
+    act(() => send('files.changed', { clientIds: [CLIENT], at: AT }))
+    act(() => void window.dispatchEvent(new Event('focus')))
+    await settle()
+    expect(callsTo(bridge, 'files.list')).toHaveLength(2)
+    expect(callsTo(bridge, 'fileTags.list')).toHaveLength(2)
+    // The window is no longer listened to: every listener the tab put on it for its return was taken off.
+    const listeners = added.mock.calls.filter(([type]) => type === 'focus').map(([, listener]) => listener)
+    expect(listeners.length).toBeGreaterThan(0)
+    for (const listener of listeners) expect(removed.mock.calls.some(([type, taken]) => type === 'focus' && taken === listener)).toBe(true)
   })
 })

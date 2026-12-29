@@ -18,15 +18,20 @@
  * A screen never sends a path: every call names the client or a file by its
  * record. Every action that changes the list invalidates FILES_QUERIES.
  *
+ * The list is kept live (P11.56, useLiveFiles below): it is read again when
+ * the main process says this client's files changed, and when the window
+ * comes back to the front.
+ *
  *   const t = useClientFilesTab(clientId)
  *   if (t.state === 'ready') <ClientFilesTabView {...t} />
  */
-import { useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import type { AlreadyFiled, ClientFile, FileElsewhere, FileTag, FileTagSummary, SameContent } from '@shared/contracts/files'
 import { roleAtLeast } from '@shared/domain/roles'
 import type { Channel } from '@shared/ipc/contract'
 import type { RowKey, SortState } from '@renderer/components/ui'
-import { useApiMutation, useApiQuery, type ApiCallError } from '@renderer/lib/api'
+import { apiQueryKey, useApiEvent, useApiMutation, useApiQuery, type ApiCallError } from '@renderer/lib/api'
 import { plural } from '@renderer/lib/format'
 import { navigate } from '@renderer/stores/router'
 import { useConfirm } from '@renderer/stores/confirm'
@@ -204,8 +209,44 @@ function tagsById(tree: readonly FileTag[]): Map<number, FileTagSummary> {
   return byId
 }
 
+/** The window coming back to the front reads the list again, but not more often than this (milliseconds). */
+export const FOCUS_READ_EVERY_MS = 5_000
+
+/**
+ * Keeps the client's list live. The main process says whose files changed
+ * after a scan and after every change made through the app: the list is read
+ * again when that names this client, or names no one (too many to name). A
+ * change made on another PC, or to a share this PC can't watch, tells nobody
+ * here, so the list is also read again when the window comes back to the
+ * front, at most once in five seconds (by a clock that never goes back).
+ * Only the reads are done again: the ticks, the search and an open dialog are
+ * the tab's own state, and stay.
+ */
+function useLiveFiles(clientId: number): void {
+  const queryClient = useQueryClient()
+  const readAgain = useCallback((): void => {
+    void queryClient.invalidateQueries({ queryKey: apiQueryKey('files.list', { clientId }) })
+    void queryClient.invalidateQueries({ queryKey: ['fileTags.list'] })
+  }, [queryClient, clientId])
+  useApiEvent('files.changed', ({ clientIds }) => {
+    if (clientIds === null || clientIds.includes(clientId)) readAgain()
+  })
+  const lastFocusRead = useRef<number | null>(null)
+  useEffect(() => {
+    const onFocus = (): void => {
+      const now = performance.now()
+      if (lastFocusRead.current !== null && now - lastFocusRead.current < FOCUS_READ_EVERY_MS) return
+      lastFocusRead.current = now
+      readAgain()
+    }
+    window.addEventListener('focus', onFocus)
+    return () => window.removeEventListener('focus', onFocus)
+  }, [readAgain])
+}
+
 export function useClientFilesTab(clientId: number): ClientFilesTabState {
   const role = useActor()?.role
+  useLiveFiles(clientId)
   const q = useApiQuery('files.list', { clientId })
   const tags = useApiQuery('fileTags.list', undefined)
   const [chosen, setChosen] = useState<string | null>(null)
