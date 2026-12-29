@@ -9672,6 +9672,16 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Branch: `feat/licence-desk`
   - Commit: `fix(tools): a version for a Licence Desk run from source, and British dates in its date box`
   - Note: *(29 Dec 2026)* Built: `tools/licence-desk/main.ts`: `version()` gives `app.getVersion()` when the Desk is packed and "from source" otherwise, and `app.commandLine.appendSwitch('lang', 'en-GB')` runs before the app is ready, as `src/main/index.ts` does for AETERNA CRM. Seen in the built Desk under Xvfb (the scratch script of P4.40's note): the footer reads "Version from source. For Bitopi only: this tool is never given to a firm." and the *First day covered* box's hint reads `dd/mm/yyyy` (it read `mm/dd/yyyy` before, on this box's United States setting); no console error. Gates on 16e6a2e: typecheck and lint pass (the commit's hook; no test imports `main.ts`); the *Full check* is the branch's, at its merge.
+
+- [ ] P4.36d Serve the Desk's page from its own scheme, never from file://
+  - Why: found by P4.41's trial pack (29 Dec 2026). The Desk loaded its page with `loadFile`. Packed with the app's switches (`grantFileProtocolExtraPrivileges` off, GAP-TRD-12), a `file://` page inside `app.asar` is not found: the packed Desk started with an empty window (`chrome-error://chromewebdata/`, `net::ERR_FILE_NOT_FOUND`), though the same build run from `dist/desk/` worked. Every run before this one was of the unpacked build, so none could show it.
+  - Files: `tools/licence-desk/page.ts` (new), `tools/licence-desk/main.ts`, `tests/tools/licence-desk-page.test.ts` (new)
+  - Depends on: P4.36c
+  - Change: as the app does (04_TRD.md §3.1): the Desk registers its own scheme before it is ready and loads `aeterna-desk://desk/index.html`. `page.ts` (no Electron) lists the built page's own files once and answers a request only when its path is exactly one of them, with its type; `main.ts` sends each answer with the page's policy as a header, and a channel answers only a frame that shows the Desk's own page.
+  - Acceptance: the tests hold that only the page's files of its four kinds are listed (no link followed, no deeper than the built page), that each is answered with its type, that another scheme, host, port or user, a folder, a file of another kind and every spelling of a climb out of the folder get a 404, and that the header's policy is the page's meta tag's word for word; the Desk packed for Linux with `licence-desk.yml` shows its page (the title and the *Signing key* page read from the running window).
+  - Verify: `npm run typecheck`; `npm run lint`; `npm test -- tests/tools/licence-desk-page.test.ts`; `npx electron-builder --config licence-desk.yml --linux --dir`, then start it
+  - Branch: `feat/licence-desk`
+  - Commit: `fix(tools): serve the Licence Desk's page from its own scheme, so a packed Desk shows it`
 - [x] P4.37 The window's state: one module for the bridge and one hook — 1dcc586
   - Why: OD-164; `CLAUDE.md` *State Separation*: the window's components stay visual, so its calls and its state live in a hook.
   - Files: `tools/licence-desk/renderer/src/desk.ts` (new), `tools/licence-desk/renderer/src/useDesk.ts` (new), `tests/renderer/licence-desk/use-desk.test.tsx` (new)
