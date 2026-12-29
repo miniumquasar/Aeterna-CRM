@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `feat/licence-desk`, from the integration branch at `f7cc435`; the app's code is as at `cdecf94` · **Last recorded pass:** 378, on `0308abf` (the installer built on Linux for the integration branch; the last full check is 377, on `f9326b4`; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `feat/licence-desk`, from the integration branch at `f7cc435`; the app's code is as at `2fbd2c4` · **Last recorded pass:** 378, on `0308abf` (the installer built on Linux for the integration branch; the last full check is 377, on `f9326b4`; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
@@ -39,14 +39,14 @@
 | 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 160 of 160 done |
 | 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 85 of 85 done |
 | 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 537 of 537 done |
-| 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 127 of 130 done |
+| 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 128 of 131 done |
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 90 of 90 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 53 of 53 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 139 of 139 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 331 of 339 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A, 9B and 9D now (OD-113), 9G, the Mac app, now (OD-132), the later blocks when the owner says yes; *(13 Dec 2026, OD-144)* 9G's P9.61 to P9.68c were built and ticked on `chore/merge-9g`, which never merges here; 9G's Close, P9.69 and every later Mac task are done in Aeterna-CRM-MAC. *(pass 365, F1)* Was: "9G and every later Mac task are built in Aeterna-CRM-MAC" | 73 of 101 done |
 | 11 | Client files, messages and onboarding (the owner's approval of 25 Dec 2026, OD-146; `08_Client_Files_Messages_Onboarding.md`): block 11A, clear the way; then client folders and tags (11B, filed 25 Dec 2026 by P11.6), enquiries and the review list (11C), email in and out (11D), group reminders by email (11E), the WhatsApp link after its trial (11F), onboarding (11G), proposals and letters (11H) and Microsoft 365 mailboxes (11I), each block filed by its own design task | 104 of 145 done |
-| **All** | | **1699 of 1779 done** |
+| **All** | | **1700 of 1780 done** |
 | Build order | The owner's actions A1–A26 and the stage steps S2.1–S7.3 and S11.1 (*Build order*). *(25 Dec 2026, OD-146)* Was: "A1–A20", 16 of 44. *(25 Dec 2026, P11.6)* Was: "A1–A25 and the stage steps S2.1–S7.3", 16 of 49. *(28 Dec 2026, A25)* Was: 16 of 51 | 17 of 51 done |
 
 ---
@@ -274,7 +274,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **3. Foundation** | Phases 1 and 2, then their own release | 171 (171 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 285 (285 done) | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 (2 done) | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
-| **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 520 (515 done) | Stage 5 done | S6.5 |
+| **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 521 (516 done) | Stage 5 done | S6.5 |
 | **7. Income Tax live** | HMRC's approval after SDST's answer, the production scope, a release and a reconnect; shadow mode and the pilot | 2 | SDST confirms (A4 a) | S7.3 |
 | **8. Later** | 07's C12: Income Tax filing, the Assist APIs, the Self Assessment account, each after its own design pass (parked list) | — | HMRC availability; owner decisions | — |
 | **11. Phase 11: client files, messages and onboarding** | The owner's approval of 25 Dec 2026 (OD-146; `08_Client_Files_Messages_Onboarding.md`). Block 11A clears the way: the decisions, the unzipper override (OD-134 as changed), what else the audits report, the plan tools, the Close of `fix/key-and-temp-store` and block 11B's design. Then blocks 11B to 11I in 08 §11's order, each filed by its own design task and switched on by its own task. *(25 Dec 2026, P11.6)* Block 11B, client folders and tags, is filed: P11.7 to P11.72, on twelve branches | 145 (104 done) | Now (the owner's approval of 25 Dec 2026, OD-146) | Each block's switch-on task and its Installer pass (A21 to A26). For block 11B: P11.71, after A21 and A26 |
@@ -9604,7 +9604,7 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Commit: `fix(tools): let replace issue under a new signing key`
   - Note: *(29 Dec 2026)* Filed, not built: it is outside the owner's request of that day (the Licence Desk), and it changes what an option of a signing command means, so it takes its own branch and *Full check*.
 
-- [ ] P4.34b Hold the Desk's contract to the line-length rule
+- [x] P4.34b Hold the Desk's contract to the line-length rule — 2fbd2c4
   - Why: found by the branch's first *Full check* (29 Dec 2026, on `c3a40c1`): `tests/repo/size-ratchet.test.ts` refused two new lines over 250 characters in `tools/licence-desk/contract.ts` (285 and 266: the intros of *Signing key* and *Trust file*). A task's commit runs only the tests related to its files, and this one reads every file, so no commit's hook ran it.
   - Files: `tools/licence-desk/contract.ts`
   - Depends on: P4.34
@@ -9613,6 +9613,7 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Verify: `npm run typecheck`; `npm run lint`; `npm test -- tests/repo tests/tools tests/renderer/licence-desk`
   - Branch: `feat/licence-desk`
   - Commit: `style(tools): hold the Licence Desk's contract to 250 characters a line`
+  - Note: *(29 Dec 2026)* Built: `tools/licence-desk/contract.ts`: the intros of *Signing key* and *Trust file* are each two strings joined with `+`, split at a sentence's end; no word changed. Found by the branch's first *Full check*, `npm run gate -- --full` on `c3a40c1` (00:42:41 to 01:02:31 UTC, 29 Dec 2026): everything passed but the tests, where 1 of 8,020 failed, `tests/repo/size-ratchet.test.ts` ("2 lines over 250 characters, held at 0": lines 178 and 190, 285 and 266 characters). Run after the change: `tests/repo`, `tests/tools`, `tests/renderer/licence-desk` and the packaging test, 16 files, 571 cases, all pass; `awk 'length > 250'` over the Desk's code files prints nothing. The lesson is recorded for the next branch: a file added on a branch is measured by `tests/repo`, which no commit's hook runs, so run `tests/repo` before a branch's *Full check*. Gates on 2fbd2c4: typecheck and lint pass (the commit's hook); the *Full check* is run again on the branch's new head.
 - [x] P4.35 Type-check and lint the Desk's window as window code — ac0b24f
   - Why: `04_TRD.md` §3.1, §3.5. `tsconfig.node.json` takes every `tools/**/*.ts` with no browser types, and `eslint.config.mjs` treats `tools/**` as Node code, so a window under `tools/licence-desk/renderer/` would be checked as if it ran in Node, without the rules the app's own window is held to (no Node or Electron imports, React's hooks rules, the accessibility rules, the presenter rule).
   - Files: `tsconfig.node.json`, `tsconfig.web.json`, `eslint.config.mjs`
