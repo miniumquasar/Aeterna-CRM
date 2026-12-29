@@ -14,13 +14,17 @@
  *   the Desk's own data    one settings file holding that path, in the Desk's
  *                          own user-data folder (LICENCE_DESK_DATA moves it,
  *                          for the end-to-end run)
+ *   the page               served from aeterna-desk://desk/ (page.ts), never
+ *                          file://: a packed Desk has the file-protocol
+ *                          switch off, as the app has
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { BrowserWindow, Menu, app, clipboard, dialog, ipcMain, session, shell, type IpcMainInvokeEvent } from 'electron'
+import { BrowserWindow, Menu, app, clipboard, dialog, ipcMain, protocol, session, shell, type IpcMainInvokeEvent } from 'electron'
 import { todayInLondon } from '../../src/shared/domain/dates'
 import { CHANNELS, type DeskStatus, type LicenceList, type RunRequest, type RunResult } from './contract'
+import { DESK_CONTENT_SECURITY_POLICY, DESK_PAGE_URL, DESK_SCHEME, answerFor, isDeskPage, pageFiles } from './page'
 import { deskStatus, licenceRows, runAction, saveTrustFile } from './service'
 
 const NAME = 'AETERNA Licence Desk'
@@ -33,6 +37,12 @@ app.setName(NAME)
 app.setPath('userData', process.env.LICENCE_DESK_DATA ? resolve(process.env.LICENCE_DESK_DATA) : join(app.getPath('appData'), NAME))
 // British dates in the page's own date box (day, month, year), whatever the system's language: the app's and the tool's are.
 app.commandLine.appendSwitch('lang', 'en-GB')
+// The page's scheme (page.ts). Its privileges can only be set before the app is ready: standard, so the page has an
+// origin and 'self' in its policy means that origin; secure, as a page of the Desk's own files is.
+protocol.registerSchemesAsPrivileged([{ scheme: DESK_SCHEME, privileges: { standard: true, secure: true } }])
+
+/** electron-vite dev's server, for a Desk run from source with one; a packed Desk never reads it. */
+const devUrl = app.isPackaged ? undefined : process.env.ELECTRON_RENDERER_URL
 
 let win: BrowserWindow | null = null
 
@@ -61,11 +71,27 @@ const version = (): string => (app.isPackaged ? app.getVersion() : 'from source'
 
 const status = (): DeskStatus => deskStatus(home, version())
 
-/** Registers a channel that answers only the Desk's own window. */
+/** Registers a channel that answers only the Desk's own window, showing the Desk's own page. */
 function handle<A extends unknown[], R>(channel: string, fn: (...args: A) => R | Promise<R>): void {
   ipcMain.handle(channel, (event: IpcMainInvokeEvent, ...args: unknown[]) => {
-    if (!win || event.senderFrame !== win.webContents.mainFrame) throw new Error('Not the Licence Desk’s window.')
+    const frame = event.senderFrame
+    if (!win || !frame || frame !== win.webContents.mainFrame || !(devUrl ? frame.url.startsWith(devUrl) : isDeskPage(frame.url))) {
+      throw new Error('Not the Licence Desk’s window.')
+    }
     return fn(...(args as A))
+  })
+}
+
+/** Answers the Desk's scheme with the page's own files, each with the page's policy; anything else is a 404. */
+function servePage(): void {
+  const files = pageFiles(join(__dirname, '../renderer'))
+  protocol.handle(DESK_SCHEME, (request) => {
+    const answer = answerFor(files, request.url)
+    const body = typeof answer.body === 'string' ? answer.body : new Uint8Array(answer.body)
+    return new Response(body, {
+      status: answer.status,
+      headers: { 'content-type': answer.type, 'content-security-policy': DESK_CONTENT_SECURITY_POLICY, 'x-content-type-options': 'nosniff', 'cache-control': 'no-store' }
+    })
   })
 }
 
@@ -120,10 +146,8 @@ function createWindow(): void {
   win.on('closed', () => {
     win = null
   })
-  // electron-vite dev serves the page; a built Desk loads its own file.
-  const devUrl = app.isPackaged ? undefined : process.env.ELECTRON_RENDERER_URL
-  if (devUrl) void win.loadURL(devUrl)
-  else void win.loadFile(join(__dirname, '../renderer/index.html'))
+  // electron-vite dev serves the page; a built Desk loads its own, from its own scheme.
+  void win.loadURL(devUrl ?? DESK_PAGE_URL)
 }
 
 if (!app.requestSingleInstanceLock()) {
@@ -141,6 +165,7 @@ if (!app.requestSingleInstanceLock()) {
     session.defaultSession.setPermissionCheckHandler(() => false)
     // A Mac needs its menu for Quit and for copy and paste by keyboard; elsewhere the Desk has no menu bar.
     Menu.setApplicationMenu(process.platform === 'darwin' ? Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }, { role: 'windowMenu' }]) : null)
+    servePage()
     registerHandlers()
     createWindow()
   })
