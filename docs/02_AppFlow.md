@@ -646,7 +646,7 @@ From `src/renderer/src/navigation/routes.ts`. "Params" lists every parameter the
 | `home` | Home | Your day | staff | — | `screens/home/HomeScreen.tsx` |
 | `tasks` | Tasks | Your day | staff | link: `view` (`done`), `assignee` (`me` \| `unassigned` \| id), `clientId`, `priority`, `search`, `new` (`task`), `deadlineId`, `task` | `screens/work/TasksScreen.tsx`, `tasksState.ts` |
 | `calendar` | Calendar | Your day | staff | link: `day`, `month` (`YYYY-MM`), `view` (`month` \| `week`) | `screens/calendar/CalendarScreen.tsx`, `calendarState.ts` |
-| `clients` | Clients | Clients | staff | link: `assignee`, `status`, `type`, `service`, `view` (`current` \| `no_longer` \| `all`), `search` | `screens/clients/ClientsScreen.tsx` |
+| `clients` | Clients | Clients | staff | link: `assignee`, `status`, `type`, `service`, `view` (`current` \| `no_longer` \| `all`), `search`; with `clientFolders` on (P11.59a), `tab: 'files'` shows the Files list | `screens/clients/ClientsScreen.tsx` |
 | `communications` | Communications | Clients | staff | `clientId`, `tab` (`templates`); link: `compose` (`email` \| `whatsapp`), `log` (a `COMM_CHANNELS` value) | `screens/comms/CommunicationsScreen.tsx` |
 | `companiesHouseWatch` | Companies House | Clients | manager | `tab` (`flags` default \| `changes` \| `notFound`; anything else is Red flags; a later visit naming another tab switches to it) | `screens/companies-house/WatchScreen.tsx` (state in `useWatch.ts`; tabs `ChangesTab.tsx`, `NotFoundTab.tsx`; 07 §16.2) |
 | `deadlines` | Deadlines | Compliance | staff | link: `due` (`overdue` \| `week` \| `month` \| `quarter` \| `all`), `kind`, `assignee`, `search`, `view` (`done`) | `screens/compliance/DeadlinesScreen.tsx`, `deadlinesState.ts` |
@@ -726,7 +726,7 @@ Each table follows one pattern. "Loading / Empty / Error" quote the headline exa
 | Empty | No clients at all: staff "No clients are yours yet"; others "No clients yet" with **Add a client**, **Paste a list**, **Import the workbook** (partners who can import). List empty: "No clients match" / "No former clients" / "No current clients" | current |
 | Error | `LoadProblem` "The client list couldn’t be loaded" with Try again | current |
 
-**Target (block 11B, P11.57 to P11.59a; behind `clientFolders`).** With the switch on, the screen has a tab strip under its title, *Clients* and *Files*; `tab: 'files'` in the route shows the Files list and anything else the client list as above. With the switch off there is no strip.
+**Block 11B (P11.57 to P11.59a; behind `clientFolders`; current since P11.59a).** With the switch on, the screen has a tab strip under its title, *Clients* and *Files*; `tab: 'files'` in the route shows the Files list and anything else the client list as above. With the switch off there is no strip. As built (`ClientsScreen.tsx`, `ClientsScreenView.tsx`): the strip is a `Tabs` named "Clients", as Security's and Activity's are, with ← → Home End; the title, its line and its buttons (**Onboarding gaps**, **Paste a list**, **Add a client**) stay above it on both tabs, and Quick add and Paste a list open from either; on the Clients tab the view switch, the search and the filters move from the header into the tab's panel, above the list. Choosing a tab replaces the route (`clients {}` or `clients { tab: 'files' }`). The client list reads the rest of a link as before and never the tab. The files are asked for only while their tab is shown, and the Files list's code is loaded then.
 
 | Aspect (the Files tab) | Detail | Status |
 |---|---|---|
