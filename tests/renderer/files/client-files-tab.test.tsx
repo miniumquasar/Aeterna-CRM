@@ -1,0 +1,324 @@
+// @vitest-environment jsdom
+/**
+ * P11.49a: the client file's Files tab (ClientFilesTab), drawn against a
+ * stand-in API: the list of files as the index has them, adding to a
+ * sub-folder and adding sealed, opening, showing in the folder, and every
+ * state of the place and of the client's folder with its one step and who
+ * may take it. And the tab's place in the client file's tab list, which it
+ * takes from Documents, under the same id, only while the clientFolders
+ * switch is on. Made-up clients, folders and files only.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { cleanup, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { FILES_AND_MESSAGES } from '@shared/files-and-messages'
+import { CLIENT_FILE_TABS, clientFileTabsFor } from '@renderer/screens/clients/clientFileTabs'
+import ClientFilesTab from '@renderer/screens/files/ClientFilesTab'
+import { useRouter } from '@renderer/stores/router'
+import { toast } from '@renderer/stores/toast'
+import { licenceStatus } from '../licence/fixtures'
+import { callsTo, CLIENT_FOLDER, clientFiles, file, installBridge, ok, refuse, renderWithApp, TAGS, type Answer } from './kit'
+
+const CLIENT = 7
+
+beforeEach(() => {
+  useRouter.getState().reset()
+})
+
+afterEach(() => {
+  cleanup()
+  vi.restoreAllMocks()
+  delete window.aeterna
+  window.sessionStorage.clear()
+})
+
+const button = (name: string | RegExp): HTMLElement | null => screen.queryByRole('button', { name })
+const notice = (): HTMLElement => screen.getByTestId('files-notice')
+const table = (over: Record<string, Answer> = {}): Record<string, Answer> => ({ 'fileTags.list': () => ok(TAGS), ...over })
+
+describe('the client file’s tab list', () => {
+  it('is today’s twelve tabs while client folders are switched off', () => {
+    const tabs = clientFileTabsFor(FILES_AND_MESSAGES)
+    expect(FILES_AND_MESSAGES.clientFolders).toBe(false)
+    expect(tabs.map((t) => t.id)).toEqual(['overview', 'contacts', 'registers', 'deadlines', 'work', 'aml', 'communications', 'documents', 'references', 'companiesHouse', 'hmrc', 'issues'])
+    expect(tabs.find((t) => t.id === 'documents')?.title).toBe('Documents')
+    // The list the app goes by is that one: no bridge here says a switch is on.
+    expect(CLIENT_FILE_TABS).toBe(tabs)
+  })
+
+  it('gives Documents’ place and id to Files while they are on, and changes no other tab', () => {
+    const off = clientFileTabsFor(FILES_AND_MESSAGES)
+    const on = clientFileTabsFor({ ...FILES_AND_MESSAGES, clientFolders: true })
+    expect(on.map((t) => t.id)).toEqual(off.map((t) => t.id))
+    const files = on.find((t) => t.id === 'documents')
+    expect(files?.title).toBe('Files')
+    expect(files?.component).not.toBe(off.find((t) => t.id === 'documents')?.component)
+    for (const t of on) if (t.id !== 'documents') expect(t).toBe(off.find((o) => o.id === t.id))
+  })
+})
+
+describe('the Files tab', () => {
+  it('lists the client’s files as the index has them: name, folder, tags by name, size, when and by whom', async () => {
+    installBridge(
+      table({
+        'files.list': () =>
+          ok(
+            clientFiles({
+              files: [
+                file({ id: 1, tags: [41, 11], note: 'Signed by both directors' }),
+                file({ id: 2, fileName: 'Passport.jpg', extension: 'jpg', state: 'sealed', subFolder: null, folder: '', documentId: 90, source: 'app', addedBy: { id: 2, name: 'Morgan Manager' } }),
+                file({ id: 3, fileName: 'Old letter.docx', extension: 'docx', state: 'missing', missingSince: '2026-12-20T08:00:00.000Z', subFolder: null, folder: '', sizeBytes: 1_048_576 })
+              ]
+            })
+          )
+      })
+    )
+    renderWithApp(<ClientFilesTab clientId={CLIENT} />)
+    const rows = within(await screen.findByRole('table', { name: 'Files' })).getAllByRole('row')
+    expect(rows).toHaveLength(4)
+    const first = within(rows[1])
+    expect(first.getByText('Accounts 2026.pdf')).toBeTruthy()
+    expect(first.getByText('Signed by both directors')).toBeTruthy()
+    // Its tags by name, in the list's own order (Category before the practice's own), whatever order the record has them in.
+    expect(first.getAllByText(/^(Accounts|Signed)$/).map((el) => el.textContent)).toEqual(['Accounts', 'Accounts', 'Signed'])
+    expect(first.getByText('200 KB')).toBeTruthy()
+    expect(first.getByText('10 Dec 2026')).toBeTruthy()
+    expect(first.getByText('11 Dec 2026')).toBeTruthy()
+    expect(first.getByText('Found in the folder')).toBeTruthy()
+    // A sealed file says so in a word, and lies in no folder; it names who added it.
+    const sealed = within(rows[2])
+    expect(sealed.getByText('Sealed')).toBeTruthy()
+    expect(sealed.getByText('Morgan Manager')).toBeTruthy()
+    // A missing file says so too, and can't be shown in a folder it isn't in.
+    const missing = within(rows[3])
+    expect(missing.getByText('Missing')).toBeTruthy()
+    expect(missing.getByText('Top of the folder')).toBeTruthy()
+    expect((missing.getByRole('button', { name: 'Show Old letter.docx in its folder' }) as HTMLButtonElement).disabled).toBe(true)
+    // The count and size are of the files that are there; the missing megabyte is left out.
+    expect(screen.getByText('3 files · 400 KB')).toBeTruthy()
+    expect(screen.getByText(`Folder: ${CLIENT_FOLDER}`)).toBeTruthy()
+    expect(screen.queryByTestId('files-notice')).toBeNull()
+  })
+
+  it('adds files to the sub-folder chosen, says what was added and what wasn’t, and reads the list again', async () => {
+    const success = vi.spyOn(toast, 'success')
+    const warning = vi.spyOn(toast, 'warning')
+    const bridge = installBridge(
+      table({
+        'files.list': () => ok(clientFiles()),
+        'files.add': () =>
+          ok({
+            added: [
+              { id: 5, fileName: 'P60.pdf', subFolder: 'Tax', sizeBytes: 10, already: null },
+              { id: 6, fileName: 'SA302 (2).pdf', subFolder: 'Tax', sizeBytes: 12, already: null }
+            ],
+            skipped: [{ name: 'setup.exe', reason: 'Programs aren’t kept in a client’s folder.' }],
+            cancelled: false
+          })
+      })
+    )
+    renderWithApp(<ClientFilesTab clientId={CLIENT} />)
+    const user = userEvent.setup()
+    const where = (await screen.findByRole('combobox', { name: 'Where new files go' })) as HTMLSelectElement
+    expect([...where.options].map((o) => o.textContent)).toEqual(['General', 'Accounts', 'Tax', 'Payroll', 'Correspondence', 'Identity document (sealed)'])
+    expect(where.selectedOptions[0].textContent).toBe('General')
+    await user.selectOptions(where, 'Tax')
+    await user.click(screen.getByRole('button', { name: 'Add files' }))
+    await waitFor(() => expect(success).toHaveBeenCalledWith('2 files added', { description: 'P60.pdf, SA302 (2).pdf' }))
+    expect(warning).toHaveBeenCalledWith('setup.exe wasn’t added', { description: 'Programs aren’t kept in a client’s folder.' })
+    // The client and the sub-folder by name: never a path.
+    expect(callsTo(bridge, 'files.add')).toEqual([{ clientId: CLIENT, subFolder: 'Tax' }])
+    await waitFor(() => expect(callsTo(bridge, 'files.list').length).toBeGreaterThan(1))
+  })
+
+  it('adds an identity document sealed, with no sub-folder, and says nothing when the dialog was closed', async () => {
+    const success = vi.spyOn(toast, 'success')
+    const bridge = installBridge(table({ 'files.list': () => ok(clientFiles()), 'files.add': () => ok({ added: [], skipped: [], cancelled: true }) }))
+    renderWithApp(<ClientFilesTab clientId={CLIENT} />)
+    const user = userEvent.setup()
+    await user.selectOptions(await screen.findByRole('combobox', { name: 'Where new files go' }), 'Identity document (sealed)')
+    await user.click(screen.getByRole('button', { name: 'Add files' }))
+    await waitFor(() => expect(callsTo(bridge, 'files.add')).toEqual([{ clientId: CLIENT, sealAs: 'identity' }]))
+    expect(success).not.toHaveBeenCalled()
+  })
+
+  it('says in the main process’s words why files couldn’t be added', async () => {
+    const error = vi.spyOn(toast, 'error')
+    installBridge(table({ 'files.list': () => ok(clientFiles()), 'files.add': () => refuse('conflict', 'Make the folder again first.') }))
+    renderWithApp(<ClientFilesTab clientId={CLIENT} />)
+    await userEvent.setup().click(await screen.findByRole('button', { name: 'Add files' }))
+    await waitFor(() => expect(error).toHaveBeenCalledWith('The files couldn’t be added', { description: 'Make the folder again first.' }))
+  })
+
+  it('opens a file by its record when its row is chosen, and says when it was shown in its folder instead', async () => {
+    const info = vi.spyOn(toast, 'info')
+    const error = vi.spyOn(toast, 'error')
+    let answer: unknown = ok({ shownInFolder: false })
+    const bridge = installBridge(table({ 'files.list': () => ok(clientFiles({ files: [file({ id: 4, fileName: 'Macro.xlsm', extension: 'xlsm' })] })), 'files.open': () => answer }))
+    renderWithApp(<ClientFilesTab clientId={CLIENT} />)
+    const user = userEvent.setup()
+    // The row itself is what opens it, by click or by Enter, under the name "Open …".
+    const open = await screen.findByRole('row', { name: 'Open Macro.xlsm' })
+    await user.click(open)
+    await waitFor(() => expect(callsTo(bridge, 'files.open')).toEqual([{ id: 4 }]))
+    expect(info).not.toHaveBeenCalled()
+    answer = ok({ shownInFolder: true })
+    await user.click(open)
+    await waitFor(() => expect(info).toHaveBeenCalledWith('Macro.xlsm is shown in its folder', expect.objectContaining({ description: expect.stringContaining('nothing is ever run by mistake') })))
+    answer = refuse('not_found', 'Macro.xlsm is missing from the client’s folder. It may have been moved or deleted outside the app.')
+    await user.click(open)
+    await waitFor(() => expect(error).toHaveBeenCalledWith('Macro.xlsm couldn’t be opened', { description: 'Macro.xlsm is missing from the client’s folder. It may have been moved or deleted outside the app.' }))
+  })
+
+  it('shows a file in its folder, and opens the client’s folder, each by its record', async () => {
+    const bridge = installBridge(table({ 'files.list': () => ok(clientFiles({ files: [file({ id: 4 })] })), 'files.show': () => ok(undefined), 'files.openFolder': () => ok(undefined) }))
+    renderWithApp(<ClientFilesTab clientId={CLIENT} />)
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Show Accounts 2026.pdf in its folder' }))
+    await waitFor(() => expect(callsTo(bridge, 'files.show')).toEqual([{ id: 4 }]))
+    // Showing it is not opening it: the row's own click was not taken.
+    expect(callsTo(bridge, 'files.open')).toEqual([])
+    await user.click(screen.getByRole('button', { name: 'Open the folder' }))
+    await waitFor(() => expect(callsTo(bridge, 'files.openFolder')).toEqual([{ clientId: CLIENT }]))
+  })
+
+  it('says there are no files yet, with what to do', async () => {
+    installBridge(table({ 'files.list': () => ok(clientFiles()) }))
+    renderWithApp(<ClientFilesTab clientId={CLIENT} />)
+    expect(await screen.findByText('No files yet')).toBeTruthy()
+    expect(screen.getByText(/the next scan lists them here/)).toBeTruthy()
+    expect(screen.queryByRole('table')).toBeNull()
+    expect(button('Add files')).toBeTruthy()
+  })
+
+  it('says it is loading, then what went wrong, in the client file’s own words', async () => {
+    let answer: unknown = new Promise(() => undefined)
+    installBridge(table({ 'files.list': () => answer }))
+    const first = renderWithApp(<ClientFilesTab clientId={CLIENT} />)
+    expect(await screen.findByText('Loading the files…')).toBeTruthy()
+    first.unmount()
+    answer = refuse('forbidden', 'Not one of your clients.')
+    const second = renderWithApp(<ClientFilesTab clientId={CLIENT} />)
+    expect(await screen.findByText('Not one of your clients')).toBeTruthy()
+    second.unmount()
+    answer = refuse('internal', 'Something went wrong.')
+    renderWithApp(<ClientFilesTab clientId={CLIENT} />)
+    expect(await screen.findByText('The files couldn’t be loaded')).toBeTruthy()
+    answer = ok(clientFiles())
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Try again' }))
+    expect(await screen.findByText('No files yet')).toBeTruthy()
+  })
+
+  it('can’t add while AETERNA CRM is read-only, and can still open the folder', async () => {
+    const bridge = installBridge(
+      table({
+        'licence.status': () => ok(licenceStatus({ state: 'expired', readOnly: true, validUntil: '2026-10-01', graceEndsOn: '2026-10-04', daysRemaining: 0, periodDays: 0, licensedTo: 'Alder & Birch LLP' })),
+        'files.list': () => ok(clientFiles()),
+        'files.add': () => ok({ added: [], skipped: [], cancelled: true }),
+        'files.openFolder': () => ok(undefined)
+      })
+    )
+    renderWithApp(<ClientFilesTab clientId={CLIENT} />)
+    await screen.findByRole('button', { name: 'Add files' })
+    // The button is drawn again once the licence has been read, so it is looked for each time.
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Add files' }).getAttribute('aria-disabled')).toBe('true'))
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: 'Add files' }))
+    await user.click(screen.getByRole('button', { name: 'Open the folder' }))
+    await waitFor(() => expect(callsTo(bridge, 'files.openFolder')).toHaveLength(1))
+    expect(callsTo(bridge, 'files.add')).toEqual([])
+  })
+})
+
+describe('the Files tab, when something stands between this PC and the client’s folder', () => {
+  it('says no place is chosen yet: a partner is sent to Settings, anyone else is told who chooses', async () => {
+    installBridge(table({ 'files.list': () => ok(clientFiles({ location: 'unset', folder: null })) }), 'partner')
+    const asPartner = renderWithApp(<ClientFilesTab clientId={CLIENT} />)
+    expect(await screen.findByText('Client folders have no place yet')).toBeTruthy()
+    expect(notice().textContent).toContain('Choose where they are kept in Settings → Client folders.')
+    expect(notice().textContent).toContain('Until then a file can only be added sealed, as an identity document.')
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Open Settings' }))
+    expect(useRouter.getState().location).toMatchObject({ id: 'settings', params: { section: 'clientFolders' } })
+    // The folder isn't there to open, and no path is shown.
+    expect((screen.getByRole('button', { name: 'Open the folder' }) as HTMLButtonElement).disabled).toBe(true)
+    expect(screen.queryByText(/^Folder:/)).toBeNull()
+    asPartner.unmount()
+
+    installBridge(table({ 'files.list': () => ok(clientFiles({ location: 'unset', folder: null })) }), 'manager')
+    renderWithApp(<ClientFilesTab clientId={CLIENT} />)
+    expect(await screen.findByText('Client folders have no place yet')).toBeTruthy()
+    expect(notice().textContent).toContain('A partner chooses where client folders are kept.')
+    expect(button('Open Settings')).toBeNull()
+  })
+
+  it.each([
+    ['unconnected', 'This PC isn’t connected to the client folders', 'Connect it in Settings → Client folders.'],
+    ['mismatch', 'The folder this PC is connected to isn’t the practice’s client folders', 'Settings → Client folders says why, and connects this PC to the right folder.']
+  ] as const)('says this PC is %s: a manager is sent to Settings, a member of staff is told who connects it', async (location, title, step) => {
+    const answer = table({ 'files.list': () => ok(clientFiles({ location, folder: { name: 'ALD001 Alder Ltd', state: 'made' }, files: [file()] })) })
+    installBridge(answer, 'manager')
+    const asManager = renderWithApp(<ClientFilesTab clientId={CLIENT} />)
+    expect(await screen.findByText(title)).toBeTruthy()
+    expect(notice().textContent).toContain(step)
+    expect(button('Open Settings')).toBeTruthy()
+    // The list is still what the index holds.
+    expect(screen.getByText('Accounts 2026.pdf')).toBeTruthy()
+    asManager.unmount()
+
+    installBridge(answer, 'staff')
+    renderWithApp(<ClientFilesTab clientId={CLIENT} />)
+    expect(await screen.findByText(title)).toBeTruthy()
+    expect(notice().textContent).toContain('A manager or a partner connects this PC.')
+    expect(button('Open Settings')).toBeNull()
+  })
+
+  it('says the place can’t be reached, keeps the list, and looks again on Try again', async () => {
+    let reachable = false
+    const bridge = installBridge(table({ 'files.list': () => ok(clientFiles(reachable ? { files: [file()] } : { location: 'unreachable', folder: { name: 'ALD001 Alder Ltd', state: 'made' }, files: [file()] })) }), 'staff')
+    renderWithApp(<ClientFilesTab clientId={CLIENT} />)
+    expect(await screen.findByText('The client folders can’t be reached just now')).toBeTruthy()
+    expect(notice().textContent).toContain('The list below is what the last scan found.')
+    expect(screen.getByText('Accounts 2026.pdf')).toBeTruthy()
+    reachable = true
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Try again' }))
+    await waitFor(() => expect(screen.queryByTestId('files-notice')).toBeNull())
+    expect(callsTo(bridge, 'files.list')).toHaveLength(2)
+  })
+
+  it.each([
+    ['isn’t made yet', null, 'This client’s folder isn’t made yet', 'It is made at the next scan, or now.'],
+    ['isn’t made yet, by its record', { name: 'ALD001 Alder Ltd', state: 'not_made' as const }, 'This client’s folder isn’t made yet', 'It is made at the next scan, or now.'],
+    ['is missing', { name: 'ALD001 Alder Ltd', state: 'missing' as const }, 'This client’s folder is missing', 'ALD001 Alder Ltd wasn’t found in the client folders.']
+  ])('says the client’s folder %s, and makes it when asked', async (_what, folder, title, words) => {
+    const success = vi.spyOn(toast, 'success')
+    let made = false
+    const bridge = installBridge(
+      table({
+        'files.list': () => ok(clientFiles(made ? {} : { folder })),
+        'files.makeFolder': () => {
+          made = true
+          return ok({ name: 'ALD001 Alder Ltd', state: 'made', path: CLIENT_FOLDER })
+        }
+      }),
+      'staff'
+    )
+    renderWithApp(<ClientFilesTab clientId={CLIENT} />)
+    expect(await screen.findByText(title)).toBeTruthy()
+    expect(notice().textContent).toContain(words)
+    expect((screen.getByRole('button', { name: 'Open the folder' }) as HTMLButtonElement).disabled).toBe(true)
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Make the folder' }))
+    await waitFor(() => expect(screen.queryByTestId('files-notice')).toBeNull())
+    expect(callsTo(bridge, 'files.makeFolder')).toEqual([{ clientId: CLIENT }])
+    expect(success).toHaveBeenCalledWith('The folder is made', { description: 'ALD001 Alder Ltd' })
+    expect((screen.getByRole('button', { name: 'Open the folder' }) as HTMLButtonElement).disabled).toBe(false)
+  })
+
+  it('says why the folder couldn’t be made, in the main process’s words', async () => {
+    const error = vi.spyOn(toast, 'error')
+    installBridge(table({ 'files.list': () => ok(clientFiles({ folder: null })), 'files.makeFolder': () => refuse('conflict', 'Something else in the client folders already has that name.') }))
+    renderWithApp(<ClientFilesTab clientId={CLIENT} />)
+    await userEvent.setup().click(await screen.findByRole('button', { name: 'Make the folder' }))
+    await waitFor(() => expect(error).toHaveBeenCalledWith('The folder couldn’t be made', { description: 'Something else in the client folders already has that name.' }))
+    expect(screen.getByTestId('files-notice')).toBeTruthy()
+  })
+})
