@@ -2,7 +2,7 @@
  * The client file's Files tab, drawn: the client's files as the index has
  * them (name, folder, tags, size, modified, added by), with Add files (to
  * the sub-folder chosen, or sealed as an identity document), Open the
- * folder, and a row's Open, Show in folder and Change; above the list, in words with
+ * folder, and a row's Open, Show in folder, Tags and Change; above the list, in words with
  * its one step, whatever stands between this PC and the client's folder.
  * A sealed file says "Sealed" beside a lock, and a missing one "Missing",
  * never the icon alone. Visual only (CLAUDE.md, State Separation;
@@ -10,7 +10,7 @@
  * useClientFilesTab(). Owned by the files domain.
  */
 import type { ReactNode } from 'react'
-import { ExternalLink, FileArchive, FileSpreadsheet, FileText, FolderInput, FolderOpen, FolderPlus, FolderSearch, Image, Link2, Lock, Mail, Pencil, RefreshCw, Settings2, TriangleAlert, type LucideIcon } from 'lucide-react'
+import { ExternalLink, FileArchive, FileSpreadsheet, FileText, FolderInput, FolderOpen, FolderPlus, FolderSearch, Image, Link2, Lock, Mail, Pencil, RefreshCw, Settings2, Tags, TriangleAlert, type LucideIcon } from 'lucide-react'
 import { WriteButton } from '@renderer/components/licence/WriteButton'
 import { Banner, type BannerTone } from '@renderer/components/system/Banner'
 import { formatBytes } from '@renderer/components/system/format'
@@ -92,8 +92,8 @@ function Notice({ notice, openSettings, tryAgain, trying, makeFolder, makingFold
   )
 }
 
-/** The table's columns, with each row's Show in folder and Change. */
-function fileColumns({ showInFolder, edit }: Pick<ClientFilesTabReady, 'showInFolder' | 'edit'>): Array<Column<FileRow>> {
+/** The table's columns, with each row's Show in folder, Tags and Change. */
+function fileColumns({ showInFolder, edit, tag }: Pick<ClientFilesTabReady, 'showInFolder' | 'edit' | 'tag'>): Array<Column<FileRow>> {
   return [
     {
       id: 'name',
@@ -176,12 +176,15 @@ function fileColumns({ showInFolder, edit }: Pick<ClientFilesTabReady, 'showInFo
     {
       id: 'actions',
       header: '',
-      width: '6rem',
+      width: '8rem',
       align: 'end',
       cell: (x) => (
         <span className="flex justify-end gap-0.5" data-print="hide">
           <Tooltip content="Show in its folder" describe={false}>
             <GlassButton size="sm" variant="ghost" iconOnly icon={ExternalLink} aria-label={`Show ${x.fileName} in its folder`} disabled={x.state === 'missing'} onClick={(e) => (e.stopPropagation(), showInFolder(x))} />
+          </Tooltip>
+          <Tooltip content="Tags" describe={false}>
+            <GlassButton size="sm" variant="ghost" iconOnly icon={Tags} aria-label={`Tags for ${x.fileName}`} onClick={(e) => (e.stopPropagation(), tag([x]))} />
           </Tooltip>
           <Tooltip content={x.state === 'missing' ? 'Change the note' : x.state === 'sealed' ? 'Change the name or note' : 'Change the name, note or folder'} describe={false}>
             <GlassButton size="sm" variant="ghost" iconOnly icon={Pencil} aria-label={`Change ${x.fileName}`} onClick={(e) => (e.stopPropagation(), edit(x))} />
@@ -199,7 +202,7 @@ export interface ClientFilesTabViewProps extends ClientFilesTabReady {
 
 export function ClientFilesTabView(p: ClientFilesTabViewProps): JSX.Element {
   const { files, totalBytes, notice, folderPath, targets, target, setTarget, addFiles, adding, openFile, showInFolder, canOpenFolder, openFolder, openingFolder, dialog } = p
-  const columns = fileColumns({ showInFolder, edit: p.edit })
+  const columns = fileColumns({ showInFolder, edit: p.edit, tag: p.tag })
   return (
     <div className="flex flex-col gap-[var(--gap-section)]">
       {notice && <Notice notice={notice} openSettings={p.openSettings} tryAgain={p.tryAgain} trying={p.trying} makeFolder={p.makeFolder} makingFolder={p.makingFolder} />}

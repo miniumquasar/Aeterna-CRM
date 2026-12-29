@@ -98,6 +98,10 @@ export interface ClientFilesTabReady {
   editing: FileRow | null
   edit: (file: FileRow) => void
   closeEditing: () => void
+  /** The files the tag picker is open on, as the list has them now; null when it is shut, or once none of them is listed any more. */
+  tagging: FileRow[] | null
+  tag: (files: readonly FileRow[]) => void
+  closeTagging: () => void
 }
 
 export type ClientFilesTabState = { state: 'loading' } | { state: 'error'; error: ApiCallError; retry: () => void; retrying: boolean } | ClientFilesTabReady
@@ -121,6 +125,8 @@ export function useClientFilesTab(clientId: number): ClientFilesTabState {
   const tags = useApiQuery('fileTags.list', undefined)
   const [chosen, setChosen] = useState<string | null>(null)
   const [editing, setEditing] = useState<FileRow | null>(null)
+  /** The files the tag picker is open on, by id: the picker reads them from the list, so a tag put on meanwhile is seen. */
+  const [taggingIds, setTaggingIds] = useState<readonly number[] | null>(null)
   const add = useApiMutation('files.add', { invalidates: FILES_QUERIES })
   const open = useApiMutation('files.open')
   const show = useApiMutation('files.show')
@@ -140,6 +146,9 @@ export function useClientFilesTab(clientId: number): ClientFilesTabState {
       .map((id) => names.get(id))
       .filter((tag): tag is FileTagSummary => tag !== undefined)
   }))
+
+  const stillListed = taggingIds === null ? [] : files.filter((file) => taggingIds.includes(file.id))
+  const tagging = stillListed.length ? stillListed : null
 
   const targets: AddTarget[] = [...d.subFolders.map((name) => ({ value: FOLDER + name, label: name })), { value: SEALED_IDENTITY, label: 'Identity document (sealed)' }]
   const general = targets.find((t) => t.value === `${FOLDER}General`) ?? targets[0]
@@ -210,6 +219,9 @@ export function useClientFilesTab(clientId: number): ClientFilesTabState {
     subFolders: d.subFolders,
     editing,
     edit: setEditing,
-    closeEditing: () => setEditing(null)
+    closeEditing: () => setEditing(null),
+    tagging,
+    tag: (chosenFiles) => setTaggingIds(chosenFiles.map((file) => file.id)),
+    closeTagging: () => setTaggingIds(null)
   }
 }
