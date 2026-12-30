@@ -100,6 +100,16 @@ export interface ApiEvents {
   /** A scan or an action changed the records of files in these clients' folders (null: more than 50 clients): a screen showing a client's files re-reads (08 §5.2). */
   'files.changed': { clientIds: number[] | null; at: string }
   // ── end files ─────────────────────────────────────────────────────────────
+
+  // ── intake ────────────────────────────────────────────────────────────────
+  /** An enquiry was added, changed, moved on, logged on, converted or erased (null: many at once): the list and the enquiry's own screen re-read. It names nobody. */
+  'enquiries.changed': { enquiryId: number | null; at: string }
+  // ── end intake ────────────────────────────────────────────────────────────
+
+  // ── messages ──────────────────────────────────────────────────────────────
+  /** A message was held, attached, dismissed or deleted, or a sender remembered or blocked: the review list re-reads. It names nobody. */
+  'messages.changed': { at: string }
+  // ── end messages ──────────────────────────────────────────────────────────
 }
 
 export type EventName = keyof ApiEvents & string
@@ -177,6 +187,14 @@ const EVENT_NAMES = {
   // ── files ──
   'files.changed': true,
   // ── end files ──
+
+  // ── intake ──
+  'enquiries.changed': true,
+  // ── end intake ──
+
+  // ── messages ──
+  'messages.changed': true,
+  // ── end messages ──
 } as const satisfies Record<EventName, true>
 
 /** The runtime list the bridge checks `on()` against. */
