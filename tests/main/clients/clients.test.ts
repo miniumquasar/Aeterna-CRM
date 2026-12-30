@@ -15,6 +15,7 @@ import {
   type ClientChange
 } from '@main/records/clients'
 import { addClientFrom } from '@main/records/clients/clients'
+import { checkedCode, peekNextCode } from '@main/records/clients/codes'
 import { REAUTH_REQUIRED_FIELD } from '@shared/domain/auth'
 import { STOP_DATES_REFUSAL } from '@shared/contracts/clients'
 import { TEST_PASSWORD } from '../../helpers/db'
@@ -40,6 +41,16 @@ describe('adding a client', () => {
     const clash = await p.refused('partner', 'clients.quickAdd', { name: 'Elm', type: 'company', code: 'CL0001' })
     expect(clash).toMatchObject({ code: 'conflict', field: 'code', message: 'The code CL0001 is already used by Alder Ltd. Choose another.' })
     expect(p.audit('clients.create').map((e) => e.summary)).toEqual(['Added Alder Ltd (CL0001)', 'Added Birch LLP (CL0002)', 'Added Cedar (CL0003)', 'Added Damson (CL0010)'])
+  })
+
+  it('can check a code typed without taking it', async () => {
+    const p = practice()
+    await p.ok('partner', 'clients.quickAdd', { name: 'Alder Ltd', type: 'company' })
+    expect(checkedCode(p.db, partner, ' cl0500 ', null)).toBe('CL0500')
+    expect(peekNextCode(p.db)).toBe('CL0002')
+    expect(() => checkedCode(p.db, partner, 'cl0001', null)).toThrow('The code CL0001 is already used by Alder Ltd. Choose another.')
+    expect(() => checkedCode(p.db, staff, 'cl0001', null)).toThrow('already used by another client')
+    expect(() => checkedCode(p.db, partner, 'a b', null)).toThrow(expect.objectContaining({ code: 'invalid', field: 'code' }))
   })
 
   it('makes a member of staff’s new client theirs, and lets a manager choose', async () => {
