@@ -449,6 +449,26 @@ export interface OpenFileResult {
   shownInFolder: boolean
 }
 
+/** A file in an enquiry's folder (block 11C): what a client's file is, less what comes with the client (tags, a note, sealing, which other files hold the same). */
+export type EnquiryFile = Omit<ClientFile, 'note' | 'tags' | 'documentId' | 'sameContent'>
+
+/** An enquiry's files, by where they lie and by name. */
+export interface EnquiryFiles {
+  /** Where the client-folders place stands on this PC: the files are listed whatever it is, and reached only when it is `ready`. */
+  location: FileLocationState
+  /** The folder's own name under `Enquiries`; null when the enquiry has none (it is a client now). */
+  folderName: string | null
+  files: EnquiryFile[]
+}
+
+/** What adding files to an enquiry's folder came to. */
+export interface EnquiryFilesAdded {
+  added: Array<Omit<AddedFile, 'already'>>
+  skipped: FileSkipped[]
+  /** True when the person closed the file dialog without choosing. */
+  cancelled: boolean
+}
+
 export interface FilesContract {
   /** Where the client-folders place stands on this PC. Answers `off` while client folders are switched off. */
   'fileLocation.get': ChannelSpec<void, FileLocation>

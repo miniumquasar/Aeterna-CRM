@@ -1,5 +1,5 @@
 /**
- * Opening and showing the files in an enquiry's folder
+ * Listing, opening and showing the files in an enquiry's folder
  * (src/main/files/enquiry-files.ts): who may, what opens and what is only
  * shown, and what is said when a file has gone. What opens a file is a
  * stand-in, and the place is a scratch folder. Everyone here is made up.
@@ -11,7 +11,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { Db } from '@main/db/connection'
 import { addEnquiryFiles } from '@main/files/add'
 import { setEnquiryKeeper } from '@main/files/enquiry-folders'
-import { folderOfEnquiry, openEnquiryFile, openEnquiryFolder, showEnquiryFile } from '@main/files/enquiry-files'
+import { folderOfEnquiry, listEnquiryFiles, openEnquiryFile, openEnquiryFolder, showEnquiryFile } from '@main/files/enquiry-files'
 import { newLocationId, recordPracticeLocation, writeMarker } from '@main/files/location'
 import type { OpenDeps } from '@main/files/open'
 import { enquiryFolderKeeper } from '@main/intake/folders'
@@ -60,6 +60,28 @@ async function added(name: string): Promise<number> {
   const folderId = folderOfEnquiry(db, STAFF, { enquiryId: 1 }, 'add', NOW)
   return (await addEnquiryFiles(db, STAFF, { folderId }, [join(scratch, name)], 'app', { root, dataRoot: join(scratch, 'data') }, NOW)).added[0]?.id ?? 0
 }
+
+describe('listing an enquiry’s files', () => {
+  it('gives each with what a screen shows of it, by folder and then by name as a person reads it', async () => {
+    const ids = [await added('Box 10.pdf'), await added('box 2.pdf'), await added('Page.html')]
+    db.prepare("UPDATE client_files SET state = 'missing', missing_since = ? WHERE id = ?").run(NOW.toISOString(), ids[2])
+    const listed = listEnquiryFiles(db, STAFF, { enquiryId: 1 }, 'ready', NOW)
+    expect(listed).toMatchObject({ location: 'ready', folderName: 'Harbour Test Ltd' })
+    expect(listed.files.map((f) => [f.fileName, f.state])).toEqual([['box 2.pdf', 'present'], ['Box 10.pdf', 'present'], ['Page.html', 'missing']])
+    expect(listed.files[1]).toEqual({
+      id: ids[0], fileName: 'Box 10.pdf', extension: 'pdf', subFolder: 'General', folder: 'General', sizeBytes: 19, modifiedAt: expect.any(String), state: 'present', missingSince: null, source: 'app',
+      addedBy: { id: STAFF.id, name: STAFF.name }, addedAt: NOW.toISOString(), opensDirectly: true
+    })
+  })
+
+  it('lists them whether or not the place can be reached, and none once the enquiry is a client', async () => {
+    await added('Letter.docx')
+    expect(listEnquiryFiles(db, STAFF, { enquiryId: 1 }, 'unreachable', NOW)).toMatchObject({ location: 'unreachable', files: [{ fileName: 'Letter.docx' }] })
+    db.prepare("UPDATE enquiries SET status = 'won', client_id = ?, won_at = ? WHERE id = 1").run(addClient(db, { name: 'Harbour Test Ltd' }), NOW.toISOString())
+    expect(listEnquiryFiles(db, STAFF, { enquiryId: 1 }, 'ready', NOW)).toEqual({ location: 'ready', folderName: null, files: [] })
+    expect(() => listEnquiryFiles(db, STAFF, { enquiryId: 2 }, 'ready', NOW)).toThrow(expect.objectContaining({ code: 'forbidden' }))
+  })
+})
 
 describe('opening an enquiry’s files', () => {
   it('opens a document in its own program, and shows a type the app doesn’t open in its folder', async () => {
@@ -110,7 +132,7 @@ describe('who may', () => {
     const client = addClient(db, { name: 'Alder & Finch Ltd' })
     const folder = db.prepare("INSERT INTO file_folders (kind, client_id, folder_name) VALUES ('client', ?, 'CL0041 Alder & Finch Ltd')").run(client).lastInsertRowid
     const file = Number(db.prepare("INSERT INTO client_files (folder_id, rel_path, file_name, size_bytes) VALUES (?, 'VAT/Q3.pdf', 'Q3.pdf', 1)").run(folder).lastInsertRowid)
-    await expect(openEnquiryFile(db, PARTNER, { id: file }, deps, NOW)).rejects.toThrow(expect.objectContaining({ code: 'not_found' }))
+    await expect(openEnquiryFile(db, PARTNER, { id: file }, deps, NOW)).rejects.toThrow('That file’s record no longer exists.')
     db.prepare("UPDATE enquiries SET status = 'won', client_id = ?, won_at = ? WHERE id = 1").run(client, NOW.toISOString())
     await expect(openEnquiryFolder(db, PARTNER, { enquiryId: 1 }, deps, NOW)).rejects.toThrow(expect.objectContaining({ code: 'conflict', message: expect.stringContaining('client’s record') }))
   })
