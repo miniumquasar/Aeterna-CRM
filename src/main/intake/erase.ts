@@ -11,8 +11,9 @@
  * The folder goes first (files/hand-over.ts), and the records after it: a
  * folder whose record had gone would never be erased. So while the client
  * folders can't be reached, or a file in the folder is open, nothing of that
- * enquiry is erased, and it is tried again the next day. The messages domain's
- * records go with the enquiry's (their keys are CASCADE).
+ * enquiry is erased, and it is tried again the next day. Its messages, and
+ * the files kept encrypted with it, are the messages domain's to let go of
+ * (messages-keeper.ts), in the same change.
  *
  * One entry in the audit log says that a lost enquiry was erased, the day it
  * was lost and how much went with it, and nothing of whose it was. A backup
@@ -28,6 +29,7 @@ import { eraseFolder, type Erased, type HandOverDeps } from '../files/hand-over'
 import { conflict } from '../ipc/errors'
 import { record, requiredId } from '../ipc/input'
 import { enquiryFor } from './access'
+import { messagesKeeper } from './messages-keeper'
 
 type Lost = Pick<EnquiriesRow, 'id' | 'folder_id' | 'lost_on'>
 
@@ -52,12 +54,17 @@ async function eraseWhileLost(db: Db, who: Actor | SystemActor, enquiry: Lost, f
 async function erase(db: Db, who: Actor | SystemActor, enquiry: Lost, place: () => Promise<HandOverDeps | null>, now: Date): Promise<Erased | { erased: false; reason: 'opened' }> {
   const folder: Erased = enquiry.folder_id === null ? { erased: true, files: 0 } : await eraseFolder(db, enquiry.folder_id, await place())
   if (!folder.erased) return folder
-  return db.transaction(() => {
+  const { outcome, removeFiles } = db.transaction((): { outcome: Erased | { erased: false; reason: 'opened' }; removeFiles?: () => void } => {
     const entries = Number(db.prepare('SELECT count(*) FROM enquiry_entries WHERE enquiry_id = ?').pluck().get(enquiry.id))
-    if (db.prepare("DELETE FROM enquiries WHERE id = ? AND status = 'lost'").run(enquiry.id).changes === 0) return { erased: false as const, reason: 'opened' as const }
+    if (db.prepare("SELECT 1 FROM enquiries WHERE id = ? AND status = 'lost'").get(enquiry.id) === undefined) return { outcome: { erased: false, reason: 'opened' } }
+    // Its messages first, so that nothing is left of them but what keeps a mailbox from bringing them back.
+    const removeFiles = messagesKeeper()?.erased(db, enquiry.id, now)
+    db.prepare('DELETE FROM enquiries WHERE id = ?').run(enquiry.id)
     recordChange(db, who, { action: 'enquiries.erase', entity: 'enquiry', entityId: enquiry.id, summary: 'Erased a lost enquiry', before: { lostOn: enquiry.lost_on, entries, files: folder.files } }, now)
-    return folder
+    return { outcome: folder, removeFiles }
   })()
+  removeFiles?.()
+  return outcome
 }
 
 /** Erases every lost enquiry whose day has come. Gives how many went, and how many wait for their folder to be reached or let go. */
