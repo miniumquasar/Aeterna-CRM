@@ -193,6 +193,10 @@ export interface MessagesContract {
   'messages.get': ChannelSpec<{ id: number }, HeldMessageDetail>
   /** The clients and open enquiries it may be from, the likeliest first. */
   'messages.candidates': ChannelSpec<{ id: number }, MessageCandidate[]>
+  /** Asks for files with the system's dialog, for a message being added. Null when nothing was chosen. */
+  'messages.chooseFiles': ChannelSpec<void, ChosenMessageFile[] | null>
+  /** Adds a message that came another way. */
+  'messages.add': ChannelSpec<AddMessageInput, MessageAdded>
   /** Opens a read-only copy of a file, of a message that waits or kept with an enquiry, in its own program. For the second, whoever may work on the enquiry. */
   'messages.openFile': ChannelSpec<{ id: number }, void>
   /** The files kept encrypted with an enquiry, for whoever may work on it. */
@@ -215,6 +219,8 @@ export const messagesChannels = {
   'messages.held': { kind: 'read' },
   'messages.get': { kind: 'read' },
   'messages.candidates': { kind: 'read' },
+  'messages.chooseFiles': { kind: 'read' },
+  'messages.add': { kind: 'write' },
   'messages.openFile': { kind: 'read' },
   'messages.kept': { kind: 'read' },
   'messages.fileToClient': { kind: 'write' },

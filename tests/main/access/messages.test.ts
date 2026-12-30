@@ -13,13 +13,14 @@
  * The channels are served only with the `enquiries` switch on, so every check
  * here turns it on for itself. Everyone is made up.
  */
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Channel } from '@shared/ipc/contract'
 import { messagesChannels } from '@shared/contracts/messages'
 import { dataPaths, dataPathsFor, setDataPaths } from '@main/app/paths'
+import { newLocationId, recordPracticeLocation, writeMarker, writePcPath } from '@main/files/location'
 import { ENQUIRIES_OFF, setFilesSwitches } from '@main/files/switch'
 import { clearSessionBindings } from '@main/ipc/context'
 import { clearHandlers } from '@main/ipc/registry'
@@ -63,11 +64,12 @@ async function kept(kit: ScopeKit): Promise<{ enquiryId: number; fileId: number 
 
 let scratch = ''
 const openPath = vi.fn(async (_path: string) => '')
+const chooseDocuments = vi.fn(async (_title: string): Promise<string[] | null> => null)
 beforeEach(() => {
   scratch = mkdtempSync(join(tmpdir(), 'aeterna-messages-access-'))
   setDataPaths(dataPathsFor(join(scratch, 'data')))
   setDocumentsKey(TEST_DB_KEY)
-  setCommsPlatform({ openPath } as unknown as CommsPlatform)
+  setCommsPlatform({ openPath, chooseDocuments } as unknown as CommsPlatform)
   setFilesSwitches({ enquiries: true })
 })
 afterEach(() => {
@@ -92,6 +94,8 @@ proveClientScoping({
   },
   'messages.get': { arrange: (kit) => ({ id: held(kit) }), shows: 'refused', minRole: 'manager' },
   'messages.candidates': { arrange: (kit) => ({ id: held(kit) }), shows: (found, kit) => found.some((c) => c.kind === 'client' && c.id === kit.clientId), minRole: 'manager' },
+  'messages.chooseFiles': { arrange: () => undefined, shows: 'refused', minRole: 'manager' },
+  'messages.add': { arrange: () => ({ channel: 'email', senderAddress: ADDRESS, body: 'Can you help?' }), shows: 'refused', minRole: 'manager' },
   'messages.openFile': { arrange: async (kit) => ({ id: (await kept(kit)).fileId }), shows: 'refused' },
   'messages.kept': { arrange: async (kit) => ({ enquiryId: (await kept(kit)).enquiryId }), shows: 'refused' },
   'messages.fileToClient': { arrange: (kit) => ({ id: held(kit), clientId: kit.clientId, files: [] }), shows: 'refused', minRole: 'manager' },
@@ -128,6 +132,26 @@ describe('the messages channels', () => {
     expect(await kit.ipc.call('messages.get', { id: 0 })).toMatchObject({ ok: false, error: { code: 'invalid', field: 'id' } })
   })
 
+  it('add one by hand with files chosen in the system’s dialog, which the screen knows by a token alone', async () => {
+    registerAllForTest()
+    const kit = scopeKit()
+    kit.signInAs('manager')
+    expect(await kit.ipc.ok('messages.chooseFiles', undefined)).toBeNull()
+    writeFileSync(join(scratch, 'Letter.pdf'), 'made up')
+    chooseDocuments.mockResolvedValueOnce([join(scratch, 'Letter.pdf'), join(scratch, 'gone.pdf')])
+    const files = (await kit.ipc.ok('messages.chooseFiles', undefined)) ?? []
+    expect(files.map((f) => f.name)).toEqual(['Letter.pdf', 'gone.pdf'])
+    expect(JSON.stringify(files)).not.toContain(scratch)
+    const values = { channel: 'whatsapp' as const, senderAddress: '07700 900123', body: 'Here is the letter', files: files.map((f) => f.token) }
+    // Refused, it can be sent again with the same files; saved, they are forgotten.
+    expect(await kit.ipc.call('messages.add', { ...values, body: '' })).toMatchObject({ ok: false, error: { field: 'body' } })
+    const added = await kit.ipc.ok('messages.add', values)
+    expect(added.skipped).toEqual([{ name: 'gone.pdf', reason: 'The file can’t be found.' }])
+    expect(await kit.ipc.ok('messages.get', { id: added.id })).toMatchObject({ channel: 'whatsapp', files: [{ fileName: 'Letter.pdf' }] })
+    expect(await kit.ipc.call('messages.add', values)).toMatchObject({ ok: false, error: { code: 'conflict', field: 'files' } })
+    expect(await kit.ipc.call('messages.add', { ...values, files: [join(scratch, 'Letter.pdf')] })).toMatchObject({ ok: false, error: { code: 'conflict' } })
+  })
+
   it('attach one to the client it is from, or make an enquiry of it, and tell the screens which', async () => {
     registerAllForTest()
     const kit = scopeKit()
@@ -155,7 +179,16 @@ describe('the messages channels', () => {
     kit.db.prepare("UPDATE messages SET state = 'held', enquiry_id = NULL, body = 'Hello', delete_on = '2027-01-30', decided_at = NULL").run()
     const [{ id }] = kit.db.prepare('SELECT id FROM messages').all() as Array<{ id: number }>
     kit.signInAs('manager')
+    // The place is there and connected, from when client folders were on: with them off it isn't used.
+    const [place, pcFolder] = [join(scratch, 'Client folders'), join(scratch, 'this-pc')]
+    for (const dir of [place, pcFolder]) mkdirSync(dir)
+    setDataPaths(dataPathsFor(join(scratch, 'data'), undefined, { pcFolder }))
+    const locationId = newLocationId()
+    recordPracticeLocation(kit.db, locationId, null, kit.now())
+    await writeMarker(place, locationId)
+    writePcPath(pcFolder, locationId, place, kit.now())
     expect(await kit.ipc.call('messages.fileToEnquiry', { id, enquiryId, files: [{ id: fileId, to: 'folder' }] })).toMatchObject({ ok: false, error: { code: 'conflict', message: expect.stringContaining('can’t be reached') } })
+    expect(readdirSync(place)).toHaveLength(1)
     setFilesSwitches({ enquiries: true, clientFolders: true })
     const made = await kit.ipc.ok('messages.fileToEnquiry', { id, enquiryId: null, files: [{ id: fileId, to: 'encrypted', category: 'identity' }] })
     expect(kit.db.prepare('SELECT folder_id IS NOT NULL FROM enquiries WHERE id = ?').pluck().get(made.enquiryId)).toBe(1)
