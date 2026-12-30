@@ -14,7 +14,7 @@ import type { DocumentCategory } from '../domain/comms'
 import type { CivilDate } from '../domain/dates'
 import type { MessageChannel, SenderRule } from '../domain/messages'
 import type { ChannelTable } from '../ipc/spec'
-import type { EnquiryMatch } from './intake'
+import type { EnquiryInput, EnquiryMatch } from './intake'
 
 /** How many messages one page of the review list holds. */
 export const HELD_PAGE_SIZE = 50
@@ -122,6 +122,23 @@ export interface FileToClientInput {
   files: HeldFileChoice[]
   /** Offer this client first for the sender's next message. */
   remember?: boolean
+}
+
+/** Attaching a message to an enquiry: one that is open, or a new one made of it. */
+export interface FileToEnquiryInput {
+  id: number
+  /** The enquiry, or null for a new one. */
+  enquiryId: number | null
+  /** The new one's details. Where it came from is the message's channel unless something else is given. */
+  values?: EnquiryInput
+  files: HeldFileChoice[]
+}
+
+/** What that came to. */
+export interface FiledToEnquiry {
+  enquiryId: number
+  /** The files its folder didn't take, which are kept encrypted with it instead, each with why. */
+  keptInstead: Array<{ name: string; reason: string }>
 }
 
 /** What adding one came to. */
