@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `feat/files-on`, from the integration branch at `47da038`; the app's code is as at `11875c1` · **Last recorded pass:** 384, on `16d5105` (the full check of `feat/files-backup`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** the integration branch `claude/aeterna-crm-build` at `52b53d7`; the app's code is as at `11875c1` · **Last recorded pass:** 386, on `52b53d7` (the full check of `feat/files-on`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
