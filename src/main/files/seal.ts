@@ -65,7 +65,7 @@
  */
 import { randomBytes } from 'node:crypto'
 import { unlink } from 'node:fs/promises'
-import { basename, join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import type { FileNotSealed, FileNotUnsealed, SealedFile, SealFilesResult, UnsealedFile, UnsealFilesResult } from '@shared/contracts/files'
 import { DOCUMENT_CATEGORIES, type DocumentCategory } from '@shared/domain/comms'
 import type { Actor } from '@shared/domain/roles'
@@ -78,6 +78,7 @@ import { releaseSealedFile, storeSealedFile, syncFolder, type SealedToRelease, t
 import { isTransientLock } from '../system/atomic-write'
 import { CHANGED_MEANWHILE, filesNamed, type ChangeDeps } from './change'
 import { fileIndex, type FileFacts } from './index-store'
+import { asideName } from './leftovers'
 import { codeOf, REACH_LIMIT_MS, within } from './location'
 import { categoryOfSubFolder, foldName, subFolderOf } from './names'
 import { goneWords, notAFileWords, type FileOfClient } from './open'
@@ -205,7 +206,7 @@ export async function sealFiles(db: Db, actor: Actor, req: unknown, deps: Change
     }
 
     // 3. The file is put aside under a name the scan passes over. A file open in a program refuses here.
-    const aside = `${found.path}.${randomBytes(4).toString('hex')}.partial`
+    const aside = join(dirname(found.path), asideName(basename(found.path)))
     try {
       if (!(await moveTo(found.path, aside, place))) throw Object.assign(new Error('taken'), { code: 'EEXIST' })
     } catch (err) {

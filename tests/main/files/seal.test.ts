@@ -324,7 +324,7 @@ describe('the order of the steps', () => {
 
     expect(seen).toEqual([
       // Its copy is in the store, read back, and nothing is recorded yet.
-      { step: 'aside', from: 'Passport.pdf', to: expect.stringMatching(/^Passport\.pdf\.[0-9a-f]{8}\.partial$/), sameFolder: true, store: ['CL0041/Passport.pdf'], documents: 0, state: 'present' },
+      { step: 'aside', from: 'Passport.pdf', to: expect.stringMatching(/^Passport\.pdf\.[0-9a-f]{8}\.aside\.partial$/), sameFolder: true, store: ['CL0041/Passport.pdf'], documents: 0, state: 'present' },
       // The one file removed is the one put aside, with the document recorded, the record sealed, and both on the history.
       { step: 'remove', name: seen[0]?.to, folder: [seen[0]?.to], store: ['CL0041/Passport.pdf'], documents: 1, state: 'sealed', audits: ['documents.add', 'files.seal'], opens: CONTENT }
     ])
@@ -459,13 +459,13 @@ describe('a step that fails leaves the file where it was', () => {
     const id = file('General/Passport.pdf')
     const before = rowOf(id)
     crypto.workingName = '0a1b2c3d'
-    writeFileSync(inAlder('General', 'Passport.pdf.0a1b2c3d.partial'), 'Another copy, half written.')
+    writeFileSync(inAlder('General', 'Passport.pdf.0a1b2c3d.aside.partial'), 'Another copy, half written.')
 
     const answer = await sealFiles(db, staff, { ids: [id] }, deps(), NOW)
 
     expect(answer).toEqual({ sealed: [], notSealed: [{ id, name: 'Passport.pdf', reason: 'The file couldn’t be sealed (EEXIST). If it is open in a program, close it there, then try again.' }] })
-    expect(readFileSync(inAlder('General', 'Passport.pdf.0a1b2c3d.partial'), 'utf8')).toBe('Another copy, half written.')
-    rmSync(inAlder('General', 'Passport.pdf.0a1b2c3d.partial'))
+    expect(readFileSync(inAlder('General', 'Passport.pdf.0a1b2c3d.aside.partial'), 'utf8')).toBe('Another copy, half written.')
+    rmSync(inAlder('General', 'Passport.pdf.0a1b2c3d.aside.partial'))
     untouched(id, before)
   })
 
@@ -610,7 +610,7 @@ describe('a step that fails leaves the file where it was', () => {
     const answer = await sealFiles(db, staff, { ids: [id] }, deps(steps), NOW)
 
     const [aside] = names(inAlder('General'))
-    expect(aside).toMatch(/^Passport\.pdf\.[0-9a-f]{8}\.partial$/)
+    expect(aside).toMatch(/^Passport\.pdf\.[0-9a-f]{8}\.aside\.partial$/)
     expect(answer).toEqual({ sealed: [], notSealed: [{ id, name: 'Passport.pdf', reason: leftAsideWords('Passport.pdf', String(aside)) }] })
     // The file is whole under the working name, and nothing was kept of the sealing.
     expect(readFileSync(inAlder('General', String(aside)), 'utf8')).toBe(CONTENT)
