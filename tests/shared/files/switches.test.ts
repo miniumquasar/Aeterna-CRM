@@ -1,14 +1,16 @@
 /**
  * The switches of Phase 11 (src/shared/files-and-messages.ts): each stage's
  * behaviour merges switched off, and only its own switch-on task turns it on
- * (docs/06_Plan.md, block 11B: P11.71 for `clientFolders`). Then the one
+ * (docs/06_Plan.md: P11.71 for `clientFolders`, block 11C's last for `enquiries`). Then the one
  * argument by which the main process tells the page's process which are on.
  */
 import { describe, expect, it } from 'vitest'
 import {
   CLIENT_FOLDERS_OVERRIDE,
+  ENQUIRIES_OVERRIDE,
   FILES_AND_MESSAGES,
   SWITCH_NAMES,
+  SWITCH_OVERRIDES,
   SWITCHES_ARGUMENT,
   switchesArgument,
   switchesFromArguments,
@@ -20,8 +22,12 @@ describe('the switches for client files, messages and onboarding', () => {
     expect(FILES_AND_MESSAGES.clientFolders).toBe(false)
   })
 
+  it('keeps enquiries and the review list off until theirs', () => {
+    expect(FILES_AND_MESSAGES.enquiries).toBe(false)
+  })
+
   it('names every switch, and only those', () => {
-    const expected: Record<keyof FilesAndMessagesSwitches, boolean> = { clientFolders: false }
+    const expected: Record<keyof FilesAndMessagesSwitches, boolean> = { clientFolders: false, enquiries: false }
     expect(FILES_AND_MESSAGES).toEqual(expected)
   })
 
@@ -35,8 +41,10 @@ describe('the switches for client files, messages and onboarding', () => {
 })
 
 describe('the argument that tells the page which switches are on', () => {
-  const ON: FilesAndMessagesSwitches = { clientFolders: true }
-  const OFF: FilesAndMessagesSwitches = { clientFolders: false }
+  const ON: FilesAndMessagesSwitches = { clientFolders: true, enquiries: false }
+  const OFF: FilesAndMessagesSwitches = { clientFolders: false, enquiries: false }
+  const ENQUIRIES: FilesAndMessagesSwitches = { clientFolders: false, enquiries: true }
+  const BOTH: FilesAndMessagesSwitches = { clientFolders: true, enquiries: true }
   /** What a page's process is started with, before the app's own argument. */
   const CHROMIUM = ['/opt/AETERNA CRM/aeterna-crm', '--type=renderer', '--enable-sandbox', '--lang=en-GB']
 
@@ -48,11 +56,13 @@ describe('the argument that tells the page which switches are on', () => {
   it('holds the names that are on, and nothing after the = when none is', () => {
     expect(switchesArgument(ON)).toBe('--aeterna-switches=clientFolders')
     expect(switchesArgument(OFF)).toBe('--aeterna-switches=')
+    expect(switchesArgument(ENQUIRIES)).toBe('--aeterna-switches=enquiries')
+    expect(switchesArgument(BOTH)).toBe('--aeterna-switches=clientFolders,enquiries')
     expect(switchesArgument(FILES_AND_MESSAGES)).toBe(SWITCHES_ARGUMENT)
   })
 
   it('is read back as the switches it was written from', () => {
-    for (const switches of [ON, OFF]) {
+    for (const switches of [ON, OFF, ENQUIRIES, BOTH]) {
       expect(switchesFromArguments([...CHROMIUM, switchesArgument(switches)])).toEqual(switches)
     }
   })
@@ -77,10 +87,12 @@ describe('the argument that tells the page which switches are on', () => {
   it('gives switches that cannot be changed', () => {
     const read = switchesFromArguments(['--aeterna-switches=clientFolders'])
     expect(Object.isFrozen(read)).toBe(true)
-    expect(Object.keys(read)).toEqual(['clientFolders'])
+    expect(Object.keys(read)).toEqual([...SWITCH_NAMES])
   })
 
-  it('names the source-only override the main process and a registry under Node both read', () => {
+  it('names the source-only overrides the main process and a registry under Node both read, one for each switch', () => {
     expect(CLIENT_FOLDERS_OVERRIDE).toBe('AETERNA_CLIENT_FOLDERS')
+    expect(ENQUIRIES_OVERRIDE).toBe('AETERNA_ENQUIRIES')
+    expect(SWITCH_OVERRIDES).toEqual({ clientFolders: 'AETERNA_CLIENT_FOLDERS', enquiries: 'AETERNA_ENQUIRIES' })
   })
 })

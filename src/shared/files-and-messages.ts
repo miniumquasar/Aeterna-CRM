@@ -9,10 +9,10 @@
  * switch as a parameter rather than reading this file, so a test covers both
  * settings; only the calls that start guarded work read the constant.
  *
- * Block 11B's switch, `clientFolders`, stays off until P11.71. The files
- * domain's handlers read it through src/main/files/switch.ts, and the page is
- * told which switches are on through the bridge (below). Each later block adds
- * its own switch here.
+ * Block 11B's switch, `clientFolders`, stays off until P11.71, and block
+ * 11C's, `enquiries`, until that block's last task. The handlers of both read
+ * them through src/main/files/switch.ts, and the page is told which switches
+ * are on through the bridge (below). Each later block adds its own switch here.
  */
 export interface FilesAndMessagesSwitches {
   /**
@@ -23,10 +23,22 @@ export interface FilesAndMessagesSwitches {
    * turns it on, after the Installer pass on a real Windows PC and a real Mac.
    */
   readonly clientFolders: boolean
+  /**
+   * Enquiries and the review list (block 11C, 08 §6; OD-151, OD-154): people
+   * who have asked about the practice's services and are not clients, each
+   * with a timeline and a folder, converted to a client once or erased; and
+   * the messages from senders the app can't place, held encrypted until a
+   * person decides. One switch for both, since neither is of use without the
+   * other. Off until its switch-on task, after its own Installer pass. With
+   * client folders off, or no place chosen for them, an enquiry has no folder
+   * and the rest of it works.
+   */
+  readonly enquiries: boolean
 }
 
 export const FILES_AND_MESSAGES: FilesAndMessagesSwitches = Object.freeze({
-  clientFolders: false
+  clientFolders: false,
+  enquiries: false
 })
 
 /**
@@ -38,8 +50,17 @@ export const FILES_AND_MESSAGES: FilesAndMessagesSwitches = Object.freeze({
  */
 export const CLIENT_FOLDERS_OVERRIDE = 'AETERNA_CLIENT_FOLDERS'
 
+/** The same, for enquiries and the review list: AETERNA_ENQUIRIES=1. */
+export const ENQUIRIES_OVERRIDE = 'AETERNA_ENQUIRIES'
+
+/** Which variable turns which switch on, for a copy run from source. */
+export const SWITCH_OVERRIDES: Readonly<Record<keyof FilesAndMessagesSwitches, string>> = Object.freeze({
+  clientFolders: CLIENT_FOLDERS_OVERRIDE,
+  enquiries: ENQUIRIES_OVERRIDE
+})
+
 /** Every switch's name, in the order they are told. */
-export const SWITCH_NAMES = ['clientFolders'] as const satisfies ReadonlyArray<keyof FilesAndMessagesSwitches>
+export const SWITCH_NAMES = ['clientFolders', 'enquiries'] as const satisfies ReadonlyArray<keyof FilesAndMessagesSwitches>
 
 /**
  * How the main process tells the page's process which switches are on: one
@@ -69,5 +90,5 @@ export function switchesArgument(switches: FilesAndMessagesSwitches): string {
 export function switchesFromArguments(args: readonly string[]): FilesAndMessagesSwitches {
   const told = [...args].reverse().find((arg) => typeof arg === 'string' && arg.startsWith(SWITCHES_ARGUMENT))
   const on = new Set(told ? told.slice(SWITCHES_ARGUMENT.length).split(',').map((name) => name.trim()) : [])
-  return Object.freeze({ clientFolders: on.has('clientFolders') })
+  return Object.freeze({ clientFolders: on.has('clientFolders'), enquiries: on.has('enquiries') })
 }
