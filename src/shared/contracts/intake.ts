@@ -144,6 +144,21 @@ export interface EnquiryDuplicates {
   hidden: number
 }
 
+/** How long what isn't a client's is kept, in days (08 §6). */
+export interface IntakePeriods {
+  /** A lost enquiry, with its timeline, its messages and its folder. */
+  lostDays: number
+  /** A held message nobody has acted on. */
+  heldDays: number
+}
+
+/**
+ * What saving new periods answers. Saved, or, when a shorter period would
+ * bring something due at once, asked about first: nothing is saved until the
+ * same request comes again with `confirm`.
+ */
+export type IntakePeriodsSaved = { saved: IntakePeriods } | { confirm: { enquiries: number; messages: number } }
+
 /** The intake domain's channels: none yet. */
 export type IntakeContract = Record<never, never>
 
