@@ -173,6 +173,8 @@ export interface BackupFileSummary {
   documents: number
   /** Stored documents found in the folder beside the file. */
   documentsInFolder: number
+  /** Files in the client folders that it holds. */
+  clientFiles: number
   bytes: number
   /** This PC's own key opens it, so no key needs typing. */
   ownKey: boolean
@@ -183,6 +185,9 @@ export interface ChosenBackupFile {
   token: string
   summary: BackupFileSummary
 }
+
+/** A backup in the list by its id, or a file just chosen by its token. */
+export type RestoreClientFoldersInput = BackupIdInput | { token: string }
 
 export interface RestoreFileInput {
   token: string
@@ -284,6 +289,11 @@ export interface BackupContract {
   /** A backup file from anywhere (a USB drive, a new PC): partners, or anyone while nobody can sign in yet. */
   'backup.chooseFile': ChannelSpec<void, ChosenBackupFile | null>
   'backup.restoreFile': ChannelSpec<RestoreFileInput, RestorePrepared>
+  /**
+   * Partners, with their password confirmed: puts the client-folder files a backup holds back into the client folders this PC is
+   * connected to. Nothing there is overwritten, moved or deleted. The backup is one in the list, or a file from backup.chooseFile.
+   */
+  'backup.restoreClientFolders': ChannelSpec<RestoreClientFoldersInput, ClientFoldersPutBack>
   'backup.cancelRestore': ChannelSpec<void, BackupOverview>
   /** Restarts AETERNA CRM so a prepared restore is swapped in. */
   'backup.restartToRestore': ChannelSpec<void, { restarting: true }>
@@ -313,6 +323,7 @@ export const backupChannels = {
   'backup.restore': { kind: 'write', allowWhenReadOnly: true },
   'backup.chooseFile': { kind: 'read', auth: 'public' },
   'backup.restoreFile': { kind: 'write', auth: 'public', allowWhenReadOnly: true },
+  'backup.restoreClientFolders': { kind: 'write' },
   'backup.cancelRestore': { kind: 'write', allowWhenReadOnly: true },
   'backup.restartToRestore': { kind: 'write', auth: 'public', allowWhenReadOnly: true, audited: false },
 

@@ -4,9 +4,10 @@
  *
  *   partners and managers   see backups, back up now, test, change the schedule
  *                           and the folder, open the folder
- *   partners                restore (with their password confirmed), delete,
- *                           cancel a restore, save or print the recovery sheet
- *                           (with their password confirmed)
+ *   partners                restore, or put the client folders back (with
+ *                           their password confirmed), delete, cancel a
+ *                           restore, save or print the recovery sheet (with
+ *                           their password confirmed)
  *   nobody signed in        only while nobody can sign in yet (a new PC):
  *                           choose a backup file and restore it with the key
  *                           typed from the recovery sheet, then restart
@@ -21,7 +22,7 @@
  */
 import { randomUUID } from 'node:crypto'
 import { mkdirSync } from 'node:fs'
-import type { BackupMade, BackupOverview, ChosenBackupFile, RecoverySheetSaved, RestorePrepared } from '@shared/contracts/backup'
+import type { BackupMade, BackupOverview, ChosenBackupFile, ClientFoldersPutBack, RecoverySheetSaved, RestorePrepared } from '@shared/contracts/backup'
 import type { Actor } from '@shared/domain/roles'
 import { recordChange, type SystemActor } from '../access/audit'
 import { completeSubject, notify } from '../access/notify'
@@ -29,6 +30,7 @@ import { requirePartnerToDelete, requireRole } from '../access/policy'
 import { dataPaths } from '../app/paths'
 import { registerPersonLinkCheck, registerSetupProbe, requireRecentReauth } from '../auth'
 import { hasUsers } from '../auth/service'
+import { clientFoldersFor, putClientFoldersBack } from '../backup/client-folders'
 import { BackupError } from '../backup/create'
 import { backupEnvironment, type BackupEnvironment } from '../backup/environment'
 import { backupPlatform, SheetDrawingError } from '../backup/platform'
@@ -332,6 +334,7 @@ export function registerBackupHandlers(): void {
           clients: h.counts.clients,
           documents: h.documents.stored,
           documentsInFolder: inspected.documentsInFolder,
+          clientFiles: h.clientFolders?.stored ?? 0,
           bytes: inspected.bytes,
           ownKey: r.ok && r.env.fingerprint === h.keyFingerprint
         }
@@ -388,6 +391,39 @@ export function registerBackupHandlers(): void {
       if (restarting) restartSoon()
       else changed(ctx)
       return prepared(staged, restarting)
+    })
+  )
+
+  handle('backup.restoreClientFolders', (req, ctx) =>
+    plainly(ctx, async (): Promise<ClientFoldersPutBack> => {
+      const actor = requireRole(ctx.actor, 'partner', 'put client folders back')
+      requireRecentReauth(ctx, 'put client folders back')
+      const body = record(req)
+      const env = environment(ctx.db)
+      const id = body.token === undefined ? requiredId(body.id, 'id', 'The backup') : null
+      const { fileName, header, path } = await inspectBackup(id === null ? pickedFile(body.token) : backupPathFor(ctx.db, id).path)
+      if (header.keyFingerprint !== env.fingerprint) {
+        throw new UserFacingError('invalid', `This backup was made with another key (fingerprint ${header.keyFingerprint}), so its client folders can’t be put back from this PC.`)
+      }
+      if (header.clientFolders?.state !== 'included') throw new UserFacingError('invalid', 'This backup doesn’t hold the client folders.')
+      const place = await clientFoldersFor(ctx.db)?.()
+      if (place?.state !== 'ready') throw new UserFacingError('conflict', 'Choose or connect the client folders’ place first (Settings → Client folders).')
+      const result = await exclusive('putBack', sinkFor(ctx.emit), (step) => putClientFoldersBack(path, env.key, place, (done, total) => step('clientFolders', done, total)))
+      const { putBack, numbered, alreadyThere, notInFolder, damaged, refused, stopped } = result
+      recordChange(
+        ctx.db,
+        actor,
+        {
+          action: 'backup.restoreClientFolders',
+          entity: 'backup',
+          entityId: id ?? undefined,
+          summary: 'Put the client folders back from a backup',
+          after: { file: fileName, put_back: putBack, numbered, already_there: alreadyThere, not_in_folder: notInFolder, damaged, refused, stopped }
+        },
+        ctx.now()
+      )
+      changed(ctx)
+      return result
     })
   )
 

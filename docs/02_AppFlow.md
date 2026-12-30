@@ -435,6 +435,7 @@ The renderer either asks first (`ensureRecentReauth`, which skips the question w
 | `recovery.savePdf`, `recovery.print` | print the recovery sheet | `src/main/ipc/backup.ts` |
 | `backup.restore` | restore a backup | `src/main/ipc/backup.ts` |
 | `backup.restoreFile` (only when signed in; not on a new PC in setup) | restore a backup | `src/main/ipc/backup.ts` |
+| `backup.restoreClientFolders` | put client folders back | `src/main/ipc/backup.ts` |
 | `vault.printSheet`, `vault.saveSheetPdf` | print the passphrase sheet | `src/main/ipc/references.ts` |
 | `vault.changePassphrase` | change the vault passphrase | `src/main/ipc/references.ts` |
 | `people.resetPassword` | set a temporary password | `src/main/ipc/auth.ts` |
@@ -490,7 +491,7 @@ stateDiagram-v2
 | Licence (how read-only ends) | `licence.activate`, `licence.chooseTrial` |
 | Sign-in, session, setup | `auth.signIn`, `auth.completePasswordChange`, `auth.signOut`, `auth.activity`, `auth.reauth`, `auth.acceptInvite`, `setup.saveFirm`, `setup.createFirstPartner`, `setup.progress`, `setup.finish` |
 | Your account, people, firm | `account.changePassword`, `account.setIdle`, `account.beginSecondFactor`, `account.confirmSecondFactor`, `account.turnOffSecondFactor`, `people.invite`, `people.renewInvite`, `people.cancelInvite`, `people.update`, `people.setRole`, `people.setAccess`, `people.unlock`, `people.resetPassword`, `people.remove`, `people.setIdlePolicy`, `people.turnOffSecondFactor`, `firm.update` |
-| Backups, restore, recovery, unlock | `backup.create`, `backup.test`, `backup.delete`, `backup.saveSettings`, `backup.chooseFolder`, `backup.restore`, `backup.restoreFile`, `backup.cancelRestore`, `backup.restartToRestore`, `recovery.savePdf`, `recovery.print`, `unlock.submit`, `unlock.quit` |
+| Backups, restore, recovery, unlock | `backup.create`, `backup.test`, `backup.delete`, `backup.saveSettings`, `backup.chooseFolder`, `backup.restore`, `backup.restoreFile`, `backup.restoreClientFolders`, `backup.cancelRestore`, `backup.restartToRestore`, `recovery.savePdf`, `recovery.print`, `unlock.submit`, `unlock.quit` |
 | Exports and printing | `audit.exportCsv`, `risk.exportCsv`, `reports.exportPdf`, `import.saveReport`, `invoices.savePdf`, `invoices.print` |
 | Revealing sealed values (records the look) | `clients.reveal`, `aml.reveal`, `references.revealAuthorisationCode`, `vault.reveal` |
 | Vault | `vault.unlock`, `vault.changePassphrase`, `vault.withdrawConsent` |
@@ -1270,7 +1271,7 @@ stateDiagram-v2
 | Setup (`RestoreOffer`, nobody can sign in) | Anyone at the PC | `backup.restoreFile` is public; no re-auth. On success "Restoring the practice" — "AETERNA CRM is restarting with the backup’s records…" and "When it opens, sign in with your usual username and password. Enter the licence key again if AETERNA CRM asks for it." The dialog cannot close while restarting | current |
 | Settings, from a file | Partners (`o.canRestore`) | **Restore from a file…** → dialog; `withReauth(…, { action: 'restore a backup' })`; result "The restore is ready" | current |
 | Settings, a listed backup | Partners | Confirm "Restore this backup?" → **Prepare the restore** → `backup.restore` with re-auth; toast "The restore is ready". A backup made with another key is refused: "This backup was made with another key (fingerprint …). Use Restore from a file and type that key from its recovery sheet." | current |
-| Putting the client folders back | — | The progress bar says "Putting the client folders back" and "Putting files back: 5 of 1,240"; a backup and a test of one count their client-folder files too (P11.65e, P11.65f) | current |
+| Putting the client folders back | Partners, with their password confirmed, while client folders are switched on | `backup.restoreClientFolders` (P11.65a) takes a backup in the list or a file from `backup.chooseFile`, made with this PC's key and holding them, and puts their files back into the client folders this PC is connected to (`04_TRD.md` §9.6, §9.19). Refused while no place is ready: "Choose or connect the client folders’ place first (Settings → Client folders)." Audited with the counts. The progress bar says "Putting the client folders back" and "Putting files back: 5 of 1,240"; a backup and a test of one count their client-folder files too (P11.65e, P11.65f) | current |
 | Waiting | — | Banner "A restore is waiting: the backup made {when}" — "It is swapped in when AETERNA CRM next starts … Everyone signed in on this PC is signed out, and the database as it is now is kept as a safety copy." **Restart now**, **Cancel the restore** | current |
 | Swap | Start-up step 3 | `applyPendingRestore` swaps the files in before the key is read; a start-up notice says what happened | current |
 
