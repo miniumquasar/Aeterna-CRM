@@ -401,6 +401,7 @@ describe("a network folder's logs and crash reports stay on this PC, with the ne
       kind: 'network',
       database: join(share, DATABASE_FILE),
       documents: join(share, 'documents'),
+      held: join(share, 'documents', '.held'),
       backups: join(share, 'backups'),
       logs: join(pcFolder, 'logs'),
       startupLog: join(pcFolder, 'logs', 'startup.log'),
