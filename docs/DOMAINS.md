@@ -454,6 +454,18 @@ last task before the switch brings this entry in line with the code (P11.69 for 
   `src/renderer/src/screens/settings/sections.ts` and
   `src/renderer/src/screens/clients/{clientFileTabs.ts,ClientsScreen.tsx}`; `src/main/app/paths.ts`.
 
-The client-intake domain (enquiries and onboarding, migrations 1400 to 1499) and the messages domain
-(mailboxes, the WhatsApp link, the review list and group reminders, migrations 1500 to 1599) are named by
-the design tasks of blocks 11C and 11D (08 §12.2).
+### intake — enquiries, and from block 11G onboarding (target, block 11C)
+
+- **Owns:** `src/shared/domain/intake.ts`, `src/shared/contracts/intake.ts`, `src/main/intake/**`, `src/main/ipc/intake.ts`,
+  migrations 1400 to 1499 (`1400_intake/`), `src/renderer/src/screens/enquiries/**`, `tests/**/intake/**` and `tests/renderer/enquiries/**`.
+- **Uses:** clients (adding one, `nameKey()`, contacts), comms (logging what a timeline held), files (an enquiry's folder), Companies House's look-up through its channels.
+- **Must (08 §6; OD-154):** an enquiry apart from every client, with no code and in no count; staff see their own; its folder and its timeline from the first message; converted once, whole or not at all; a lost one erased on its day with its folder; nothing personal in the audit log.
+- **Channels** (target): `enquiries.list`, `.get`, `.save`, `.duplicates`, `.setStatus`, `.timeline`, `.logEntry`, `.removeEntry`, `.convert`, `.erase`; `intake.settings`, `.saveSettings`. In the files domain: `enquiryFiles.list`, `.add`, `.addDropped`, `.paste`, `.open`, `.show`, `.openFolder`. Event `enquiries.changed`. Job `intake.erase`.
+
+### messages — the review list, and from blocks 11D to 11F mailboxes, group reminders and the WhatsApp link (target, block 11C)
+
+- **Owns:** `src/shared/domain/messages.ts`, `src/shared/contracts/messages.ts`, `src/main/messages/**`, `src/main/ipc/messages.ts`,
+  migrations 1500 to 1599 (`1500_messages/`), `src/renderer/src/screens/messages/**`, `src/renderer/src/screens/settings/{EnquiriesSection,EnquiriesSectionView}.tsx` and `useEnquiriesSection.ts`, `tests/**/messages/**`.
+- **Uses:** intake, files, comms, clients; the documents store's format and keys for held files.
+- **Must (08 §6; OD-151):** nothing from a sender the app can't place is filed by itself; one list for every channel; a new enquiry, attach to a client or an open enquiry, block, dismiss; held files encrypted, in backups, and gone when nobody has acted by their day; a program or a script never kept.
+- **Channels** (target): `messages.held`, `.get`, `.candidates`, `.chooseFiles`, `.add`, `.openFile`, `.kept`, `.fileToClient`, `.fileToEnquiry`, `.dismiss`, `.block`, `.senders`, `.forgetSender`. Event `messages.changed`. Job `messages.tidy`.

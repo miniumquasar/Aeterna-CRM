@@ -999,6 +999,20 @@ Rules for these screens:
 - **Wording.** "Show in folder" and "Open the folder", as today, on every platform. Buttons say what they do: **Add files**, **Seal**, **Unseal**, **Scan now**, **Make the folder**. An error says what happened and what to do next.
 - **Motion.** A row added or changed by a scan appears without animation; Reduce motion changes nothing here.
 
+### 7.7 Enquiries and the review list (target)
+
+Block 11C (08 §6; `02_AppFlow.md` §11.4, §11.5, §11.27, §12.3, §13.13). Every screen follows §7.1: a hook holds the calls, a view draws them.
+
+| Piece | Built from | Notes |
+|---|---|---|
+| The Enquiries list | The client list's pieces: `GlassTable`, `SearchInput`, `Select`, `Segmented`, `EmptyState`, `LoadProblem` | A status is a `GlassBadge` with its word: New `info`, Contacted `accent`, Proposal sent `warning`, Won `success`, Lost `neutral`. The day a lost one is erased is a line under its name, in words |
+| An enquiry | `PageHeader`, `GlassCard`s for the details, the timeline and the files; the clients kit's `FormDialog`, `Fact`, `PersonChip`; `filesKit.tsx`'s columns and notice | One primary button at a time: the step that comes next, and *Convert to a client* once a proposal is sent. *Mark as lost* and *Erase now* are never primary |
+| The timeline | The conversation pieces of `screens/comms/` | Newest first, each with its day and time, not grouped by day: an enquiry has few. A step ("Moved to Contacted") is a quiet line between entries, not a card |
+| The review list | A list beside a reading pane from 1,280 px, one above the other below that; `GlassBadge` for the channel; `BulkBar` is not used: one message at a time | The four actions are always in the same order: New enquiry, Attach, Block the sender, Dismiss. *Attach* is primary when the sender may be someone the app knows, and *New enquiry* when not |
+| A held file | A row with its name, size and **Open a copy**; a program or a script has a `danger` badge "Not kept" and no button | Never a preview of its content |
+
+Wording: *attach* a message (never *assign* or *process*), *dismiss*, *block the sender*; "from someone the practice doesn't know yet", never *unknown contact*. A held message always says how long it is kept.
+
 ---
 
 ## 8. Accessibility

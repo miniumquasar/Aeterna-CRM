@@ -184,6 +184,21 @@ What building the tags, the file actions, the sealed store, the screens and the 
 - **The review list** is one list for email and WhatsApp. Each row shows the sender, the subject or first line, the attachments and the date. A person picks one of four actions: New enquiry (makes the enquiry and its folder and files the message), Attach to a client (and, if wanted, remember the address or number for that client), Block the sender, or Dismiss.
 - A held message and its attachments stay encrypted in the app's data folder until a person decides. An item nobody acts on is deleted after 90 days; the period is a setting. A blocked sender's later messages are not stored.
 
+### 6.1 What block 11C's design settled (30 Dec 2026, P11.72)
+
+P11.72 designed the block from this section and the code, and filed it as P11.73 to P11.203 (`06_Plan.md`, *11C*). What it settled that this section had left open, each *proposed* until its task builds it and each the owner's to change:
+
+- **Who sees the review list.** Managers and partners. Personal messages reach it, above all once every WhatsApp chat is read (OD-149), so staff don't see it.
+- **An enquiry with no owner** is for managers and partners; one that a member of staff adds is theirs.
+- **Nothing personal in the audit log.** Its entries can't be erased, and a lost enquiry must be; so for enquiries, held messages and senders it says what was done and which fields changed, never what they held.
+- **An enquiry's folder** has *Incoming* and *General* only. Tags, renaming, moving and sealing come with the client. A passport sent by someone who isn't a client yet can be kept encrypted with the enquiry; it becomes a sealed document when they are.
+- **Converting is all or nothing.** If a file in the folder is open in Word, the conversion is refused and says what to close.
+- **The app erases an enquiry's folder.** That is the second exception to *the app deletes nothing from a folder* (§5.7), and only an enquiry's folder can be erased. If the client folders can't be reached on the day, nothing of the enquiry is erased until they can.
+- **A backup made before still holds an erased enquiry** until that backup is tidied away. The guide says so.
+- **Dismissing deletes at once.** What is left is the channel, the message's outside id and the day, so that a mailbox read again doesn't bring it back.
+- **Until a mailbox is read** (stage 3), the review list is filled by hand, with **Add a message**.
+- **One switch**, `enquiries`, for both lists.
+
 ## 7. Email in and out (stages 3, 4 and 8; blocks 11D, 11E and 11I)
 
 **Today.** The app only sends (`src/main/email/`): through the mail app (the default), SMTP, Microsoft 365 or Resend, with no attachments. It reads no mailbox.
@@ -307,7 +322,7 @@ Nine stages, client folders and tags first (OD-156). Each stage is useful by its
 |---|---|---|---|---|
 | 11A | 0. Clear the way | The decisions recorded; the unzipper override with its *Full check*; what else the audits report; the plan tools count Phase 11; the waiting fix branch `fix/key-and-temp-store` merged; this plan's product documents and block 11B's rows | 6 filed (P11.1 to P11.6) | On approval |
 | 11B | 1. Client folders and tags | The client-folders location, a folder per client, the index and its scans, tags, the Files tab and Files screen, open and show in Finder or File Explorer, the sealed store, backups that include the folders | 90 to 110; *(25 Dec 2026, P11.6)* 91 filed, P11.7 to P11.72 | After stage 0 |
-| 11C | 2. Enquiries and the review list | The Enquiries list with its folders, conversion to a client, and the review list, filled by hand until stage 3 feeds it | 60 to 75 | After stage 1 |
+| 11C | 2. Enquiries and the review list | The Enquiries list with its folders, conversion to a client, and the review list, filled by hand until stage 3 feeds it | 60 to 75; *(30 Dec 2026, P11.72)* 131 filed, P11.73 to P11.203 | After stage 1 |
 | 11D | 3. Email in and out | Mailboxes by IMAP, the hourly check, matching and filing, sending with attachments | 110 to 130 | After stage 2 |
 | 11E | 4. Group reminders by email | Filtered groups, the preview, paced sending, bounces | 35 to 45 | After stage 3 |
 | 11F | 5. WhatsApp link | The trial, then linking, reading, filing and sending, and group reminders by WhatsApp | 90 to 115 | After the trial passes |

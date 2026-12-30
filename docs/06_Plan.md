@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** the integration branch `claude/aeterna-crm-build` at `52b53d7`; the app's code is as at `11875c1` · **Last recorded pass:** 386, on `52b53d7` (the full check of `feat/files-on`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `docs/phase-11c-design`, from the integration branch at `47da038`; the app's code is as at `11875c1` · **Last recorded pass:** 386, on `52b53d7` (the full check of `feat/files-on`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
@@ -45,8 +45,8 @@
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 139 of 139 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 331 of 339 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A, 9B and 9D now (OD-113), 9G, the Mac app, now (OD-132), the later blocks when the owner says yes; *(13 Dec 2026, OD-144)* 9G's P9.61 to P9.68c were built and ticked on `chore/merge-9g`, which never merges here; 9G's Close, P9.69 and every later Mac task are done in Aeterna-CRM-MAC. *(pass 365, F1)* Was: "9G and every later Mac task are built in Aeterna-CRM-MAC" | 73 of 101 done |
-| 11 | Client files, messages and onboarding (the owner's approval of 25 Dec 2026, OD-146; `08_Client_Files_Messages_Onboarding.md`): block 11A, clear the way; then client folders and tags (11B, filed 25 Dec 2026 by P11.6), enquiries and the review list (11C), email in and out (11D), group reminders by email (11E), the WhatsApp link after its trial (11F), onboarding (11G), proposals and letters (11H) and Microsoft 365 mailboxes (11I), each block filed by its own design task | 187 of 191 done |
-| **All** | | **1783 of 1826 done** |
+| 11 | Client files, messages and onboarding (the owner's approval of 25 Dec 2026, OD-146; `08_Client_Files_Messages_Onboarding.md`): block 11A, clear the way; then client folders and tags (11B, filed 25 Dec 2026 by P11.6), enquiries and the review list (11C), email in and out (11D), group reminders by email (11E), the WhatsApp link after its trial (11F), onboarding (11G), proposals and letters (11H) and Microsoft 365 mailboxes (11I), each block filed by its own design task | 188 of 322 done |
+| **All** | | **1784 of 1957 done** |
 | Build order | The owner's actions A1–A26 and the stage steps S2.1–S7.3 and S11.1 (*Build order*). *(25 Dec 2026, OD-146)* Was: "A1–A20", 16 of 44. *(25 Dec 2026, P11.6)* Was: "A1–A25 and the stage steps S2.1–S7.3", 16 of 49. *(28 Dec 2026, A25)* Was: 16 of 51 | 17 of 51 done |
 
 ---
@@ -277,7 +277,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 521 (516 done) | Stage 5 done | S6.5 |
 | **7. Income Tax live** | HMRC's approval after SDST's answer, the production scope, a release and a reconnect; shadow mode and the pilot | 2 | SDST confirms (A4 a) | S7.3 |
 | **8. Later** | 07's C12: Income Tax filing, the Assist APIs, the Self Assessment account, each after its own design pass (parked list) | — | HMRC availability; owner decisions | — |
-| **11. Phase 11: client files, messages and onboarding** | The owner's approval of 25 Dec 2026 (OD-146; `08_Client_Files_Messages_Onboarding.md`). Block 11A clears the way: the decisions, the unzipper override (OD-134 as changed), what else the audits report, the plan tools, the Close of `fix/key-and-temp-store` and block 11B's design. Then blocks 11B to 11I in 08 §11's order, each filed by its own design task and switched on by its own task. *(25 Dec 2026, P11.6)* Block 11B, client folders and tags, is filed: P11.7 to P11.72, on twelve branches | 191 (187 done) | Now (the owner's approval of 25 Dec 2026, OD-146) | Each block's switch-on task and its Installer pass (A21 to A26). For block 11B: P11.71, after A21 and A26 |
+| **11. Phase 11: client files, messages and onboarding** | The owner's approval of 25 Dec 2026 (OD-146; `08_Client_Files_Messages_Onboarding.md`). Block 11A clears the way: the decisions, the unzipper override (OD-134 as changed), what else the audits report, the plan tools, the Close of `fix/key-and-temp-store` and block 11B's design. Then blocks 11B to 11I in 08 §11's order, each filed by its own design task and switched on by its own task. *(25 Dec 2026, P11.6)* Block 11B, client folders and tags, is filed: P11.7 to P11.72, on twelve branches | 322 (188 done) | Now (the owner's approval of 25 Dec 2026, OD-146) | Each block's switch-on task and its Installer pass (A21 to A26). For block 11B: P11.71, after A21 and A26 |
 
 ### The order in full
 
@@ -300,7 +300,7 @@ Only the code spans are the order; the words around them say what each group is.
   - **6A.** The rest of Phase 3, then Phase 4 (with P1.3b to P1.3g, the secret scan widened and `.gitignore` with it, straight after P4.1), ending in the release candidate: `P3.53–P3.59, P3.62, P3.62a, P3.63, P3.63a, P3.64, P3.64a, P3.66–P3.71a, P3.74–P3.81a, P3.86, P3.86a, P3.82–P3.85a, P3.87–P3.91a, P3.93, P3.93a, P3.95–P3.108a, P3.110, P3.110a, P3.111, P3.111c, P3.112, P3.112a, P3.114, P3.114a, P3.115, P3.115a, P3.115b, P3.117–P3.122b, P3.124, P3.124a, P3.124b, P3.125, P3.125a, P3.127, P3.127a, P3.128, P3.128a, P3.128b, P3.130–P3.140a, P3.142–P3.152a, P3.154, P3.154a, P3.156–P3.170va, P3.172, P3.172aa–P3.172dp, P3.173, P3.173a, P3.173b, P3.173c, P3.173d, P3.173e, P3.174, P4.1, P1.3b, P1.3c, P1.3d, P1.3e, P1.3f, P1.3g, P4.1a, P4.2, P4.2a, P4.17, P4.17a, P4.3–P4.16e, P4.18–P4.25d, P4.27, P4.27a, P4.27b, P4.27c, P4.27d, P4.27e, P4.27f, P4.27g, P4.27h, P4.27i, P4.27j, P4.27ja, P4.26, P4.28–P4.43, P4.32a, P4.31, P4.32`. Then S6.1.
   - **6B.** The evidence pack, which follows 6A's accessibility statement, then HMRC's approval and the pilot: `P8.93, P8.97, P8.100`. S6.2 to S6.4 come between HMRC's approval and the pilot, and S6.5 closes the stage.
 - **Stage 7.** `P8.99, P8.1b`, then S7.1 to S7.3.
-- **Stage 11. Phase 11 (OD-146), taken now.** The owner's approval of 25 Dec 2026. Block 11A first: the records; then the unzipper override, what else the audits report and the plan tools on one branch, merged with the first *Full check* since pass 346; then the Close of the fix branch that has waited on that check since 11 Dec 2026; then block 11B's design: `P11.1, P11.2, P11.2a, P11.2b, P11.2c, P11.3, P11.4, P11.5, P11.6`. Then block 11B, client folders and tags (filed by that design on 25 Dec 2026), branch by branch in the order of its table, each branch merged before the next is cut: `P11.7, P11.8, P11.8a, P11.8aa, P11.8ab, P11.8b, P11.8ba, P11.8bb, P11.8c, P11.8d, P11.9, P11.9a, P11.9b, P11.10, P11.11, P11.12, P11.13, P11.14, P11.14a, P11.15, P11.15a, P11.14b, P11.15b, P11.16, P11.16a, P11.16b, P11.17, P11.17a, P11.18, P11.18a, P11.18b, P11.19, P11.19a, P11.20, P11.21, P11.22, P11.23, P11.24, P11.24a, P11.24b, P11.24c, P11.25, P11.26, P11.27, P11.28, P11.28a, P11.28b, P11.28ba, P11.28c, P11.29, P11.29a, P11.29b, P11.29c, P11.30, P11.30a, P11.31, P11.31a, P11.31b, P11.32, P11.33, P11.34, P11.34a, P11.34b, P11.34c, P11.35, P11.36, P11.36a, P11.37, P11.38, P11.38a, P11.38b, P11.39, P11.39a, P11.40, P11.40a, P11.41, P11.41a, P11.42, P11.42a, P11.43, P11.43a, P11.43c, P11.43b, P11.44, P11.44a, P11.44b, P11.45, P11.45a, P11.46, P11.46a, P11.46b, P11.47, P11.47a, P11.47b, P11.48, P11.48a, P11.49, P11.49a, P11.49b, P11.50, P11.50a, P11.50b, P11.51, P11.51a, P11.51b, P11.51c, P11.51d, P11.52, P11.52a, P11.53, P11.53a, P11.53b, P11.53c, P11.53d, P11.54, P11.54a, P11.54b, P11.55, P11.55a, P11.56, P11.56a, P11.57, P11.57a, P11.58, P11.58a, P11.58b, P11.59, P11.59a, P11.59c, P11.59b, P11.59d, P11.60, P11.60a, P11.61, P11.61d, P11.61a, P11.61e, P11.61f, P11.61b, P11.61c, P11.62, P11.62a, P11.63c, P11.63d, P11.63, P11.63a, P11.63b, P11.63e, P11.64, P11.64a, P11.64b, P11.64c, P11.65, P11.65c, P11.65d, P11.65e, P11.65f, P11.65a, P11.65l, P11.65g, P11.65h, P11.65i, P11.65b, P11.65j, P11.65k, P11.66b, P11.66, P11.66a, P11.67, P11.68, P11.69, P11.70, P11.70a, P11.70b, P11.70c, P11.70d, P11.70e, P11.70f, P11.71, P11.71a, P11.71b, P11.72`. The switch goes on with the last branch but one, after the owner's Installer pass on real PCs (A26); the design of block 11C can be done while that pass is awaited. Each later block's rows join this bullet when its design task files them.
+- **Stage 11. Phase 11 (OD-146), taken now.** The owner's approval of 25 Dec 2026. Block 11A first: the records; then the unzipper override, what else the audits report and the plan tools on one branch, merged with the first *Full check* since pass 346; then the Close of the fix branch that has waited on that check since 11 Dec 2026; then block 11B's design: `P11.1, P11.2, P11.2a, P11.2b, P11.2c, P11.3, P11.4, P11.5, P11.6`. Then block 11B, client folders and tags (filed by that design on 25 Dec 2026), branch by branch in the order of its table, each branch merged before the next is cut: `P11.7, P11.8, P11.8a, P11.8aa, P11.8ab, P11.8b, P11.8ba, P11.8bb, P11.8c, P11.8d, P11.9, P11.9a, P11.9b, P11.10, P11.11, P11.12, P11.13, P11.14, P11.14a, P11.15, P11.15a, P11.14b, P11.15b, P11.16, P11.16a, P11.16b, P11.17, P11.17a, P11.18, P11.18a, P11.18b, P11.19, P11.19a, P11.20, P11.21, P11.22, P11.23, P11.24, P11.24a, P11.24b, P11.24c, P11.25, P11.26, P11.27, P11.28, P11.28a, P11.28b, P11.28ba, P11.28c, P11.29, P11.29a, P11.29b, P11.29c, P11.30, P11.30a, P11.31, P11.31a, P11.31b, P11.32, P11.33, P11.34, P11.34a, P11.34b, P11.34c, P11.35, P11.36, P11.36a, P11.37, P11.38, P11.38a, P11.38b, P11.39, P11.39a, P11.40, P11.40a, P11.41, P11.41a, P11.42, P11.42a, P11.43, P11.43a, P11.43c, P11.43b, P11.44, P11.44a, P11.44b, P11.45, P11.45a, P11.46, P11.46a, P11.46b, P11.47, P11.47a, P11.47b, P11.48, P11.48a, P11.49, P11.49a, P11.49b, P11.50, P11.50a, P11.50b, P11.51, P11.51a, P11.51b, P11.51c, P11.51d, P11.52, P11.52a, P11.53, P11.53a, P11.53b, P11.53c, P11.53d, P11.54, P11.54a, P11.54b, P11.55, P11.55a, P11.56, P11.56a, P11.57, P11.57a, P11.58, P11.58a, P11.58b, P11.59, P11.59a, P11.59c, P11.59b, P11.59d, P11.60, P11.60a, P11.61, P11.61d, P11.61a, P11.61e, P11.61f, P11.61b, P11.61c, P11.62, P11.62a, P11.63c, P11.63d, P11.63, P11.63a, P11.63b, P11.63e, P11.64, P11.64a, P11.64b, P11.64c, P11.65, P11.65c, P11.65d, P11.65e, P11.65f, P11.65a, P11.65l, P11.65g, P11.65h, P11.65i, P11.65b, P11.65j, P11.65k, P11.66b, P11.66, P11.66a, P11.67, P11.68, P11.69, P11.70, P11.70a, P11.70b, P11.70c, P11.70d, P11.70e, P11.70f, P11.71, P11.71a, P11.71b, P11.72`. Then block 11C, enquiries and the review list (filed by P11.72 on 30 Dec 2026), the same way: `P11.73, P11.74, P11.75, P11.76, P11.77, P11.78, P11.79, P11.80, P11.81, P11.82, P11.83, P11.84, P11.85, P11.86, P11.87, P11.88, P11.89, P11.90, P11.91, P11.92, P11.93, P11.94, P11.95, P11.96, P11.97, P11.98, P11.99, P11.100, P11.101, P11.102, P11.103, P11.104, P11.105, P11.106, P11.107, P11.108, P11.109, P11.110, P11.111, P11.112, P11.113, P11.114, P11.115, P11.116, P11.117, P11.118, P11.119, P11.120, P11.121, P11.122, P11.123, P11.124, P11.125, P11.126, P11.127, P11.128, P11.129, P11.130, P11.131, P11.132, P11.133, P11.134, P11.135, P11.136, P11.137, P11.138, P11.139, P11.140, P11.141, P11.142, P11.143, P11.144, P11.145, P11.146, P11.147, P11.148, P11.149, P11.150, P11.151, P11.152, P11.153, P11.154, P11.155, P11.156, P11.157, P11.158, P11.159, P11.160, P11.161, P11.162, P11.163, P11.164, P11.165, P11.166, P11.167, P11.168, P11.169, P11.170, P11.171, P11.172, P11.173, P11.174, P11.175, P11.176, P11.177, P11.178, P11.179, P11.180, P11.181, P11.182, P11.183, P11.184, P11.185, P11.186, P11.187, P11.188, P11.189, P11.190, P11.191, P11.192, P11.193, P11.194, P11.195, P11.196, P11.197, P11.198, P11.199, P11.200, P11.201, P11.202, P11.203`. The switch goes on with the last branch but one, after the owner's Installer pass on real PCs (A26); the design of block 11C can be done while that pass is awaited. Each later block's rows join this bullet when its design task files them.
 
 ### Owner actions and stage steps
 
@@ -338,6 +338,7 @@ Only the code spans are the order; the words around them say what each group is.
 - [ ] **A24** (25 Dec 2026, OD-158) The practice's own engagement-letter wording and fee table, entered in Settings once block 11H is built; the app ships none (08 §10).
 - [x] **A25** (25 Dec 2026, OD-157) Give the build session push access to Aeterna-CRM-MAC when the first stage is ready to carry there, and say who finishes that repository's close before it (its P9.77of and its *Full check*; 08 §12.3). *(28 Dec 2026)* Done. The owner asked the session: "now complete the mac build run all tests locally and a mac installer"; the session was given push access to Aeterna-CRM-MAC that day and finished its close there: `fix/mac-close-prep` and the unzipper override (P11.2 to P11.4, by patch) merged with its pass 369, and its P9.77of with the tasks that were still open merged with its pass 370. Stage 1 is carried (S11.1) once it is finished here.
 - [ ] **A26** (25 Dec 2026, P11.6; OD-147) The Installer pass for stage 1, client folders and tags, on a real Windows PC and on his Mac, before P11.71 merges: `RELEASING.md` §3c's list, which P11.68 writes (File Explorer and Finder opening a folder and a file from the app; a file renamed or moved outside the app keeping its tags; the same on a network share; a change showing without *Scan now* on a local disk; drag in and paste; seal and unseal; a backup and *Put the client folders back* on a second PC). The build sessions run on Linux and cannot show these (08 §12.4). Made-up clients and files only, unless he chooses his own.
+- [ ] **A27** (30 Dec 2026, P11.72; OD-154) The Installer pass for stage 2, enquiries and the review list, on a real Windows PC and on his Mac, before P11.203 merges: `RELEASING.md` §3d's list, which P11.199 writes.
 - [x] **S2.1** Release Stage 2 (rule 5). *Closed (22 Nov 2026) by OD-119 (a): no practice data yet; no release before S4.5.*
 - [x] **S2.2** Take the health check before the re-import: A9's counts again, on a fresh copy, deleted afterwards as A9's is. The in-app panel arrives with P7.18b in Stage 4. *Closed (22 Nov 2026) by OD-118 (a): no practice data yet; S4.7 takes its place.*
 - [x] **S2.3** A partner re-imports the workbook (Settings → Import → *Import again, or load the passwords*), after a backup (Settings → Backups → **Back up now**). Before pressing Import, read the preview's warning "*N rows imported before were deleted here since and will be added again*" (07 §24). If N is not 0, stop and tell the developer: either wait for Part A's omission tools (P5.6–P5.9), or import and delete those rows again at once, and the pass says which. Then press Compliance → Onboarding gaps → **Recheck all clients** (07 §29.2). That button settles the onboarding marks; the deadline rules have already rerun at the import's commit for the clients it touched, and the background check reruns them for every client a minute after the app starts. *Closed (22 Nov 2026) by OD-118 (a): no practice data yet; one import, after S4.5 (OD-117 (a)).*
@@ -20039,7 +20040,7 @@ What only real PCs can show is listed by P11.68 and checked by the owner as A26,
   - Branch: `feat/files-switch`
   - Commit: `docs(legal): say that client folders hold plain files`
 
-- [ ] P11.72 Design block 11C, enquiries and the review list, and file its rows
+- [x] P11.72 Design block 11C, enquiries and the review list, and file its rows — c99990d
   - Why: OD-151, OD-154; 08 §6, §11: each block is filed by its own design task, and a block's last task files the next.
   - Files: `docs/01_PRD.md`, `docs/02_AppFlow.md`, `docs/03_UI_Spec.md`, `docs/04_TRD.md`, `docs/05_Schema.md`, `docs/DOMAINS.md`, `docs/06_Plan.md`, `docs/HANDOVER.md` — documentation only
   - Depends on: P11.69
@@ -20047,6 +20048,1216 @@ What only real PCs can show is listed by P11.68 and checked by the owner as A26,
   - Verify: `python3 tools/plan-runner/order.py`; `node scripts/secret-scan.mjs --all`
   - Branch: `docs/phase-11c-design`
   - Commit: `docs(plan): design block 11C, enquiries and the review list`
+  - Note: `c99990d`. Documents only. 08 §6.1 says what the design settled; `DOMAINS.md` names two new domains, *intake* (migrations 1400 to 1499) and *messages* (1500 to 1599). 131 tasks, P11.73 to P11.203, more than 08 §11's 60 to 75, since each row keeps to three code files with its tests counted. The block doesn't wait for stage 1's switch: it has its own, and `feat/intake-switch` waits for the owner's A27. The block was drafted whole in a tree of its own before it was filed, so each row names the files it changes as they were written.
+
+### 11C. Enquiries and the review list (stage 2; OD-151, OD-154)
+
+Stage 2 of 08 §11, filed by P11.72 on 30 Dec 2026. 08 §6 is the plan, and §6.1 what this design settled. `01_PRD.md` §4.17 and §4.18, `02_AppFlow.md` (§11.4, §11.5, §11.27, §12.3, §13.13), `03_UI_Spec.md` §7.7, `04_TRD.md` §9.20 and §9.21 and `05_Schema.md` §6.7.9 to §6.7.13 hold its stories, screens, channels, rules and tables. They describe what is to be built already, so a task changes none of them but where a test asks for it (the two that make the tables); all are marked *target* until P11.200 reads each against the code and marks it current; `DOMAINS.md` names its two domains, *intake* (migrations 1400 to 1499) and *messages* (1500 to 1599). 131 tasks on 10 branches, taken in this order; each branch is cut from the integration branch once the one before it has merged, and merges with `--no-ff` after its *Full check*. The design of block 11D is documents only and may go ahead of the switch, which waits for the owner:
+
+| Branch | Tasks | What it brings |
+|---|---|---|
+| `feat/intake-foundation` | P11.73 to P11.89 (17) | The switch, off; two new domains, *intake* and *messages*; their words and their first tables |
+| `feat/enquiries` | P11.90 to P11.102 (13) | What the app does with an enquiry, without its folder: who sees it, save, list, duplicates, the periods, the steps, the timeline; and its channels |
+| `feat/enquiry-folders` | P11.103 to P11.115 (13) | The files domain learns that a folder can be an enquiry’s: made, scanned, filled, opened, made a client’s, erased, and not brought back |
+| `feat/enquiry-convert` | P11.116 to P11.125 (10) | Converting an enquiry to a client, once; erasing a lost one; the periods |
+| `feat/enquiries-screen` | P11.126 to P11.154 (29) | Clients → Enquiries, the enquiry’s own screen with its timeline and files, its dialogs, and Go to… |
+| `feat/held-messages` | P11.155 to P11.178 (24) | The review list’s own side: a held message and its files, encrypted; who it may be from; attaching, blocking, dismissing; the period |
+| `feat/review-list` | P11.179 to P11.196 (18) | Communications → Review list, a message and its four actions, adding one by hand, the settings, and the files kept with an enquiry |
+| `feat/intake-on` | P11.197 to P11.201 (5) | The flow in the built app, the guides, the checks for real PCs, the specifications brought in line, the review |
+| `docs/phase-11d-design` | P11.202 (1) | Block 11D’s design and rows (documents only) |
+| `feat/intake-switch` | P11.203 (1) | The switch, on a branch of its own that waits for the owner’s Installer pass |
+
+What every task of the block keeps to:
+
+- **Behind the switch.** `enquiries` is off until P11.203. With it off, every channel of the block answers `unavailable`, no job of the block runs and no screen shows anything new. A copy run from source turns it on with `AETERNA_ENQUIRIES=1`, beside `AETERNA_CLIENT_FOLDERS=1`.
+- **An enquiry is not a client.** No count, deadline, risk score, forecast, notification or export of clients gains one, and each task that could change that says how it is held.
+- **Nothing personal in the audit log or the app's log** of an enquiry, a held message or a sender (`04_TRD.md` §9.20).
+- **No path from a screen**, as for block 11B; and only an enquiry's folder can be erased.
+- **Nothing leaves the PC.** The block adds no package and no outbound call.
+- **Made-up data only** in tests, fixtures and documents; telephone numbers from Ofcom's drama ranges.
+
+- [ ] P11.73 Let a test name one Phase 11 switch
+  - Why: A second switch would otherwise have to be written into every test that sets the first (28 files).
+  - Files: `src/main/files/switch.ts`, `tests/main/files/switch.test.ts`, `tests/main/files/page-switches.test.ts`
+  - Depends on: P11.72
+  - Acceptance: `setFilesSwitches()` takes the switches a test names and leaves the rest as they are built, frozen; `requireClientFolders()` asks only for the switch it reads; the two tests compare with the constants and the one switch changed. Nothing the app does changes.
+  - Verify: `npm run gate`; `npm test -- tests/main/files`
+  - Branch: `feat/intake-foundation`
+  - Commit: `refactor(files): let a test name one Phase 11 switch`
+
+- [ ] P11.74 Hold the bridge’s and the page’s switches whatever their number
+  - Why: The task before.
+  - Files: `tests/preload/bridge.test.ts`, `tests/renderer/files/switches.test.ts`
+  - Depends on: P11.73
+  - Acceptance: Both compare with every switch off, or with the constants, and the one they change.
+  - Verify: `npm run gate`; `npm test -- tests/preload tests/renderer/files`
+  - Branch: `feat/intake-foundation`
+  - Commit: `test(files): hold the page's switches whatever their number`
+
+- [ ] P11.75 Hold the Settings list and the Files list whatever the number of switches
+  - Why: Split from the task before under plan rule 2.
+  - Files: `tests/renderer/files/client-folders-section.test.tsx`, `tests/renderer/files/files-tab.test.tsx`
+  - Depends on: P11.74
+  - Acceptance: As the task before.
+  - Verify: `npm run gate`; `npm test -- tests/renderer/files`
+  - Branch: `feat/intake-foundation`
+  - Commit: `test(files): hold the screens' lists whatever the number of switches`
+
+- [ ] P11.76 Add the `enquiries` switch, off
+  - Why: OD-146 (2): each stage merges behind a switch that is off. One switch covers the Enquiries list and the review list, because neither is of use without the other.
+  - Files: `src/shared/files-and-messages.ts`, `src/main/files/switch.ts`, `tests/shared/files/switches.test.ts`
+  - Depends on: P11.75
+  - Acceptance: `FilesAndMessagesSwitches` gains `enquiries`, off, with what it guards; `SWITCH_OVERRIDES` names the variable that turns each switch on for a copy run from source (`AETERNA_ENQUIRIES=1`); the page’s argument tells both; an installed copy ignores either variable and says so once; `requireEnquiries()` refuses in words while it is off. Neither switch turns the other on.
+  - Verify: `npm run gate`; `npm test -- tests/shared/files tests/main/files`
+  - Branch: `feat/intake-foundation`
+  - Commit: `feat(intake): add the enquiries switch, off`
+
+- [ ] P11.77 Read the switch in the page and under Node
+  - Why: P11.8c’s reader knew one variable.
+  - Files: `src/renderer/src/lib/switches.ts`, `tests/renderer/files/switches.test.ts`, `tests/main/files/switch.test.ts`
+  - Depends on: P11.76
+  - Acceptance: `currentSwitches()` reads both variables under Node, where the smoke test imports the registries, and neither in a page. The main process’s test covers the second variable, alone and with the first, ignored in an installed copy, and with a value that isn’t 1.
+  - Verify: `npm run gate`; `npm test -- tests/renderer/files tests/main/files/switch.test.ts`
+  - Branch: `feat/intake-foundation`
+  - Commit: `feat(intake): read the enquiries switch in the page`
+
+- [ ] P11.78 Say what an enquiry is, for both processes
+  - Why: 08 §6; US-ENQ-01 to US-ENQ-06.
+  - Files: `src/shared/domain/intake.ts` (new), `tests/shared/intake/domain.test.ts` (new)
+  - Depends on: P11.77
+  - Acceptance: The statuses with their words, tones and the moves a person may make (any open one to any other, to Lost, and back from it; Won only by converting); the sources; why one is lost; the kinds of timeline entry, which are the channels of a client’s communications and *step*; the period a lost one is kept (90 days, 30 to 365) and the day that gives; the limits.
+  - Verify: `npm run gate`; `npm test -- tests/shared/intake`
+  - Branch: `feat/intake-foundation`
+  - Commit: `feat(intake): say what an enquiry is, for both processes`
+
+- [ ] P11.79 Say what a held message is, for both processes
+  - Why: 08 §6 (*The review list*), §7.3; US-MSG-01 to US-MSG-05. Blocks 11D and 11F feed the same list, so the words name both channels from the start.
+  - Files: `src/shared/domain/messages.ts` (new), `tests/shared/messages/domain.test.ts` (new)
+  - Depends on: P11.78
+  - Acceptance: The channels, states and sources; `senderKey()`, one key for one sender: an address without regard to case, a name or brackets, and a number with its country code, a UK one written 0, 0044 or +44 alike; `isProgramFile()`, by the ending as Windows would read it; the period (90 days, 7 to 365); the limits.
+  - Verify: `npm run gate`; `npm test -- tests/shared/messages`
+  - Branch: `feat/intake-foundation`
+  - Commit: `feat(messages): say what a held message is, for both processes`
+
+- [ ] P11.80 Start the intake domain
+  - Why: As P11.8: each commit stands by itself, so a domain starts empty, is wired in, and gains each channel with its handler and its test.
+  - Files: `src/shared/contracts/intake.ts` (new), `src/main/ipc/intake.ts` (new)
+  - Depends on: P11.79
+  - Acceptance: The contract and the handlers file, with no channel yet. Nothing imports them.
+  - Verify: `npm run gate`; `npm test -- tests/contract.test.ts`
+  - Branch: `feat/intake-foundation`
+  - Commit: `feat(intake): start the intake domain`
+
+- [ ] P11.81 Start the messages domain
+  - Why: The task before.
+  - Files: `src/shared/contracts/messages.ts` (new), `src/main/ipc/messages.ts` (new)
+  - Depends on: P11.80
+  - Acceptance: As the intake domain.
+  - Verify: `npm run gate`; `npm test -- tests/contract.test.ts`
+  - Branch: `feat/intake-foundation`
+  - Commit: `feat(messages): start the messages domain`
+
+- [ ] P11.82 Wire both domains into the contract and the registrars
+  - Why: `DOMAINS.md`.
+  - Files: `src/shared/ipc/contract.ts`, `src/main/ipc/register-all.ts`
+  - Depends on: P11.81
+  - Acceptance: `ApiContract`, `CHANNEL_TABLES`, the composed table and `DOMAIN_REGISTRARS` gain `intake` and `messages`, after `files`. No channel is added.
+  - Verify: `npm run gate`; `npm test -- tests/contract.test.ts tests/main/registry.test.ts tests/main/access-matrix.test.ts tests/main/malformed-input.test.ts`
+  - Branch: `feat/intake-foundation`
+  - Commit: `feat(intake): wire the intake and messages domains in`
+
+- [ ] P11.83 Hold the files tables’ test to its own range
+  - Why: It held that no domain’s range is above 1399, which the next tasks end. As P11.8d.
+  - Files: `tests/main/files/tables.test.ts`
+  - Depends on: P11.82
+  - Acceptance: It holds that every other range is apart from 1300 to 1399.
+  - Verify: `npm run gate`; `npm test -- tests/main/files/tables.test.ts`
+  - Branch: `feat/intake-foundation`
+  - Commit: `test(files): hold the files tables' test to its own range`
+
+- [ ] P11.84 Write the enquiries’ migration
+  - Why: 08 §6; `05_Schema.md` §6.7.9 and §6.7.10.
+  - Files: `src/main/db/migrations/1400_intake/1401_enquiries.ts` (new), `src/main/db/migrations/1400_intake/index.ts` (new)
+  - Depends on: P11.83
+  - Acceptance: `enquiries` and `enquiry_entries` as `05_Schema.md` has them, STRICT, each with its instant triggers (OD-9). `enquiries.folder_id` points at `file_folders`, whose kind `enquiry` has waited for it since 1301. Not applied yet.
+  - Verify: `npm run gate`; `npm test -- tests/main/migrate.test.ts`
+  - Branch: `feat/intake-foundation`
+  - Commit: `feat(intake): write the enquiries migration`
+
+- [ ] P11.85 Apply it, and describe both tables
+  - Why: OD-76: a migration and its description are one unit; this is the task that changes the schema.
+  - Files: `src/main/db/migrations/index.ts`, `src/shared/contracts/import-dictionary.ts`, `tests/main/schema-enums.test.ts`; `src/main/db/schema.generated.ts` (regenerated)
+  - Depends on: P11.84
+  - Acceptance: `MIGRATION_GROUPS` gains *intake*, 1400 to 1499. Both tables are described, for managers and partners in the Data explorer; every CHECK list matches its constant.
+  - Verify: `npm run gate`; `npm test -- tests/main/migrate.test.ts tests/main/schema.test.ts tests/main/schema-generated.test.ts tests/main/schema-enums.test.ts tests/main/import/explorer.test.ts tests/docs`
+  - Branch: `feat/intake-foundation`
+  - Commit: `feat(intake): add the enquiries tables`
+  - Documents in the same commit: `05_Schema.md` (§4, §5.2, §6.7.9, §6.7.10), `04_TRD.md` §7
+
+- [ ] P11.86 Test what the enquiries’ tables hold
+  - Why: Split from the task before under plan rule 2.
+  - Files: `tests/main/intake/tables.test.ts` (new)
+  - Depends on: P11.85
+  - Acceptance: The range; two STRICT tables and nothing else changed; the triggers; each CHECK, both ways; what goes with what when a client, a folder, an enquiry or a person is removed.
+  - Verify: `npm run gate`; `npm test -- tests/main/intake`
+  - Branch: `feat/intake-foundation`
+  - Commit: `test(intake): hold what the enquiries tables take and refuse`
+
+- [ ] P11.87 Write the messages’ migration
+  - Why: 08 §6, §7.3; `05_Schema.md` §6.7.11 to §6.7.13.
+  - Files: `src/main/db/migrations/1500_messages/1501_messages.ts` (new), `src/main/db/migrations/1500_messages/index.ts` (new)
+  - Depends on: P11.86
+  - Acceptance: `messages`, `message_files` and `message_senders` as `05_Schema.md` has them. One outside id is held once for its channel. A dismissed message can hold no sender, subject, text or time: a CHECK says so. Not applied yet.
+  - Verify: `npm run gate`; `npm test -- tests/main/migrate.test.ts`
+  - Branch: `feat/intake-foundation`
+  - Commit: `feat(messages): write the messages migration`
+
+- [ ] P11.88 Apply it, and describe the three tables
+  - Why: OD-76.
+  - Files: `src/main/db/migrations/index.ts`, `src/shared/contracts/import-dictionary.ts`, `tests/main/schema-enums.test.ts`; `src/main/db/schema.generated.ts` (regenerated)
+  - Depends on: P11.87
+  - Acceptance: `MIGRATION_GROUPS` gains *messages*, 1500 to 1599. The three tables are described, for managers and partners, who are the review list’s readers.
+  - Verify: `npm run gate`; `npm test -- tests/main/migrate.test.ts tests/main/schema.test.ts tests/main/schema-generated.test.ts tests/main/schema-enums.test.ts tests/main/import/explorer.test.ts tests/docs`
+  - Branch: `feat/intake-foundation`
+  - Commit: `feat(messages): add the messages tables`
+  - Documents in the same commit: `05_Schema.md` (§4, §5.2, §6.7.11 to §6.7.13), `04_TRD.md` §7
+
+- [ ] P11.89 Test what the messages’ tables hold
+  - Why: Split from the task before under plan rule 2.
+  - Files: `tests/main/messages/tables.test.ts` (new)
+  - Depends on: P11.88
+  - Acceptance: As the enquiries’ tables; above all that a dismissed message holds nothing of its sender or its text.
+  - Verify: `npm run gate`; `npm test -- tests/main/messages`
+  - Branch: `feat/intake-foundation`
+  - Commit: `test(messages): hold what the messages tables take and refuse`
+
+- [ ] P11.90 Hold who may see an enquiry
+  - Why: 08 §6: staff work their own; managers and partners see all.
+  - Files: `src/main/intake/access.ts` (new), `tests/main/intake/access.test.ts` (new)
+  - Depends on: P11.89
+  - Acceptance: `enquiryFor()` and `enquiryScopeSql()`: a member of staff reaches the enquiries they own; one that is nobody’s, and everyone else’s, are for managers and partners. `not_found` for one that isn’t there, `forbidden` for one that isn’t theirs.
+  - Verify: `npm run gate`; `npm test -- tests/main/intake`
+  - Branch: `feat/enquiries`
+  - Commit: `feat(intake): hold who may see an enquiry`
+
+- [ ] P11.91 Save an enquiry, and read one
+  - Why: US-ENQ-01.
+  - Files: `src/main/intake/enquiries.ts` (new), `src/shared/contracts/intake.ts`, `tests/main/intake/enquiries.test.ts` (new)
+  - Depends on: P11.90
+  - Acceptance: A name is required and everything else can wait; an address and a phone number are checked as a client’s are; a company number that doesn’t look right is kept with a note, as a client’s references are. A member of staff’s new enquiry is theirs; a manager or a partner chooses an owner or none. One that is won or lost is not changed here. **The audit log says which parts changed and never what they held**, before or after, nor the name.
+  - Verify: `npm run gate`; `npm test -- tests/main/intake`
+  - Branch: `feat/enquiries`
+  - Commit: `feat(intake): save an enquiry, and read one`
+
+- [ ] P11.92 List enquiries
+  - Why: US-ENQ-02.
+  - Files: `src/main/intake/list.ts` (new), `src/shared/contracts/intake.ts`, `tests/main/intake/list.test.ts` (new)
+  - Depends on: P11.91
+  - Acceptance: The open ones first asked for, or one status, or all; by source and owner, or nobody’s; words looked for in the name, the contact, the address, the numbers and what they want; five columns to sort by; pages of fifty; how many of each status, among those the person may see.
+  - Verify: `npm run gate`; `npm test -- tests/main/intake`
+  - Branch: `feat/enquiries`
+  - Commit: `feat(intake): list enquiries`
+
+- [ ] P11.93 Find what an enquiry may duplicate
+  - Why: 08 §6: checked against existing clients and enquiries.
+  - Files: `src/main/intake/duplicates.ts` (new), `tests/main/intake/duplicates.test.ts` (new)
+  - Depends on: P11.92
+  - Acceptance: The clients, current and past, and the open enquiries with the same company number, address or phone number (a contact’s included), however written, or the same name but for case, accents, signs and Ltd, LLP or PLC. Each says what it shares; what shares the most comes first; twenty are named and the rest counted. One the person may not see is counted and not named. It informs and never refuses.
+  - Verify: `npm run gate`; `npm test -- tests/main/intake`
+  - Branch: `feat/enquiries`
+  - Commit: `feat(intake): find what an enquiry may duplicate`
+
+- [ ] P11.94 Keep how long enquiries and messages are kept
+  - Why: 08 §6: 90 days, a setting. Before the steps, because marking one as lost sets its day.
+  - Files: `src/main/intake/settings.ts` (new), `src/shared/contracts/intake.ts`, `tests/main/intake/settings.test.ts` (new)
+  - Depends on: P11.93
+  - Acceptance: Two periods, 90 days each until a partner changes them; managers may see them. A new one moves the day of what already waits; when a shorter one would bring some due at once it asks first, with how many, and saves nothing until it is confirmed. The messages domain registers how held messages are counted and moved.
+  - Verify: `npm run gate`; `npm test -- tests/main/intake`
+  - Branch: `feat/enquiries`
+  - Commit: `feat(intake): keep how long enquiries and messages are kept`
+
+- [ ] P11.95 Keep an enquiry’s timeline
+  - Why: US-ENQ-04: its own message timeline from the first message.
+  - Files: `src/main/intake/timeline.ts` (new), `src/shared/contracts/intake.ts`, `tests/main/intake/timeline.test.ts` (new)
+  - Depends on: P11.94
+  - Acceptance: Notes, calls and meetings are logged by hand with their time, and changed or removed by whoever logged them, a manager or a partner, while the enquiry is open; a message and a step are never changed; newest first. Audited by what was done, without a word of what was written. Anything here moves the enquiry’s last-changed time.
+  - Verify: `npm run gate`; `npm test -- tests/main/intake`
+  - Branch: `feat/enquiries`
+  - Commit: `feat(intake): keep an enquiry's timeline`
+
+- [ ] P11.96 Move an enquiry through its steps
+  - Why: US-ENQ-03.
+  - Files: `src/main/intake/status.ts` (new), `tests/main/intake/status.test.ts` (new)
+  - Depends on: P11.95
+  - Acceptance: New, Contacted and Proposal sent either way; Lost from any of them with a reason and an optional note, which sets the day it is erased by the UK day and the period in force; opened again, that is cleared. Won is refused: converting does it. Each move is an entry on the timeline.
+  - Verify: `npm run gate`; `npm test -- tests/main/intake`
+  - Branch: `feat/enquiries`
+  - Commit: `feat(intake): move an enquiry through its steps`
+
+- [ ] P11.97 Serve reading enquiries
+  - Why: `02_AppFlow.md` §11.4, §11.27.
+  - Files: `src/shared/contracts/intake.ts`, `src/main/ipc/intake.ts`, `tests/main/access/intake.test.ts` (new)
+  - Depends on: P11.96
+  - Acceptance: `enquiries.list`, `.get`, `.duplicates` and `.timeline`, each proved with `proveClientScoping()` on an enquiry that is one member of staff’s, and every channel of the domain `unavailable` with the switch off.
+  - Verify: `npm run gate`; `npm test -- tests/main/access tests/main/access-matrix.test.ts tests/contract.test.ts`
+  - Branch: `feat/enquiries`
+  - Commit: `feat(intake): serve reading enquiries`
+
+- [ ] P11.98 Tell open screens when an enquiry or a held message changes
+  - Why: `src/shared/ipc/events.ts` has a marked block for each domain.
+  - Files: `src/shared/ipc/events.ts`
+  - Depends on: P11.97
+  - Acceptance: `enquiries.changed` (`{ enquiryId, at }`, null for many) and `messages.changed` (`{ at }`), which name nobody.
+  - Verify: `npm run gate`; `npm test -- tests/contract.test.ts tests/preload`
+  - Branch: `feat/enquiries`
+  - Commit: `feat(intake): tell open screens when an enquiry or a held message changes`
+
+- [ ] P11.99 Serve changes to enquiries
+  - Why: `02_AppFlow.md` §11.27, §13.13.
+  - Files: `src/shared/contracts/intake.ts`, `src/main/ipc/intake.ts`, `tests/main/access/intake.test.ts`
+  - Depends on: P11.98
+  - Acceptance: `enquiries.save`, `.setStatus`, `.logEntry` and `.removeEntry`, proved as the others; refused while read-only; `enquiries.changed` after each.
+  - Verify: `npm run gate`; `npm test -- tests/main/access tests/main/access-matrix.test.ts tests/contract.test.ts`
+  - Branch: `feat/enquiries`
+  - Commit: `feat(intake): serve changes to enquiries`
+
+- [ ] P11.100 Keep a person who has enquiries from being removed
+  - Why: `05_Schema.md` §7.5.
+  - Files: `src/main/ipc/intake.ts`, `src/main/intake/access.ts`, `tests/main/intake/person-links.test.ts` (new)
+  - Depends on: P11.99
+  - Acceptance: A person who owns enquiries, or wrote on one, is kept, with the count in words, whichever way the switch stands.
+  - Verify: `npm run gate`; `npm test -- tests/main/intake`
+  - Branch: `feat/enquiries`
+  - Commit: `feat(intake): keep a person who has enquiries from being removed`
+
+- [ ] P11.101 Put the domain’s audit entries into words
+  - Why: P11.66a’s lesson: an action without words reads from its key.
+  - Files: `src/shared/domain/aml.ts`, `tests/shared/aml/words.test.ts`
+  - Depends on: P11.100
+  - Acceptance: Every action the domain writes has words of its own, read from the source by the test.
+  - Verify: `npm run gate`; `npm test -- tests/shared/aml`
+  - Branch: `feat/enquiries`
+  - Commit: `feat(intake): put the enquiries' audit entries into words`
+
+- [ ] P11.102 Group the new entries in Activity
+  - Why: P11.70b’s lesson: an area without a group stands under Other.
+  - Files: `src/main/records/insights/activity.ts`, `tests/main/insights/activity.test.ts`
+  - Depends on: P11.101
+  - Acceptance: Enquiries stand with the clients, held messages with the communications, and the periods with the settings.
+  - Verify: `npm run gate`; `npm test -- tests/main/insights`
+  - Branch: `feat/enquiries`
+  - Commit: `feat(intake): group the enquiries' entries in Activity`
+
+- [ ] P11.103 Make a folder for an enquiry
+  - Why: 08 §5.1: each enquiry has a folder under `Enquiries`.
+  - Files: `src/main/files/enquiry-folders.ts` (new), `src/main/files/folders.ts`, `tests/main/files/enquiry-folders.test.ts` (new)
+  - Depends on: P11.102
+  - Acceptance: `ensureEnquiryFolder()` records a folder of kind `enquiry`: the enquiry’s name made safe for every disk, numbered when another enquiry’s folder has it. `passEnquiryFolders()` makes each `Enquiries/<name>` with *Incoming* and *General*, takes one already there, and records one that has gone or is back; a file or a link in the way is never followed. `folderPath()` gives any folder’s path from its record. Whose an enquiry is, is asked of the keeper the intake domain registers (`setEnquiryKeeper()`); with none registered no enquiry’s file is reached. The audit entry names nobody.
+  - Verify: `npm run gate`; `npm test -- tests/main/files`
+  - Branch: `feat/enquiry-folders`
+  - Commit: `feat(files): make a folder for an enquiry`
+
+- [ ] P11.104 Scan the enquiries’ folders
+  - Why: The index follows the disk for every folder the app keeps (08 §5.2).
+  - Files: `src/main/files/scan.ts`, `src/shared/ipc/events.ts`, `tests/main/files/scan-enquiries.test.ts` (new)
+  - Depends on: P11.103
+  - Acceptance: A full scan makes and walks each enquiry’s folder after the clients’, and a scan of a change under `Enquiries` walks the one it was in; a file moved between an enquiry’s folder and a client’s keeps its record. A folder in `Enquiries` with no record is left alone. `files.changed` gains `enquiries`, true when files in enquiries’ folders changed. What a scan does with clients’ folders is unchanged.
+  - Verify: `npm run gate`; `npm test -- tests/main/files`
+  - Branch: `feat/enquiry-folders`
+  - Commit: `feat(files): scan the enquiries' folders`
+
+- [ ] P11.105 Add files to an enquiry’s folder
+  - Why: US-ENQ-05.
+  - Files: `src/main/files/add.ts`, `src/main/files/place.ts`, `tests/main/files/enquiry-place.test.ts` (new)
+  - Depends on: P11.104
+  - Acceptance: `enquiryFolderOnDisk()` finds the folder or makes it, and `addEnquiryFiles()` adds to it by the rules a client’s has: the same limits, names, refusals and copies. The audit log is told that a file was added and how large it is, and not its name.
+  - Verify: `npm run gate`; `npm test -- tests/main/files`
+  - Branch: `feat/enquiry-folders`
+  - Commit: `feat(files): add files to an enquiry's folder`
+
+- [ ] P11.106 Say which folder is which enquiry’s
+  - Why: The files domain is below intake, so it is told, as the backup domain is told where the client folders are (P11.64).
+  - Files: `src/main/intake/folders.ts` (new), `src/main/ipc/intake.ts`, `tests/main/intake/folders.test.ts` (new)
+  - Depends on: P11.105
+  - Acceptance: The intake domain’s keeper, registered while both switches are on: a folder’s record is made with a new enquiry, or the first time one that has none is opened or added to, or by the next pass; a lost enquiry’s folder can be read and not added to; a won one’s is the client’s. With client folders off an enquiry has no folder and everything else of it works.
+  - Verify: `npm run gate`; `npm test -- tests/main/intake`
+  - Branch: `feat/enquiry-folders`
+  - Commit: `feat(intake): say which folder is which enquiry's`
+
+- [ ] P11.107 Open an enquiry’s files and its folder
+  - Why: US-ENQ-05.
+  - Files: `src/main/files/enquiry-files.ts` (new), `src/main/files/open.ts`, `tests/main/files/enquiry-files.test.ts` (new)
+  - Depends on: P11.106
+  - Acceptance: Opening a file, showing it in File Explorer or Finder, and opening the folder, by the file’s or the enquiry’s record and for whoever may work on the enquiry, by the steps a client’s files take; a program or a script is shown and not opened.
+  - Verify: `npm run gate`; `npm test -- tests/main/files`
+  - Branch: `feat/enquiry-folders`
+  - Commit: `feat(files): open an enquiry's files and its folder`
+
+- [ ] P11.108 List an enquiry’s files
+  - Why: `02_AppFlow.md` §11.27.
+  - Files: `src/main/files/enquiry-files.ts`, `src/shared/contracts/files.ts`, `tests/main/files/enquiry-files.test.ts`
+  - Depends on: P11.107
+  - Acceptance: `listEnquiryFiles()` gives the files of an enquiry’s folder, the newest first, whether each is there, its sub-folders, and where the place stands on this PC.
+  - Verify: `npm run gate`; `npm test -- tests/main/files`
+  - Branch: `feat/enquiry-folders`
+  - Commit: `feat(files): list an enquiry's files`
+
+- [ ] P11.109 Serve an enquiry’s files
+  - Why: `02_AppFlow.md` §11.27.
+  - Files: `src/main/ipc/files.ts`, `src/shared/contracts/files.ts`, `tests/main/access/enquiry-files.test.ts` (new)
+  - Depends on: P11.108
+  - Acceptance: `enquiryFiles.list`, `.add`, `.paste`, `.open`, `.show` and `.openFolder`, by the enquiry’s id or the file’s and never a path from a screen; unavailable while either switch is off; `files.changed` names no client for them.
+  - Verify: `npm run gate`; `npm test -- tests/main/access tests/contract.test.ts`
+  - Branch: `feat/enquiry-folders`
+  - Commit: `feat(files): serve an enquiry's files`
+
+- [ ] P11.110 Take files dropped on an enquiry
+  - Why: P11.61’s channel names a client.
+  - Files: `src/main/ipc/files.ts`, `src/shared/contracts/files.ts`, `tests/main/access/enquiry-files.test.ts`
+  - Depends on: P11.109
+  - Acceptance: `enquiryFiles.addDropped` takes the whole paths the bridge read from the dropped files, up to 500, and nothing less.
+  - Verify: `npm run gate`; `npm test -- tests/main/access tests/contract.test.ts`
+  - Branch: `feat/enquiry-folders`
+  - Commit: `feat(files): take files dropped on an enquiry`
+
+- [ ] P11.111 Let files be dropped on an enquiry
+  - Why: P11.61a’s bridge method names a client.
+  - Files: `src/shared/ipc/bridge.ts`, `src/preload/index.ts`, `tests/preload/bridge.test.ts`
+  - Depends on: P11.110
+  - Acceptance: `addDroppedToEnquiry()` beside `addDropped()`, by the same steps; the channel each uses is refused to a page’s own `invoke`.
+  - Verify: `npm run gate`; `npm test -- tests/preload tests/main/ipc`
+  - Branch: `feat/enquiry-folders`
+  - Commit: `feat(files): let files be dropped on an enquiry`
+
+- [ ] P11.112 Make an enquiry’s folder its client’s, or erase it
+  - Why: 08 §5.1, §6: converting moves its folder to the new client; a lost enquiry’s is erased. Erasing is the second exception to *the app deletes nothing from a folder* (08 §5.7).
+  - Files: `src/main/files/hand-over.ts` (new), `src/shared/domain/aml.ts`, `tests/main/files/hand-over.test.ts` (new)
+  - Depends on: P11.111
+  - Acceptance: `handOver()` renames the folder to the top of the place under the client’s name and gives the way to undo it; `takeOver()`, inside the change that converts, makes its record the client’s, so every file keeps its own. Refused in words when a file in it is open, it has gone, or the place can’t be reached; one that was never made is only a change of record. `eraseFolder()` removes one enquiry’s folder and then its records: only one of kind `enquiry`, only in the practice’s own place, only a real folder straight under a real `Enquiries`; a link inside is removed and never followed. What can’t be removed yet stays, record and all.
+  - Verify: `npm run gate`; `npm test -- tests/main/files`
+  - Branch: `feat/enquiry-folders`
+  - Commit: `feat(files): make an enquiry's folder its client's, or erase it`
+
+- [ ] P11.113 Let a putting back leave files out on purpose
+  - Why: A backup takes everything under the client folders, enquiries’ included; what was erased since must not come back from an older one.
+  - Files: `src/main/backup/client-folders.ts`, `src/shared/contracts/backup.ts`, `tests/main/backup/client-folders.test.ts`
+  - Depends on: P11.112
+  - Acceptance: A file put back can be answered `left_out`, which is counted apart from what is missing, damaged or refused.
+  - Verify: `npm run gate`; `npm test -- tests/main/backup`
+  - Branch: `feat/enquiry-folders`
+  - Commit: `feat(backup): let a putting back leave files out on purpose`
+
+- [ ] P11.114 Leave an erased enquiry’s files out
+  - Why: The task before.
+  - Files: `src/main/files/put-back.ts`, `src/main/files/for-backups.ts`, `tests/main/files/for-backups.test.ts`
+  - Depends on: P11.113
+  - Acceptance: A file under `Enquiries/<name>` is put back only while an enquiry has that folder: not one that was erased, or is a client now. A backup’s list goes one level further down, for the enquiries’ folders.
+  - Verify: `npm run gate`; `npm test -- tests/main/files`
+  - Branch: `feat/enquiry-folders`
+  - Commit: `feat(files): leave an erased enquiry's files out of a putting back`
+
+- [ ] P11.115 Say what was left out, and why
+  - Why: The two tasks before.
+  - Files: `src/renderer/src/components/system/backups/putBackWords.ts`, `tests/renderer/backup/put-back-words.test.tsx`
+  - Depends on: P11.114
+  - Acceptance: The notice says how many files were left out because their enquiry has been erased or is a client now; that is no fault, and they are not counted as not reached.
+  - Verify: `npm run gate`; `npm test -- tests/renderer/backup`
+  - Branch: `feat/enquiry-folders`
+  - Commit: `feat(backup): say what a putting back left out, and why`
+
+- [ ] P11.116 Let a client be added from an enquiry
+  - Why: US-ENQ-06.
+  - Files: `src/main/records/clients/clients.ts`, `src/main/records/clients/paste-import.ts`, `tests/main/clients/clients.test.ts`
+  - Depends on: P11.115
+  - Acceptance: What adds a client from a pasted list adds one from an enquiry too, with the same checks and flags; the log says where it came from.
+  - Verify: `npm run gate`; `npm test -- tests/main/clients`
+  - Branch: `feat/enquiry-convert`
+  - Commit: `feat(clients): let a client be added from an enquiry`
+
+- [ ] P11.117 Check a client’s code without taking it
+  - Why: A conversion names the client’s folder before anything is written.
+  - Files: `src/main/records/clients/codes.ts`, `tests/main/clients/clients.test.ts`
+  - Depends on: P11.116
+  - Acceptance: `checkedCode()` refuses a code as `chosenCode()` does, and writes nothing.
+  - Verify: `npm run gate`; `npm test -- tests/main/clients`
+  - Branch: `feat/enquiry-convert`
+  - Commit: `refactor(clients): check a client's code without taking it`
+
+- [ ] P11.118 Convert an enquiry to a client
+  - Why: US-ENQ-06; OD-154: the client record is made only on acceptance.
+  - Files: `src/main/intake/convert.ts` (new), `src/shared/contracts/intake.ts`, `tests/main/intake/convert.test.ts` (new)
+  - Depends on: P11.117
+  - Acceptance: Once, and whole or not at all: a client with the next code or one that is typed, the status Onboarding, the enquiry’s details, its contact, what they asked for as its notes, and its owner to look after it; the timeline’s entries become the client’s communications with their times and authors, and its steps stay; the folder becomes the client’s. The folder is moved first, so a file open in Word stops it before anything is written, and goes back if the rest is refused. A type is asked for if there is none.
+  - Verify: `npm run gate`; `npm test -- tests/main/intake`
+  - Branch: `feat/enquiry-convert`
+  - Commit: `feat(intake): convert an enquiry to a client`
+
+- [ ] P11.119 Serve the conversion
+  - Why: `02_AppFlow.md` §13.13.
+  - Files: `src/shared/contracts/intake.ts`, `src/main/ipc/intake.ts`, `tests/main/access/intake.test.ts`
+  - Depends on: P11.118
+  - Acceptance: `enquiries.convert` for whoever may work on the enquiry; `enquiries.changed` and `files.changed` after it.
+  - Verify: `npm run gate`; `npm test -- tests/main/access tests/contract.test.ts`
+  - Branch: `feat/enquiry-convert`
+  - Commit: `feat(intake): serve the conversion`
+
+- [ ] P11.120 Hold the conversion with its folder through the app’s own channels
+  - Why: Split from the task before under plan rule 2.
+  - Files: `tests/main/access/enquiry-files.test.ts`
+  - Depends on: P11.119
+  - Acceptance: The files are the client’s own afterwards, in its folder and its list, under one record of a folder; the enquiry has none.
+  - Verify: `npm run gate`; `npm test -- tests/main/access/enquiry-files.test.ts`
+  - Branch: `feat/enquiry-convert`
+  - Commit: `test(intake): hold the conversion with its folder`
+
+- [ ] P11.121 Serve the periods
+  - Why: 08 §6; the rules are the branch before’s.
+  - Files: `src/shared/contracts/intake.ts`, `src/main/ipc/intake.ts`, `tests/main/access-matrix.test.ts`
+  - Depends on: P11.120
+  - Acceptance: `intake.settings` for managers and partners and `intake.saveSettings` for partners, with the question a shorter period asks.
+  - Verify: `npm run gate`; `npm test -- tests/main/access-matrix.test.ts tests/contract.test.ts`
+  - Branch: `feat/enquiry-convert`
+  - Commit: `feat(intake): serve the periods`
+
+- [ ] P11.122 Erase a lost enquiry when its day comes
+  - Why: 08 §6; data minimisation (`docs/legal`).
+  - Files: `src/main/intake/erase.ts` (new), `tests/main/intake/erase.test.ts` (new)
+  - Depends on: P11.121
+  - Acceptance: `eraseLostEnquiries()` takes each lost enquiry whose day has come in London: its folder first, then its record, its timeline and its messages, with one audit entry that holds its id, the day it was lost and counts. If the folder can’t go yet nothing of that enquiry is erased, and it is tried again. One that is open or won is never taken, nor one opened again meanwhile.
+  - Verify: `npm run gate`; `npm test -- tests/main/intake`
+  - Branch: `feat/enquiry-convert`
+  - Commit: `feat(intake): erase a lost enquiry when its day comes`
+
+- [ ] P11.123 Run the erasing every day
+  - Why: `04_TRD.md` §6.3.
+  - Files: `src/main/ipc/intake.ts`, `tests/main/intake/job.test.ts` (new)
+  - Depends on: P11.122
+  - Acceptance: The job `intake.erase`: five minutes after start-up, then every 24 hours; counts in the log and no name; not registered while the switch is off; erases nothing while the app is read-only.
+  - Verify: `npm run gate`; `npm test -- tests/main/intake`
+  - Branch: `feat/enquiry-convert`
+  - Commit: `feat(intake): run the erasing every day`
+
+- [ ] P11.124 Let a partner erase one now
+  - Why: A person may ask to be forgotten before the day comes.
+  - Files: `src/main/intake/erase.ts`, `tests/main/intake/erase.test.ts`
+  - Depends on: P11.123
+  - Acceptance: `eraseEnquiry()`: a partner, a lost enquiry, the same erasing at once, and why it is still here when its folder can’t go.
+  - Verify: `npm run gate`; `npm test -- tests/main/intake`
+  - Branch: `feat/enquiry-convert`
+  - Commit: `feat(intake): let a partner erase a lost enquiry now`
+
+- [ ] P11.125 Serve erasing one now
+  - Why: The task before.
+  - Files: `src/shared/contracts/intake.ts`, `src/main/ipc/intake.ts`, `tests/main/access/intake.test.ts`
+  - Depends on: P11.124
+  - Acceptance: `enquiries.erase` for a partner who has just entered the password again; the periods’ channels are proved by role here too.
+  - Verify: `npm run gate`; `npm test -- tests/main/access tests/contract.test.ts`
+  - Branch: `feat/enquiry-convert`
+  - Commit: `feat(intake): serve erasing an enquiry now`
+
+- [ ] P11.126 Say how long a lost enquiry is kept, with the enquiry
+  - Why: The screen says the day before the mark is made, and only the main process reads the setting.
+  - Files: `src/main/intake/enquiries.ts`, `src/shared/contracts/intake.ts`, `tests/main/intake/enquiries.test.ts`
+  - Depends on: P11.125
+  - Acceptance: `enquiries.get` gives `lostDays`; staff, who cannot read the settings, see the day all the same.
+  - Verify: `npm run gate`; `npm test -- tests/main/intake`
+  - Branch: `feat/enquiries-screen`
+  - Commit: `feat(intake): say how long a lost enquiry is kept`
+
+- [ ] P11.127 Give the enquiry screens their shared pieces
+  - Why: Rules in one place: the status badge, the words for the day of erasing, the lists that are read again.
+  - Files: `src/renderer/src/screens/enquiries/enquiriesKit.tsx` (new), `tests/renderer/enquiries/kit.tsx` (new), `tests/renderer/enquiries/enquiries-kit.test.tsx` (new)
+  - Depends on: P11.126
+  - Acceptance: The badge in the status’s tone; the words for a day to come and for one that has passed; one list of what a change makes stale; the tests’ stand-in API and made-up enquiries.
+  - Verify: `npm run gate`; `npm test -- tests/renderer/enquiries`
+  - Branch: `feat/enquiries-screen`
+  - Commit: `feat(intake): give the enquiry screens their shared pieces`
+
+- [ ] P11.128 Draw the enquiry’s screen
+  - Why: US-ENQ-03; `02_AppFlow.md` §11.27.
+  - Files: `src/renderer/src/screens/enquiries/EnquiryScreen.tsx` (new), `src/renderer/src/screens/enquiries/useEnquiryScreen.ts` (new), `src/renderer/src/screens/enquiries/EnquiryScreenView.tsx` (new)
+  - Depends on: P11.127
+  - Acceptance: The name, the type, the status and the owner at the top; the details card; a won one leads to its client, a lost one says why, when, and when it is erased; one that isn’t there, was erased or is somebody else’s says so calmly, as the client file does. Not reachable until the next task.
+  - Verify: `npm run gate`; `npm test -- tests/renderer`
+  - Branch: `feat/enquiries-screen`
+  - Commit: `feat(intake): draw the enquiry's screen`
+
+- [ ] P11.129 Give an enquiry an address of its own
+  - Why: `02_AppFlow.md` §11.27.
+  - Files: `src/renderer/src/navigation/routes.ts`, `src/renderer/src/navigation/nav.ts`, `e2e/smoke.mjs`
+  - Depends on: P11.128
+  - Acceptance: The route `enquiry { enquiryId }`, with no entry in the sidebar. A route can wait for a switch (`behind`): off, nobody can open it, no list names it and the smoke run leaves it out.
+  - Verify: `npm run gate`; `npm test -- tests/renderer`; `npm run smoke`
+  - Branch: `feat/enquiries-screen`
+  - Commit: `feat(intake): give an enquiry an address of its own`
+
+- [ ] P11.130 Test the enquiry’s screen and its address
+  - Why: Split from the two tasks before under plan rule 2.
+  - Files: `tests/renderer/enquiries/enquiry-screen.test.tsx` (new), `tests/renderer/router.test.ts`
+  - Depends on: P11.129
+  - Acceptance: Each state of the screen; the address with the switch on, off, and with no enquiry named.
+  - Verify: `npm run gate`; `npm test -- tests/renderer`
+  - Branch: `feat/enquiries-screen`
+  - Commit: `test(intake): hold the enquiry's screen and its address`
+
+- [ ] P11.131 Look a company up at Companies House from an enquiry
+  - Why: US-ENQ-01; only when asked: the app sends a name out of the practice on a press, never by itself.
+  - Files: `src/renderer/src/screens/enquiries/CompanyLookup.tsx` (new), `src/renderer/src/screens/enquiries/useCompanyLookup.ts` (new), `src/renderer/src/screens/enquiries/CompanyLookupView.tsx` (new)
+  - Depends on: P11.130
+  - Acceptance: **Look up at Companies House** searches for the name typed and takes the name, the number and the type from the one chosen; not set up, not reached and nothing found each say so.
+  - Verify: `npm run gate`; `npm test -- tests/renderer`
+  - Branch: `feat/enquiries-screen`
+  - Commit: `feat(intake): look a company up from an enquiry`
+
+- [ ] P11.132 Draw the enquiry dialog
+  - Why: US-ENQ-01.
+  - Files: `src/renderer/src/screens/enquiries/EnquiryDialog.tsx` (new), `src/renderer/src/screens/enquiries/useEnquiryDialog.ts` (new), `src/renderer/src/screens/enquiries/EnquiryDialogView.tsx` (new)
+  - Depends on: P11.131
+  - Acceptance: The name first and focused; type (from the name, until it is chosen), number, who to speak to, email, phone, source and more on it, what they want, owner (managers and partners); a line for each likely duplicate with the way to it; refusals beside their boxes.
+  - Verify: `npm run gate`; `npm test -- tests/renderer`
+  - Branch: `feat/enquiries-screen`
+  - Commit: `feat(intake): draw the enquiry dialog`
+
+- [ ] P11.133 Test the enquiry dialog
+  - Why: Split from the two tasks before under plan rule 2.
+  - Files: `tests/renderer/enquiries/enquiry-dialog.test.tsx` (new)
+  - Depends on: P11.132
+  - Acceptance: Adding, changing, a company taken from Companies House, a duplicate shown, a refusal beside its box, the keyboard, and what each role is offered.
+  - Verify: `npm run gate`; `npm test -- tests/renderer/enquiries`
+  - Branch: `feat/enquiries-screen`
+  - Commit: `test(intake): hold the enquiry dialog`
+
+- [ ] P11.134 Draw marking an enquiry as lost
+  - Why: US-ENQ-03.
+  - Files: `src/renderer/src/screens/enquiries/LostDialog.tsx` (new), `src/renderer/src/screens/enquiries/useLostDialog.ts` (new), `src/renderer/src/screens/enquiries/LostDialogView.tsx` (new)
+  - Depends on: P11.133
+  - Acceptance: Why, a note, and the sentence that says what is erased and on what day.
+  - Verify: `npm run gate`; `npm test -- tests/renderer`
+  - Branch: `feat/enquiries-screen`
+  - Commit: `feat(intake): draw marking an enquiry as lost`
+
+- [ ] P11.135 Draw the conversion
+  - Why: US-ENQ-06; `02_AppFlow.md` §13.13.
+  - Files: `src/renderer/src/screens/enquiries/ConvertDialog.tsx` (new), `src/renderer/src/screens/enquiries/useConvertDialog.ts` (new), `src/renderer/src/screens/enquiries/ConvertDialogView.tsx` (new)
+  - Depends on: P11.134
+  - Acceptance: The type and the code; what will happen, in three lines: the status and who looks after them, how many timeline entries and files go with it, and the folder; likely duplicates again; on success the client’s file opens.
+  - Verify: `npm run gate`; `npm test -- tests/renderer`
+  - Branch: `feat/enquiries-screen`
+  - Commit: `feat(intake): draw the conversion`
+
+- [ ] P11.136 Test marking as lost and converting
+  - Why: Split from the two tasks before under plan rule 2.
+  - Files: `tests/renderer/enquiries/lost-and-convert.test.tsx` (new)
+  - Depends on: P11.135
+  - Acceptance: What each sends; a missing type, a code that is taken, a number another client has and a folder that is in use, each said where it belongs; nothing closes on a refusal.
+  - Verify: `npm run gate`; `npm test -- tests/renderer/enquiries`
+  - Branch: `feat/enquiries-screen`
+  - Commit: `test(intake): hold marking as lost and converting`
+
+- [ ] P11.137 Give two dialogs one way to read a day and a time
+  - Why: The client’s log dialog had it; an enquiry’s needs the same.
+  - Files: `src/renderer/src/screens/comms/localTime.ts` (new), `src/renderer/src/screens/comms/useLogDialog.ts`, `tests/renderer/comms/local-time.test.ts` (new)
+  - Depends on: P11.136
+  - Acceptance: A day and a time typed on this PC become an instant and come back the same, over the hour that is lost and the one that comes twice; the client’s log dialog behaves as before.
+  - Verify: `npm run gate`; `npm test -- tests/renderer/comms`
+  - Branch: `feat/enquiries-screen`
+  - Commit: `refactor(comms): give reading a day and a time a file of its own`
+
+- [ ] P11.138 Draw logging a note, a call or a meeting
+  - Why: US-ENQ-04.
+  - Files: `src/renderer/src/screens/enquiries/EntryDialog.tsx` (new), `src/renderer/src/screens/enquiries/useEntryDialog.ts` (new), `src/renderer/src/screens/enquiries/EntryDialogView.tsx` (new)
+  - Depends on: P11.137
+  - Acceptance: One dialog for the three, new or being changed: which way a call went, when, how long, what was said.
+  - Verify: `npm run gate`; `npm test -- tests/renderer`
+  - Branch: `feat/enquiries-screen`
+  - Commit: `feat(intake): draw logging on an enquiry`
+
+- [ ] P11.139 Draw the enquiry’s timeline
+  - Why: US-ENQ-04.
+  - Files: `src/renderer/src/screens/enquiries/EnquiryTimeline.tsx` (new), `src/renderer/src/screens/enquiries/useEnquiryTimeline.ts` (new), `src/renderer/src/screens/enquiries/EnquiryTimelineView.tsx` (new)
+  - Depends on: P11.138
+  - Acceptance: Newest first, in the pieces the client’s conversation uses; the steps between as one quiet line each; **Add a note**, **Log a call**, **Log a meeting**; an entry changed or removed by whoever logged it, a manager or a partner.
+  - Verify: `npm run gate`; `npm test -- tests/renderer`
+  - Branch: `feat/enquiries-screen`
+  - Commit: `feat(intake): draw the enquiry's timeline`
+
+- [ ] P11.140 Test the enquiry’s timeline
+  - Why: Split from the two tasks before under plan rule 2.
+  - Files: `tests/renderer/enquiries/enquiry-timeline.test.tsx` (new)
+  - Depends on: P11.139
+  - Acceptance: What each kind sends, what each role is offered, removing after asking, a closed enquiry with nothing to press, the list read again.
+  - Verify: `npm run gate`; `npm test -- tests/renderer/enquiries`
+  - Branch: `feat/enquiries-screen`
+  - Commit: `test(intake): hold the enquiry's timeline`
+
+- [ ] P11.141 Let a screen drop files on an enquiry
+  - Why: `dropped-files.addToEnquiry` is reached only through the preload’s own function (P11.60’s rule).
+  - Files: `src/renderer/src/lib/api.ts`, `tests/renderer/enquiries/dropping.test.ts` (new)
+  - Depends on: P11.140
+  - Acceptance: `useAddDroppedToEnquiry()` as `useAddDropped()` for a client: the files themselves go to the preload, never a path.
+  - Verify: `npm run gate`; `npm test -- tests/renderer`
+  - Branch: `feat/enquiries-screen`
+  - Commit: `feat(intake): let a screen drop files on an enquiry`
+
+- [ ] P11.142 Draw the enquiry’s files
+  - Why: US-ENQ-05.
+  - Files: `src/renderer/src/screens/enquiries/EnquiryFiles.tsx` (new), `src/renderer/src/screens/enquiries/useEnquiryFiles.ts` (new), `src/renderer/src/screens/enquiries/EnquiryFilesView.tsx` (new)
+  - Depends on: P11.141
+  - Acceptance: The files in its folder, in the columns `filesKit.tsx` gives; **Add files** (to *Incoming*, or *General*), **Paste**, dropping, **Open the folder**; the notices for a place that isn’t ready; no tags and no sealing here, with a line that says they come with the client.
+  - Verify: `npm run gate`; `npm test -- tests/renderer`
+  - Branch: `feat/enquiries-screen`
+  - Commit: `feat(intake): draw the enquiry's files`
+
+- [ ] P11.143 Test the enquiry’s files
+  - Why: Split from the two tasks before under plan rule 2.
+  - Files: `tests/renderer/enquiries/enquiry-files.test.tsx` (new)
+  - Depends on: P11.142
+  - Acceptance: Adding, pasting, dropping, a file left out and why, opening one by its record, each state of the place, and a closed enquiry.
+  - Verify: `npm run gate`; `npm test -- tests/renderer/enquiries`
+  - Branch: `feat/enquiries-screen`
+  - Commit: `test(intake): hold the enquiry's files`
+
+- [ ] P11.144 Put the enquiry’s screen together
+  - Why: US-ENQ-03 to US-ENQ-06.
+  - Files: `src/renderer/src/screens/enquiries/EnquiryScreen.tsx`, `src/renderer/src/screens/enquiries/useEnquiryScreen.ts`, `src/renderer/src/screens/enquiries/EnquiryScreenView.tsx`
+  - Depends on: P11.143
+  - Acceptance: The step that comes next is the main button, with **Undo** in its message; **Change**, **Mark as lost…** and **Convert to a client…** beside it; **Open it again** and, for a partner, **Erase now…** on a lost one; the timeline and the files under the details.
+  - Verify: `npm run gate`; `npm test -- tests/renderer`; `npm run smoke` with the switch on
+  - Branch: `feat/enquiries-screen`
+  - Commit: `feat(intake): put the enquiry's screen together`
+
+- [ ] P11.145 Test the steps on the enquiry’s screen
+  - Why: Split from the task before under plan rule 2.
+  - Files: `tests/renderer/enquiries/enquiry-steps.test.tsx` (new)
+  - Depends on: P11.144
+  - Acceptance: Each step and its undoing, losing, opening again, erasing after asking and after the password, converting; what each role and each state offers; nothing to press while the app is read-only.
+  - Verify: `npm run gate`; `npm test -- tests/renderer/enquiries`
+  - Branch: `feat/enquiries-screen`
+  - Commit: `test(intake): hold the steps on the enquiry's screen`
+
+- [ ] P11.146 Draw the Enquiries list
+  - Why: US-ENQ-02; `02_AppFlow.md` §11.4.
+  - Files: `src/renderer/src/screens/enquiries/EnquiriesTab.tsx` (new), `src/renderer/src/screens/enquiries/useEnquiriesTab.ts` (new), `src/renderer/src/screens/enquiries/EnquiriesTabView.tsx` (new)
+  - Depends on: P11.145
+  - Acceptance: The client list’s sibling: open, won, lost or all, with counts; search; step, source and owner; pages; **Add an enquiry**; each row the name, what they want, the source, the owner and how long ago it changed; a lost one says when it is erased. Not reachable until the task after the next.
+  - Verify: `npm run gate`; `npm test -- tests/renderer`
+  - Branch: `feat/enquiries-screen`
+  - Commit: `feat(intake): draw the Enquiries list`
+
+- [ ] P11.147 Test the Enquiries list
+  - Why: Split from the task before under plan rule 2.
+  - Files: `tests/renderer/enquiries/enquiries-list.test.tsx` (new)
+  - Depends on: P11.146
+  - Acceptance: What each filter asks for, the pages, an empty practice and an empty filter, what staff are and aren’t offered, adding and opening.
+  - Verify: `npm run gate`; `npm test -- tests/renderer/enquiries`
+  - Branch: `feat/enquiries-screen`
+  - Commit: `test(intake): hold the Enquiries list`
+
+- [ ] P11.148 Show Enquiries as a tab of Clients
+  - Why: 08 §4: Clients gains the tab Enquiries; the sidebar stays at 16 entries (OD-67).
+  - Files: `src/renderer/src/screens/clients/ClientsScreen.tsx`, `src/renderer/src/screens/clients/ClientsScreenView.tsx`, `tests/renderer/enquiries/enquiries-tab.test.tsx` (new)
+  - Depends on: P11.147
+  - Acceptance: With the switch on the strip has Clients, Enquiries and, with client folders on, Files; off, it is as before. Its code is loaded when the tab is opened.
+  - Verify: `npm run gate`; `npm test -- tests/renderer`; `npm run smoke` with the switch on
+  - Branch: `feat/enquiries-screen`
+  - Commit: `feat(intake): show Enquiries as a tab of Clients`
+
+- [ ] P11.149 Find enquiries in Go to…
+  - Why: `DOMAINS.md`: each domain’s results are a provider.
+  - Files: `src/renderer/src/screens/enquiries/searchProvider.ts` (new), `src/renderer/src/navigation/searchProviders.ts`, `tests/renderer/enquiries/search-provider.test.ts` (new)
+  - Depends on: P11.148
+  - Acceptance: Enquiries by whatever the list finds them by, for whoever may see them, under a heading of their own; and the list itself, by name. None of it while the switch is off.
+  - Verify: `npm run gate`; `npm test -- tests/renderer`
+  - Branch: `feat/enquiries-screen`
+  - Commit: `feat(intake): find enquiries in Go to…`
+
+- [ ] P11.150 Mark Clients in the sidebar while an enquiry is open
+  - Why: Seen in the built app: nothing was marked. A client’s file marks Clients by a rule of its own in the sidebar.
+  - Files: `src/renderer/src/navigation/routes.ts`, `src/renderer/src/components/layout/Sidebar.tsx`, `tests/renderer/design/shell.test.tsx`
+  - Depends on: P11.149
+  - Acceptance: A route with no entry of its own says which entry it belongs to (`within`); a client’s file and an enquiry both mark Clients.
+  - Verify: `npm run gate`; `npm test -- tests/renderer`
+  - Branch: `feat/enquiries-screen`
+  - Commit: `fix(shell): mark Clients in the sidebar while an enquiry is open`
+
+- [ ] P11.151 Visit an enquiry, and the Clients screen’s other tabs, in the smoke run
+  - Why: The route scans see only the first tab of Clients, so neither Enquiries nor Files was scanned.
+  - Files: `e2e/smoke.mjs`
+  - Depends on: P11.150
+  - Acceptance: With the switches on: a made-up enquiry with a call on it, its screen in Day and Night, and the Enquiries and Files tabs, each scanned with axe; with them off, the run is as it was.
+  - Verify: `npm run gate`; `npm run smoke` with both switches on, with one, and with neither
+  - Branch: `feat/enquiries-screen`
+  - Commit: `test(intake): visit the enquiry screens in the smoke run`
+
+- [ ] P11.152 Drive an enquiry end to end in the built app
+  - Why: `CLAUDE.md` (*Verification gates, exactly*).
+  - Files: `e2e/flows/enquiry.mjs` (new)
+  - Depends on: P11.151
+  - Acceptance: Added, a call logged, a file on the disk in the enquiry’s own folder, moved on, converted, and all of it found with the client; a second lost and erased, its folder gone. The other flows pass unchanged.
+  - Verify: `npx electron-vite build`; `npm run smoke -- --flows`
+  - Branch: `feat/enquiries-screen`
+  - Commit: `test(intake): drive an enquiry end to end in the built app`
+
+- [ ] P11.153 Keep Settings → Backups out of the first file the app loads
+  - Why: `04_TRD.md` §12.7: the entry chunk is within 1 KB of its budget with this branch. The restore dialog took one list of three names from the section, and brought the section with it.
+  - Files: `src/renderer/src/components/system/backups/backupQueries.ts` (new), `src/renderer/src/screens/settings/useBackupsSection.ts`, `src/renderer/src/components/recovery/useRestoreDialog.ts`
+  - Depends on: P11.152
+  - Acceptance: The list has a file of its own; the restore dialog takes it from there; nothing a person sees changes.
+  - Verify: `npm run gate`; `npm test -- tests/renderer`; `npm run budget`
+  - Branch: `feat/enquiries-screen`
+  - Commit: `refactor(backup): keep the Backups section out of the first load`
+
+- [ ] P11.154 Take the list from its own file on Home too
+  - Why: The task before.
+  - Files: `src/renderer/src/screens/home/useQuickActions.ts`, `src/renderer/src/screens/settings/useBackupsSection.ts`
+  - Depends on: P11.153
+  - Acceptance: Nothing outside Settings imports the section; the entry chunk is about 12 KB smaller.
+  - Verify: `npm run gate`; `npm test -- tests/renderer`; `npm run budget`
+  - Branch: `feat/enquiries-screen`
+  - Commit: `refactor(home): take the backup lists from their own file`
+
+- [ ] P11.155 Give files kept encrypted a file of their own
+  - Why: `HANDOVER.md`: `documents.ts` is at 788 lines of 800. Held files are kept as documents are, by the same code.
+  - Files: `src/main/records/comms/at-rest.ts` (new), `src/main/records/comms/documents.ts`
+  - Depends on: P11.154
+  - Acceptance: The keys, writing one and opening a copy of one move to `at-rest.ts` unchanged; `documents.ts` keeps the records and still offers what others take from it. No behaviour changes.
+  - Verify: `npm run gate`; `npm test -- tests/main/comms tests/main/files tests/main/backup`
+  - Branch: `feat/held-messages`
+  - Commit: `refactor(comms): give files kept encrypted a file of their own`
+
+- [ ] P11.156 Give held files their place
+  - Why: 08 §6: a held message’s files stay encrypted in the app’s data folder.
+  - Files: `src/main/app/paths.ts`, `tests/main/app/paths.test.ts`
+  - Depends on: P11.155
+  - Acceptance: `.held` in the documents folder: a backup and a restore already cover it, and no client’s code can be a folder of that name.
+  - Verify: `npm run gate`; `npm test -- tests/main/app`
+  - Branch: `feat/held-messages`
+  - Commit: `feat(messages): give held files their place`
+
+- [ ] P11.157 Keep a held file encrypted
+  - Why: 08 §6.
+  - Files: `src/main/messages/held-files.ts` (new), `src/main/records/comms/documents.ts`, `tests/main/messages/held-files.test.ts` (new)
+  - Depends on: P11.156
+  - Acceptance: Each under its number alone; taken in, read back and placed as its record is written; opened as a read-only copy marked as from the internet; written out whole or not at all; removed. A program or a script is named and never kept. At most 200 MB each. What no record names is cleared away after a day.
+  - Verify: `npm run gate`; `npm test -- tests/main/messages`
+  - Branch: `feat/held-messages`
+  - Commit: `feat(messages): keep a held file encrypted`
+
+- [ ] P11.158 Remember or block a sender
+  - Why: 08 §6.
+  - Files: `src/main/messages/senders.ts` (new), `src/shared/contracts/messages.ts`, `tests/main/messages/senders.test.ts` (new)
+  - Depends on: P11.157
+  - Acceptance: One rule for a sender on a channel, the later in place of the earlier: remembered for one client, or blocked with a count of what was turned away. Managers and partners choose and undo. Audited without the address.
+  - Verify: `npm run gate`; `npm test -- tests/main/messages`
+  - Branch: `feat/held-messages`
+  - Commit: `feat(messages): remember or block a sender`
+
+- [ ] P11.159 Hold a message
+  - Why: US-MSG-01, US-MSG-05.
+  - Files: `src/main/messages/messages.ts` (new), `src/shared/contracts/messages.ts`, `tests/main/messages/messages.test.ts` (new)
+  - Depends on: P11.158
+  - Acceptance: `holdMessage()` takes a message from any source, once for its outside id; a blocked sender’s is only counted; the day it is deleted; the list, newest first, by channel, in pages of fifty; one message with its files. `addMessage()` for one a person has in front of them.
+  - Verify: `npm run gate`; `npm test -- tests/main/messages`
+  - Branch: `feat/held-messages`
+  - Commit: `feat(messages): hold a message`
+
+- [ ] P11.160 Say who a message may be from
+  - Why: 08 §7.3: the app never guesses.
+  - Files: `src/main/messages/match.ts` (new), `src/shared/contracts/messages.ts`, `tests/main/messages/match.test.ts` (new)
+  - Depends on: P11.159
+  - Acceptance: `candidatesFor()`: the client a person chose for this sender before; then the clients and open enquiries with the address or the number, on the record or a contact’s; then those with only the name. Each with where it was found.
+  - Verify: `npm run gate`; `npm test -- tests/main/messages`
+  - Branch: `feat/held-messages`
+  - Commit: `feat(messages): say who a message may be from`
+
+- [ ] P11.161 Give the intake domain one place to ask the messages domain
+  - Why: `DOMAINS.md`: *messages* is above *intake*, which may not call it.
+  - Files: `src/main/intake/messages-keeper.ts` (new), `src/main/intake/settings.ts`, `tests/main/intake/settings.test.ts`
+  - Depends on: P11.160
+  - Acceptance: What becomes of messages when the period changes, an enquiry is erased and an enquiry is made a client, registered by the domain above; with nobody registered there are none.
+  - Verify: `npm run gate`; `npm test -- tests/main/intake`
+  - Branch: `feat/held-messages`
+  - Commit: `refactor(intake): give one place to ask the messages domain`
+
+- [ ] P11.162 Take an erased enquiry’s messages with it
+  - Why: 08 §6: a lost enquiry’s messages are erased with it.
+  - Files: `src/main/intake/erase.ts`, `tests/main/intake/erase.test.ts`
+  - Depends on: P11.161
+  - Acceptance: The messages are let go of in the change that erases the enquiry, and their files are removed from the disk once it is made.
+  - Verify: `npm run gate`; `npm test -- tests/main/intake`
+  - Branch: `feat/held-messages`
+  - Commit: `feat(intake): take an erased enquiry's messages with it`
+
+- [ ] P11.163 Dismiss a message, block its sender, and delete what nobody took
+  - Why: US-MSG-04; 08 §6: 90 days, a setting.
+  - Files: `src/main/messages/dismiss.ts` (new), `tests/main/messages/dismiss.test.ts` (new)
+  - Depends on: P11.162
+  - Acceptance: Each leaves only the channel, the outside id and the time, so that a mailbox read again doesn’t bring it back; the sender, the text and the files go. Blocking deletes what the sender has waiting. The day moves with the period.
+  - Verify: `npm run gate`; `npm test -- tests/main/messages`
+  - Branch: `feat/held-messages`
+  - Commit: `feat(messages): dismiss a message, and delete what nobody took`
+
+- [ ] P11.164 Let a file the app holds encrypted be filed
+  - Why: The two tasks after the next.
+  - Files: `src/main/files/add.ts`, `src/main/records/comms/documents.ts`, `tests/main/files/add-held.test.ts` (new)
+  - Depends on: P11.163
+  - Acceptance: Into a folder: written straight there, marked as from the internet, recorded with where it came from. Into the encrypted store: copied as it is, read back, then recorded with its document; the one it was copied from stays until then, so whatever stops the app loses nothing.
+  - Verify: `npm run gate`; `npm test -- tests/main/files`
+  - Branch: `feat/held-messages`
+  - Commit: `feat(files): let a file the app holds encrypted be filed`
+
+- [ ] P11.165 Settle where each file of a message goes
+  - Why: US-MSG-02, US-MSG-03. The next two tasks test it.
+  - Files: `src/main/messages/filing.ts` (new), `src/shared/contracts/messages.ts`
+  - Depends on: P11.164
+  - Acceptance: A choice for each file and for no other: *Incoming*, the encrypted store under a category, or nowhere; nothing is guessed. Named with the day and the sender.
+  - Verify: `npm run gate`; `npm run typecheck`
+  - Branch: `feat/held-messages`
+  - Commit: `feat(messages): settle where each file of a message goes`
+
+- [ ] P11.166 Attach a message to a client
+  - Why: US-MSG-02.
+  - Files: `src/main/messages/file-to-client.ts` (new), `tests/main/messages/file-to-client.test.ts` (new), `tests/main/messages/kit.ts` (new)
+  - Depends on: P11.165
+  - Acceptance: A received communication of the client’s, with its own time and who sent it; each file where it was chosen to go; the sender remembered when asked. If a file can’t be put in the folder the message still waits, with its text and the files that are left. With no place ready, everything can still go to the encrypted store.
+  - Verify: `npm run gate`; `npm test -- tests/main/messages`
+  - Branch: `feat/held-messages`
+  - Commit: `feat(messages): attach a message to a client`
+
+- [ ] P11.167 Attach a message to an enquiry, new or open
+  - Why: US-MSG-03; OD-151: one click makes the enquiry and its folder.
+  - Files: `src/main/messages/file-to-enquiry.ts` (new), `src/shared/contracts/messages.ts`, `tests/main/messages/file-to-enquiry.test.ts` (new)
+  - Depends on: P11.166
+  - Acceptance: The same, onto the enquiry’s timeline and into its folder. A new enquiry is made in the same change, from the sender’s name, address or number and the channel unless something else is typed. A file can be kept encrypted with the enquiry; one the folder won’t take is kept too, and said.
+  - Verify: `npm run gate`; `npm test -- tests/main/messages`
+  - Branch: `feat/held-messages`
+  - Commit: `feat(messages): attach a message to an enquiry`
+
+- [ ] P11.168 Make room in a conversion for what was kept
+  - Why: US-ENQ-06.
+  - Files: `src/main/intake/convert.ts`, `tests/main/intake/convert.test.ts`
+  - Depends on: P11.167
+  - Acceptance: What was kept is made ready before the change, given inside it, tidied after it, and taken back when it is refused, wherever the refusal comes from.
+  - Verify: `npm run gate`; `npm test -- tests/main/intake`
+  - Branch: `feat/held-messages`
+  - Commit: `feat(intake): make room in a conversion for what was kept`
+
+- [ ] P11.169 Give kept files to the client on converting
+  - Why: The task before.
+  - Files: `src/main/messages/on-convert.ts` (new), `tests/main/messages/on-convert.test.ts` (new)
+  - Depends on: P11.168
+  - Acceptance: Each is a sealed file of the client’s under the category it was kept for, and the messages name the client. One that can’t be read holds nobody up, and is said.
+  - Verify: `npm run gate`; `npm test -- tests/main/messages`
+  - Branch: `feat/held-messages`
+  - Commit: `feat(messages): give kept files to the client on converting`
+
+- [ ] P11.170 List and open what is kept with an enquiry
+  - Why: US-ENQ-05.
+  - Files: `src/main/messages/kept.ts` (new), `src/shared/contracts/messages.ts`, `tests/main/messages/kept.test.ts` (new)
+  - Depends on: P11.169
+  - Acceptance: For whoever may work on the enquiry; a file of a message that waits, for whoever reads the review list.
+  - Verify: `npm run gate`; `npm test -- tests/main/messages`
+  - Branch: `feat/held-messages`
+  - Commit: `feat(messages): list and open what is kept with an enquiry`
+
+- [ ] P11.171 Serve the review list
+  - Why: `02_AppFlow.md` §11.5.
+  - Files: `src/shared/contracts/messages.ts`, `src/main/ipc/messages.ts`, `tests/main/access/messages.test.ts` (new)
+  - Depends on: P11.170
+  - Acceptance: `messages.held`, `.get` and `.candidates`, for managers and partners; each is proved by role.
+  - Verify: `npm run gate`; `npm test -- tests/main/access tests/contract.test.ts`
+  - Branch: `feat/held-messages`
+  - Commit: `feat(messages): serve the review list`
+
+- [ ] P11.172 Serve dismissing, blocking and the senders
+  - Why: US-MSG-04.
+  - Files: `src/shared/contracts/messages.ts`, `src/main/ipc/messages.ts`, `tests/main/access/messages.test.ts`
+  - Depends on: P11.171
+  - Acceptance: `messages.dismiss`, `.block`, `.senders` and `.forgetSender`; writes refused while read-only; `messages.changed` after each, which names nobody.
+  - Verify: `npm run gate`; `npm test -- tests/main/access tests/contract.test.ts`
+  - Branch: `feat/held-messages`
+  - Commit: `feat(messages): serve dismissing, blocking and the senders`
+
+- [ ] P11.173 Serve attaching a message, and its files
+  - Why: US-MSG-02, US-MSG-03.
+  - Files: `src/shared/contracts/messages.ts`, `src/main/ipc/messages.ts`, `tests/main/access/messages.test.ts`
+  - Depends on: P11.172
+  - Acceptance: `messages.fileToClient`, `.fileToEnquiry`, `.openFile` and `.kept`; a new enquiry has its folder’s record at once; the screens concerned are told.
+  - Verify: `npm run gate`; `npm test -- tests/main/access tests/contract.test.ts`
+  - Branch: `feat/held-messages`
+  - Commit: `feat(messages): serve attaching a message`
+
+- [ ] P11.174 Remember the files chosen for a message being added
+  - Why: `04_TRD.md` §5.8: a screen never has a path.
+  - Files: `src/main/messages/chosen.ts` (new), `src/shared/contracts/messages.ts`, `tests/main/messages/chosen.test.ts` (new)
+  - Depends on: P11.173
+  - Acceptance: A token and a name for each, good for four hours and until the message is saved.
+  - Verify: `npm run gate`; `npm test -- tests/main/messages`
+  - Branch: `feat/held-messages`
+  - Commit: `feat(messages): remember the files chosen for a message`
+
+- [ ] P11.175 Serve adding a message by hand
+  - Why: US-MSG-05.
+  - Files: `src/shared/contracts/messages.ts`, `src/main/ipc/messages.ts`, `tests/main/access/messages.test.ts`
+  - Depends on: P11.174
+  - Acceptance: `messages.chooseFiles` and `messages.add`; refused, it can be sent again with the same files.
+  - Verify: `npm run gate`; `npm test -- tests/main/access tests/contract.test.ts`
+  - Branch: `feat/held-messages`
+  - Commit: `feat(messages): serve adding a message by hand`
+
+- [ ] P11.176 Delete overdue messages every day
+  - Why: `04_TRD.md` §6.3.
+  - Files: `src/main/ipc/messages.ts`, `src/main/messages/messages.ts`, `tests/main/messages/job.test.ts` (new)
+  - Depends on: P11.175
+  - Acceptance: The job `messages.tidy`: ten minutes after start-up, then every 24 hours; counts in the log and no name; nothing while the app is read-only. The domain’s part for the intake domain is registered with the switch on, and whoever decided on a message is kept either way.
+  - Verify: `npm run gate`; `npm test -- tests/main/messages`
+  - Branch: `feat/held-messages`
+  - Commit: `feat(messages): delete overdue messages every day`
+
+- [ ] P11.177 Give the audit log its words for messages
+  - Why: The Activity and AML screens read them.
+  - Files: `src/shared/domain/aml.ts`, `tests/shared/aml/words.test.ts`
+  - Depends on: P11.176
+  - Acceptance: Every action the domain records reads as words, held by a test that finds them in the code.
+  - Verify: `npm run gate`; `npm test -- tests/shared`
+  - Branch: `feat/held-messages`
+  - Commit: `feat(messages): give the audit log its words for messages`
+
+- [ ] P11.178 Hold held files to a backup and a restore
+  - Why: A restore must not leave a held message without its files.
+  - Files: `tests/main/backup/held-files.test.ts` (new)
+  - Depends on: P11.177
+  - Acceptance: A held file comes back with its message from a real backup and opens; one no message was recorded for is in no backup.
+  - Verify: `npm run gate`; `npm test -- tests/main/backup`
+  - Branch: `feat/held-messages`
+  - Commit: `test(messages): hold held files to a backup and a restore`
+
+- [ ] P11.179 Write what the review list’s screens draw alike
+  - Why: `03_UI_Spec.md` §7.7.
+  - Files: `src/renderer/src/screens/messages/messagesKit.tsx` (new), `tests/renderer/messages/kit.tsx` (new), `tests/renderer/messages/messages-kit.test.tsx` (new)
+  - Depends on: P11.178
+  - Acceptance: Who a message is from, always with the address or the number; when it is deleted; why somebody is offered; and, for each file, its folder, the encrypted store under a category, or nowhere.
+  - Verify: `npm run gate`; `npm test -- tests/renderer`
+  - Branch: `feat/review-list`
+  - Commit: `feat(messages): write what the review list's screens draw alike`
+
+- [ ] P11.180 Hold what the review list and a message need
+  - Why: OD-2 (strict): the calls live in hooks.
+  - Files: `src/renderer/src/screens/messages/useReviewTab.ts` (new), `src/renderer/src/screens/messages/useReviewActions.ts` (new), `src/renderer/src/screens/messages/useHeldMessage.ts` (new)
+  - Depends on: P11.179
+  - Acceptance: The list by channel and page, and which message is open; blocking and dismissing, each asked about first; once a message is dealt with the next one is opened, never one that went with its sender.
+  - Verify: `npm run gate`; `npm run typecheck`; the two tasks after this test it
+  - Branch: `feat/review-list`
+  - Commit: `feat(messages): hold what the review list and a message need`
+
+- [ ] P11.181 Draw a held message
+  - Why: US-MSG-01, US-MSG-04.
+  - Files: `src/renderer/src/screens/messages/HeldMessageView.tsx` (new), `src/renderer/src/screens/messages/HeldMessage.tsx` (new), `tests/renderer/messages/held-message.test.tsx` (new)
+  - Depends on: P11.180
+  - Acceptance: Read whole, as plain text; who it is likely to be from, with why; its files, each opened as a read-only copy, a program or a script named and not kept; the four actions always in one order, *Attach* the main one when somebody is likely and *New enquiry* when not.
+  - Verify: `npm run gate`; `npm test -- tests/renderer`
+  - Branch: `feat/review-list`
+  - Commit: `feat(messages): draw a held message`
+
+- [ ] P11.182 Draw the review list
+  - Why: US-MSG-01; `02_AppFlow.md` §11.5.
+  - Files: `src/renderer/src/screens/messages/ReviewTabView.tsx` (new), `src/renderer/src/screens/messages/ReviewTab.tsx` (new), `tests/renderer/messages/review-list.test.tsx` (new)
+  - Depends on: P11.181
+  - Acceptance: One list for both channels: the sender, the subject or the first line, the number of files and when; the day it goes once that is two weeks away; the open message beside it from 1,280 px and under it below that.
+  - Verify: `npm run gate`; `npm test -- tests/renderer`
+  - Branch: `feat/review-list`
+  - Commit: `feat(messages): draw the review list`
+
+- [ ] P11.183 Show the review list as a tab of Communications
+  - Why: 08 §4.
+  - Files: `src/renderer/src/screens/comms/useCommunicationsScreen.ts`, `src/renderer/src/screens/comms/CommunicationsScreenView.tsx`, `tests/renderer/messages/review-tab.test.tsx` (new)
+  - Depends on: P11.182
+  - Acceptance: For managers and partners with the switch on, with the number that waits on the tab; staff don’t see it, and nothing of it is asked for.
+  - Verify: `npm run gate`; `npm test -- tests/renderer`
+  - Branch: `feat/review-list`
+  - Commit: `feat(messages): show the review list as a tab of Communications`
+
+- [ ] P11.184 Let the enquiry form start from something
+  - Why: US-MSG-03; one form, not two.
+  - Files: `src/renderer/src/screens/enquiries/useEnquiryDialog.ts`, `src/renderer/src/screens/enquiries/EnquiryDialogView.tsx`, `src/renderer/src/screens/enquiries/enquiriesKit.tsx`
+  - Depends on: P11.183
+  - Acceptance: It can be started with what a message says, saved another way than `enquiries.save`, take more after its own boxes, and offer something else than *Open* beside somebody it may be already.
+  - Verify: `npm run gate`; `npm test -- tests/renderer`
+  - Branch: `feat/review-list`
+  - Commit: `feat(intake): let the enquiry form start from something`
+
+- [ ] P11.185 Search the open enquiries with the client picker’s own state
+  - Why: A second box of the same kind would drift from the first.
+  - Files: `src/renderer/src/screens/clients/kit/useClientKitFields.ts`, `src/renderer/src/screens/clients/kit/ClientKitFieldsView.tsx`, `src/renderer/src/screens/enquiries/useEnquiryPicker.ts` (new)
+  - Depends on: P11.184
+  - Acceptance: The client picker behaves as before; its state takes another search, and the enquiries’ is one.
+  - Verify: `npm run gate`; `npm test -- tests/renderer`
+  - Branch: `feat/review-list`
+  - Commit: `feat(intake): search the open enquiries with the client picker's own state`
+
+- [ ] P11.186 Find an open enquiry with the client picker’s box
+  - Why: The task before; a drawing file calls no channel (P3.3), so the two are apart.
+  - Files: `src/renderer/src/screens/enquiries/EnquiryPicker.tsx` (new)
+  - Depends on: P11.185
+  - Acceptance: The enquiries’ picker is the client picker’s box with the enquiries’ search.
+  - Verify: `npm run gate`; `npm test -- tests/renderer`
+  - Branch: `feat/review-list`
+  - Commit: `feat(intake): find an open enquiry with the client picker's box`
+
+- [ ] P11.187 Draw making a new enquiry from a message
+  - Why: US-MSG-03; 08 §6: one click makes the enquiry and its folder.
+  - Files: `src/renderer/src/screens/messages/useNewEnquiryDialog.ts` (new), `src/renderer/src/screens/messages/NewEnquiryDialog.tsx` (new)
+  - Depends on: P11.186
+  - Acceptance: Filled in from the message, so that it can be accepted as it stands: the name, the address or the number, and the subject or first line as what they want; likely duplicates, each with *Attach instead*; where each file goes; a file its folder didn’t take is said.
+  - Verify: `npm run gate`; `npm run typecheck`; two tasks on tests it
+  - Branch: `feat/review-list`
+  - Commit: `feat(messages): draw making a new enquiry from a message`
+
+- [ ] P11.188 Draw attaching a message to a client or an enquiry
+  - Why: US-MSG-02.
+  - Files: `src/renderer/src/screens/messages/useAttachDialog.ts` (new), `src/renderer/src/screens/messages/AttachDialogView.tsx` (new), `src/renderer/src/screens/messages/AttachDialog.tsx` (new)
+  - Depends on: P11.187
+  - Acceptance: Whoever it may be from first, each with why; another client, or an open enquiry, by its picker; where each file goes; *Remember this sender for the client*, ticked unless the address or the number would find them again.
+  - Verify: `npm run gate`; `npm run typecheck`; the next task tests it
+  - Branch: `feat/review-list`
+  - Commit: `feat(messages): draw attaching a message to a client or an enquiry`
+
+- [ ] P11.189 Open both dialogs from a message, and test them
+  - Why: US-MSG-02, US-MSG-03.
+  - Files: `src/renderer/src/screens/messages/useHeldMessage.ts`, `src/renderer/src/screens/messages/HeldMessage.tsx`, `tests/renderer/messages/attach-and-new.test.tsx` (new)
+  - Depends on: P11.188
+  - Acceptance: Each does its step in one call and opens the next message. That a message was dealt with is heard before that call answers, so the open dialog stays until it has said how it went, also when the list is empty by then.
+  - Verify: `npm run gate`; `npm test -- tests/renderer`
+  - Branch: `feat/review-list`
+  - Commit: `feat(messages): open both dialogs from a message`
+
+- [ ] P11.190 Draw adding a message by hand
+  - Why: US-MSG-05: until block 11D reads a mailbox, this is how the list is filled; afterwards it is for a message that came another way.
+  - Files: `src/renderer/src/screens/messages/useAddMessageDialog.ts` (new), `src/renderer/src/screens/messages/AddMessageDialogView.tsx` (new), `src/renderer/src/screens/messages/AddMessageDialog.tsx` (new)
+  - Depends on: P11.189
+  - Acceptance: The channel, who it is from, when, a subject for an email, the text, and files by the system’s dialog.
+  - Verify: `npm run gate`; `npm run typecheck`; the next task tests it
+  - Branch: `feat/review-list`
+  - Commit: `feat(messages): draw adding a message by hand`
+
+- [ ] P11.191 Open it from the list, and test it
+  - Why: US-MSG-05.
+  - Files: `src/renderer/src/screens/messages/useReviewTab.ts`, `src/renderer/src/screens/messages/ReviewTab.tsx`, `tests/renderer/messages/add-message.test.tsx` (new)
+  - Depends on: P11.190
+  - Acceptance: What was added is opened at once; a file that wasn’t kept is named with why; a refusal is said under its box.
+  - Verify: `npm run gate`; `npm test -- tests/renderer`
+  - Branch: `feat/review-list`
+  - Commit: `feat(messages): add a message from the review list`
+
+- [ ] P11.192 Draw Settings → Enquiries and messages
+  - Why: 08 §6: the periods are settings; a block can be undone.
+  - Files: `src/renderer/src/screens/settings/useEnquiriesSection.ts` (new), `src/renderer/src/screens/settings/EnquiriesSectionView.tsx` (new), `src/renderer/src/screens/settings/EnquiriesSection.tsx` (new)
+  - Depends on: P11.191
+  - Acceptance: The two periods, with how many a shorter one erases said before it is saved; the senders, each with **Unblock** or **Forget**.
+  - Verify: `npm run gate`; `npm run typecheck`; the next task tests it
+  - Branch: `feat/review-list`
+  - Commit: `feat(intake): draw Settings → Enquiries and messages`
+
+- [ ] P11.193 List that section, and hold it by role
+  - Why: Split from the task before under plan rule 2.
+  - Files: `src/renderer/src/screens/settings/sections.ts`, `tests/renderer/messages/settings-section.test.tsx` (new)
+  - Depends on: P11.192
+  - Acceptance: Listed after Backups and Client folders, for managers and partners with the switch on; only a partner changes the periods.
+  - Verify: `npm run gate`; `npm test -- tests/renderer`
+  - Branch: `feat/review-list`
+  - Commit: `feat(intake): list Settings → Enquiries and messages`
+
+- [ ] P11.194 Draw the files kept with an enquiry
+  - Why: US-ENQ-05: a file that was not to lie in the folder must still be found.
+  - Files: `src/renderer/src/screens/messages/useKeptFiles.ts` (new), `src/renderer/src/screens/messages/KeptFilesView.tsx` (new), `src/renderer/src/screens/messages/KeptFiles.tsx` (new)
+  - Depends on: P11.193
+  - Acceptance: Each with its category, its size and when it came, and the way to open a copy; nothing at all when there are none.
+  - Verify: `npm run gate`; `npm run typecheck`; the next task tests it
+  - Branch: `feat/review-list`
+  - Commit: `feat(messages): draw the files kept with an enquiry`
+
+- [ ] P11.195 Show them on the enquiry’s own screen
+  - Why: The task before.
+  - Files: `src/renderer/src/screens/enquiries/EnquiryScreen.tsx`, `tests/renderer/messages/kept-files.test.tsx` (new)
+  - Depends on: P11.194
+  - Acceptance: Under its Files, and also where there are no client folders.
+  - Verify: `npm run gate`; `npm test -- tests/renderer`
+  - Branch: `feat/review-list`
+  - Commit: `feat(messages): show the files kept with an enquiry`
+
+- [ ] P11.196 Look at the review list in the smoke test
+  - Why: `CLAUDE.md` (*Verification gates, exactly*).
+  - Files: `e2e/smoke.mjs`, `src/renderer/src/screens/comms/CommunicationsScreen.tsx`
+  - Depends on: P11.195
+  - Acceptance: With the switch on for the run, a made-up message is opened in the list and scanned with axe.
+  - Verify: `npx electron-vite build`; `npm run smoke` with both switches on
+  - Branch: `feat/review-list`
+  - Commit: `test(messages): look at the review list in the smoke test`
+
+- [ ] P11.197 Drive a message from the review list to a client in the built app
+  - Why: `CLAUDE.md` (*Verification gates, exactly*). The enquiry’s own way is driven already.
+  - Files: `e2e/flows/review-list.mjs` (new)
+  - Depends on: P11.196
+  - Acceptance: With both switches on for the run: a message with two files added by hand; made into a new enquiry, one file to its folder and one kept encrypted; found on its screen and on the disk; converted; the client’s file with the message in its conversation, the folder at the top of the place and the kept file sealed. A sender is blocked. The other flows pass unchanged.
+  - Verify: `npx electron-vite build`; `npm run smoke -- --flows`
+  - Branch: `feat/intake-on`
+  - Commit: `test(messages): drive a message to a client in the built app`
+  - Documents in the same commit: `04_TRD.md` §12.3
+
+- [ ] P11.198 Write enquiries and the review list into the guides
+  - Why: `01_PRD.md` §4.15.
+  - Files: `docs/USER-GUIDE.md`, `docs/ADMIN-GUIDE.md`, `docs/legal/PRIVACY-NOTICE.md` — documentation only
+  - Depends on: P11.197
+  - Acceptance: What an enquiry is and how it becomes a client; the review list’s four actions; what is erased, when, and that a backup made before still holds it until that backup goes; who sees what. The privacy notice gains people who are not yet clients.
+  - Verify: `node scripts/secret-scan.mjs --all`
+  - Branch: `feat/intake-on`
+  - Commit: `docs(intake): write enquiries and the review list into the guides`
+
+- [ ] P11.199 List the block’s checks for a real Windows PC and a real Mac
+  - Why: 08 §12.4.
+  - Files: `docs/RELEASING.md` — documentation only
+  - Depends on: P11.198
+  - Acceptance: §3d: converting with a file of the enquiry’s open in Word (refused, with nothing changed), then closed; the folder’s move on NTFS, APFS and a share; erasing with a file open; dropping on an enquiry; a held file opened with Office’s Protected View.
+  - Verify: `node scripts/secret-scan.mjs --all`
+  - Branch: `feat/intake-on`
+  - Commit: `docs(intake): list the block's checks for real PCs`
+
+- [ ] P11.200 Bring the specifications in line with the block as built
+  - Why: `CLAUDE.md`; 08 §12.1.
+  - Files: `docs/01_PRD.md`, `docs/02_AppFlow.md`, `docs/03_UI_Spec.md`, `docs/04_TRD.md`, `docs/05_Schema.md`, `docs/DOMAINS.md`, `docs/08_Client_Files_Messages_Onboarding.md` — documentation only
+  - Depends on: P11.199
+  - Acceptance: Every *target* entry of this design read against the code and made *current*, or corrected; 08 §6 gains what was learnt.
+  - Verify: `npm test -- tests/docs`
+  - Branch: `feat/intake-on`
+  - Commit: `docs(intake): bring the specifications in line with the block as built`
+
+- [ ] P11.201 Review the block before it is switched on
+  - Why: As P11.70 for stage 1.
+  - Files: `docs/PASSES.md`, `docs/06_Plan.md` — documentation only
+  - Depends on: P11.200
+  - Acceptance: A clean-slate review, recorded as a *Review* pass: the code against 08 §6 and `01` to `05`; that no personal detail of an enquiry or a sender reaches the audit log or the app’s log; that only an enquiry’s folder can be erased; what staff can see; the switch off. Each finding is a lettered task, done before the switch.
+  - Verify: `git diff --stat <last-pass-commit> HEAD -- . ':!docs/PASSES.md'` before recording
+  - Branch: `feat/intake-on`
+  - Commit: `docs(passes): record the review of the enquiries block`
+
+- [ ] P11.202 Design block 11D, email in and out, and file its rows
+  - Why: OD-150, OD-151; 08 §7, §11: each block is filed by its own design task.
+  - Files: `docs/01_PRD.md`, `docs/02_AppFlow.md`, `docs/03_UI_Spec.md`, `docs/04_TRD.md`, `docs/05_Schema.md`, `docs/DOMAINS.md`, `docs/06_Plan.md`, `docs/HANDOVER.md` — documentation only
+  - Depends on: P11.200
+  - Acceptance: The mailboxes, the hourly check, matching and filing, and sending with attachments, each with its screens, channels, tables and rules marked *target*; the two packages it adds, with an audit of each and its row in the egress register before any code calls a server; the block’s rows, at most three code files each, its switch and switch-on task; `order.py` passes.
+  - Verify: `python3 tools/plan-runner/order.py`; `node scripts/secret-scan.mjs --all`
+  - Branch: `docs/phase-11d-design`
+  - Commit: `docs(plan): design block 11D, email in and out`
+
+- [ ] P11.203 Switch enquiries and the review list on
+  - Why: OD-146 (2); 08 §12.1 step 4.
+  - Files: `src/shared/files-and-messages.ts` (`enquiries: true`), `e2e/smoke.mjs`, `tests/shared/files/switches.test.ts`
+  - Depends on: P11.201, P11.71, A27
+  - Acceptance: After P11.71 has merged and the owner has run `RELEASING.md` §3d on real PCs (A27): the switch is on, the smoke test visits Clients → Enquiries, Communications → Review list and Settings → Enquiries and messages, and every test passes with it on. GAP-32’s first half closes.
+  - Verify: the full `npm test`; `npx electron-vite build`; `npm run smoke -- --flows`; the **Installer pass** (A27)
+  - Branch: `feat/intake-switch`
+  - Commit: `feat(intake): switch enquiries and the review list on`
+  - Documents in the same commit: `01_PRD.md`, `02_AppFlow.md`, `HANDOVER.md`, `08_Client_Files_Messages_Onboarding.md` §11
 
 ## Parked until Phases 1 and 2 are complete
 
