@@ -159,7 +159,7 @@ await runFlow(
     flow.step('lose the place, and start again in an empty folder')
     rmSync(place, { recursive: true })
     await settings('clientFolders')
-    await main.getByRole('button', { name: 'Scan now' }).click()
+    // The place was read as ready a moment ago, and files have changed since: it is read again as it is shown (P11.89a).
     await flow.sees('the place can’t be reached', state.filter({ hasText: 'Can’t be reached' }))
     await flow.answerDialog([newPlace])
     await main.getByRole('button', { name: /^Connect this PC/ }).click()

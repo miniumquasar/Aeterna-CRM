@@ -39,14 +39,14 @@ describe('the main window’s page settings', () => {
   it('tell the page that client folders are off, as built', () => {
     const told = window(FILES_AND_MESSAGES).additionalArguments ?? []
     expect(told).toEqual(['--aeterna-switches='])
-    expect(switchesFromArguments(['aeterna-crm', '--type=renderer', ...told])).toEqual({ clientFolders: false })
+    expect(switchesFromArguments(['aeterna-crm', '--type=renderer', ...told])).toEqual(FILES_AND_MESSAGES)
   })
 
   it('tell the page a switch a copy run from source turned on for itself', () => {
     const { switches } = switchesFor({ [CLIENT_FOLDERS_OVERRIDE]: '1' }, false)
     const told = window(switches, false).additionalArguments ?? []
     expect(told).toEqual(['--aeterna-switches=clientFolders'])
-    expect(switchesFromArguments(['electron', '--type=renderer', ...told])).toEqual({ clientFolders: true })
+    expect(switchesFromArguments(['electron', '--type=renderer', ...told])).toEqual({ ...FILES_AND_MESSAGES, clientFolders: true })
   })
 
   it('tell an installed copy’s page nothing the variable asked for', () => {
@@ -56,7 +56,7 @@ describe('the main window’s page settings', () => {
 
   it('add nothing else to the page’s process', () => {
     for (const clientFolders of [false, true]) {
-      const told = window({ clientFolders }).additionalArguments ?? []
+      const told = window({ ...FILES_AND_MESSAGES, clientFolders }).additionalArguments ?? []
       expect(told.every((argument) => argument.startsWith('--aeterna-switches='))).toBe(true)
     }
   })

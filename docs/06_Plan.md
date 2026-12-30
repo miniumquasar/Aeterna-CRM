@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `docs/phase-11c-design`, from the integration branch at `47da038`; the app's code is as at `11875c1` · **Last recorded pass:** 386, on `52b53d7` (the full check of `feat/files-on`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `feat/intake-foundation`, from the integration branch at `833ca0c`; the app's code is as at `b106e23` · **Last recorded pass:** 386, on `52b53d7` (the full check of `feat/files-on`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
@@ -45,8 +45,8 @@
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 139 of 139 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 331 of 339 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A, 9B and 9D now (OD-113), 9G, the Mac app, now (OD-132), the later blocks when the owner says yes; *(13 Dec 2026, OD-144)* 9G's P9.61 to P9.68c were built and ticked on `chore/merge-9g`, which never merges here; 9G's Close, P9.69 and every later Mac task are done in Aeterna-CRM-MAC. *(pass 365, F1)* Was: "9G and every later Mac task are built in Aeterna-CRM-MAC" | 73 of 101 done |
-| 11 | Client files, messages and onboarding (the owner's approval of 25 Dec 2026, OD-146; `08_Client_Files_Messages_Onboarding.md`): block 11A, clear the way; then client folders and tags (11B, filed 25 Dec 2026 by P11.6), enquiries and the review list (11C), email in and out (11D), group reminders by email (11E), the WhatsApp link after its trial (11F), onboarding (11G), proposals and letters (11H) and Microsoft 365 mailboxes (11I), each block filed by its own design task | 188 of 322 done |
-| **All** | | **1784 of 1957 done** |
+| 11 | Client files, messages and onboarding (the owner's approval of 25 Dec 2026, OD-146; `08_Client_Files_Messages_Onboarding.md`): block 11A, clear the way; then client folders and tags (11B, filed 25 Dec 2026 by P11.6), enquiries and the review list (11C), email in and out (11D), group reminders by email (11E), the WhatsApp link after its trial (11F), onboarding (11G), proposals and letters (11H) and Microsoft 365 mailboxes (11I), each block filed by its own design task | 207 of 324 done |
+| **All** | | **1803 of 1959 done** |
 | Build order | The owner's actions A1–A26 and the stage steps S2.1–S7.3 and S11.1 (*Build order*). *(25 Dec 2026, OD-146)* Was: "A1–A20", 16 of 44. *(25 Dec 2026, P11.6)* Was: "A1–A25 and the stage steps S2.1–S7.3", 16 of 49. *(28 Dec 2026, A25)* Was: 16 of 51 | 17 of 51 done |
 
 ---
@@ -277,7 +277,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 521 (516 done) | Stage 5 done | S6.5 |
 | **7. Income Tax live** | HMRC's approval after SDST's answer, the production scope, a release and a reconnect; shadow mode and the pilot | 2 | SDST confirms (A4 a) | S7.3 |
 | **8. Later** | 07's C12: Income Tax filing, the Assist APIs, the Self Assessment account, each after its own design pass (parked list) | — | HMRC availability; owner decisions | — |
-| **11. Phase 11: client files, messages and onboarding** | The owner's approval of 25 Dec 2026 (OD-146; `08_Client_Files_Messages_Onboarding.md`). Block 11A clears the way: the decisions, the unzipper override (OD-134 as changed), what else the audits report, the plan tools, the Close of `fix/key-and-temp-store` and block 11B's design. Then blocks 11B to 11I in 08 §11's order, each filed by its own design task and switched on by its own task. *(25 Dec 2026, P11.6)* Block 11B, client folders and tags, is filed: P11.7 to P11.72, on twelve branches | 322 (188 done) | Now (the owner's approval of 25 Dec 2026, OD-146) | Each block's switch-on task and its Installer pass (A21 to A26). For block 11B: P11.71, after A21 and A26 |
+| **11. Phase 11: client files, messages and onboarding** | The owner's approval of 25 Dec 2026 (OD-146; `08_Client_Files_Messages_Onboarding.md`). Block 11A clears the way: the decisions, the unzipper override (OD-134 as changed), what else the audits report, the plan tools, the Close of `fix/key-and-temp-store` and block 11B's design. Then blocks 11B to 11I in 08 §11's order, each filed by its own design task and switched on by its own task. *(25 Dec 2026, P11.6)* Block 11B, client folders and tags, is filed: P11.7 to P11.72, on twelve branches | 324 (207 done) | Now (the owner's approval of 25 Dec 2026, OD-146) | Each block's switch-on task and its Installer pass (A21 to A26). For block 11B: P11.71, after A21 and A26 |
 
 ### The order in full
 
@@ -300,7 +300,7 @@ Only the code spans are the order; the words around them say what each group is.
   - **6A.** The rest of Phase 3, then Phase 4 (with P1.3b to P1.3g, the secret scan widened and `.gitignore` with it, straight after P4.1), ending in the release candidate: `P3.53–P3.59, P3.62, P3.62a, P3.63, P3.63a, P3.64, P3.64a, P3.66–P3.71a, P3.74–P3.81a, P3.86, P3.86a, P3.82–P3.85a, P3.87–P3.91a, P3.93, P3.93a, P3.95–P3.108a, P3.110, P3.110a, P3.111, P3.111c, P3.112, P3.112a, P3.114, P3.114a, P3.115, P3.115a, P3.115b, P3.117–P3.122b, P3.124, P3.124a, P3.124b, P3.125, P3.125a, P3.127, P3.127a, P3.128, P3.128a, P3.128b, P3.130–P3.140a, P3.142–P3.152a, P3.154, P3.154a, P3.156–P3.170va, P3.172, P3.172aa–P3.172dp, P3.173, P3.173a, P3.173b, P3.173c, P3.173d, P3.173e, P3.174, P4.1, P1.3b, P1.3c, P1.3d, P1.3e, P1.3f, P1.3g, P4.1a, P4.2, P4.2a, P4.17, P4.17a, P4.3–P4.16e, P4.18–P4.25d, P4.27, P4.27a, P4.27b, P4.27c, P4.27d, P4.27e, P4.27f, P4.27g, P4.27h, P4.27i, P4.27j, P4.27ja, P4.26, P4.28–P4.43, P4.32a, P4.31, P4.32`. Then S6.1.
   - **6B.** The evidence pack, which follows 6A's accessibility statement, then HMRC's approval and the pilot: `P8.93, P8.97, P8.100`. S6.2 to S6.4 come between HMRC's approval and the pilot, and S6.5 closes the stage.
 - **Stage 7.** `P8.99, P8.1b`, then S7.1 to S7.3.
-- **Stage 11. Phase 11 (OD-146), taken now.** The owner's approval of 25 Dec 2026. Block 11A first: the records; then the unzipper override, what else the audits report and the plan tools on one branch, merged with the first *Full check* since pass 346; then the Close of the fix branch that has waited on that check since 11 Dec 2026; then block 11B's design: `P11.1, P11.2, P11.2a, P11.2b, P11.2c, P11.3, P11.4, P11.5, P11.6`. Then block 11B, client folders and tags (filed by that design on 25 Dec 2026), branch by branch in the order of its table, each branch merged before the next is cut: `P11.7, P11.8, P11.8a, P11.8aa, P11.8ab, P11.8b, P11.8ba, P11.8bb, P11.8c, P11.8d, P11.9, P11.9a, P11.9b, P11.10, P11.11, P11.12, P11.13, P11.14, P11.14a, P11.15, P11.15a, P11.14b, P11.15b, P11.16, P11.16a, P11.16b, P11.17, P11.17a, P11.18, P11.18a, P11.18b, P11.19, P11.19a, P11.20, P11.21, P11.22, P11.23, P11.24, P11.24a, P11.24b, P11.24c, P11.25, P11.26, P11.27, P11.28, P11.28a, P11.28b, P11.28ba, P11.28c, P11.29, P11.29a, P11.29b, P11.29c, P11.30, P11.30a, P11.31, P11.31a, P11.31b, P11.32, P11.33, P11.34, P11.34a, P11.34b, P11.34c, P11.35, P11.36, P11.36a, P11.37, P11.38, P11.38a, P11.38b, P11.39, P11.39a, P11.40, P11.40a, P11.41, P11.41a, P11.42, P11.42a, P11.43, P11.43a, P11.43c, P11.43b, P11.44, P11.44a, P11.44b, P11.45, P11.45a, P11.46, P11.46a, P11.46b, P11.47, P11.47a, P11.47b, P11.48, P11.48a, P11.49, P11.49a, P11.49b, P11.50, P11.50a, P11.50b, P11.51, P11.51a, P11.51b, P11.51c, P11.51d, P11.52, P11.52a, P11.53, P11.53a, P11.53b, P11.53c, P11.53d, P11.54, P11.54a, P11.54b, P11.55, P11.55a, P11.56, P11.56a, P11.57, P11.57a, P11.58, P11.58a, P11.58b, P11.59, P11.59a, P11.59c, P11.59b, P11.59d, P11.60, P11.60a, P11.61, P11.61d, P11.61a, P11.61e, P11.61f, P11.61b, P11.61c, P11.62, P11.62a, P11.63c, P11.63d, P11.63, P11.63a, P11.63b, P11.63e, P11.64, P11.64a, P11.64b, P11.64c, P11.65, P11.65c, P11.65d, P11.65e, P11.65f, P11.65a, P11.65l, P11.65g, P11.65h, P11.65i, P11.65b, P11.65j, P11.65k, P11.66b, P11.66, P11.66a, P11.67, P11.68, P11.69, P11.70, P11.70a, P11.70b, P11.70c, P11.70d, P11.70e, P11.70f, P11.71, P11.71a, P11.71b, P11.72`. Then block 11C, enquiries and the review list (filed by P11.72 on 30 Dec 2026), the same way: `P11.73, P11.74, P11.75, P11.76, P11.77, P11.78, P11.79, P11.80, P11.81, P11.82, P11.83, P11.84, P11.85, P11.86, P11.87, P11.88, P11.89, P11.90, P11.91, P11.92, P11.93, P11.94, P11.95, P11.96, P11.97, P11.98, P11.99, P11.100, P11.101, P11.102, P11.103, P11.104, P11.105, P11.106, P11.107, P11.108, P11.109, P11.110, P11.111, P11.112, P11.113, P11.114, P11.115, P11.116, P11.117, P11.118, P11.119, P11.120, P11.121, P11.122, P11.123, P11.124, P11.125, P11.126, P11.127, P11.128, P11.129, P11.130, P11.131, P11.132, P11.133, P11.134, P11.135, P11.136, P11.137, P11.138, P11.139, P11.140, P11.141, P11.142, P11.143, P11.144, P11.145, P11.146, P11.147, P11.148, P11.149, P11.150, P11.151, P11.152, P11.153, P11.154, P11.155, P11.156, P11.157, P11.158, P11.159, P11.160, P11.161, P11.162, P11.163, P11.164, P11.165, P11.166, P11.167, P11.168, P11.169, P11.170, P11.171, P11.172, P11.173, P11.174, P11.175, P11.176, P11.177, P11.178, P11.179, P11.180, P11.181, P11.182, P11.183, P11.184, P11.185, P11.186, P11.187, P11.188, P11.189, P11.190, P11.191, P11.192, P11.193, P11.194, P11.195, P11.196, P11.197, P11.198, P11.199, P11.200, P11.201, P11.202, P11.203`. The switch goes on with the last branch but one, after the owner's Installer pass on real PCs (A26); the design of block 11C can be done while that pass is awaited. Each later block's rows join this bullet when its design task files them.
+- **Stage 11. Phase 11 (OD-146), taken now.** The owner's approval of 25 Dec 2026. Block 11A first: the records; then the unzipper override, what else the audits report and the plan tools on one branch, merged with the first *Full check* since pass 346; then the Close of the fix branch that has waited on that check since 11 Dec 2026; then block 11B's design: `P11.1, P11.2, P11.2a, P11.2b, P11.2c, P11.3, P11.4, P11.5, P11.6`. Then block 11B, client folders and tags (filed by that design on 25 Dec 2026), branch by branch in the order of its table, each branch merged before the next is cut: `P11.7, P11.8, P11.8a, P11.8aa, P11.8ab, P11.8b, P11.8ba, P11.8bb, P11.8c, P11.8d, P11.9, P11.9a, P11.9b, P11.10, P11.11, P11.12, P11.13, P11.14, P11.14a, P11.15, P11.15a, P11.14b, P11.15b, P11.16, P11.16a, P11.16b, P11.17, P11.17a, P11.18, P11.18a, P11.18b, P11.19, P11.19a, P11.20, P11.21, P11.22, P11.23, P11.24, P11.24a, P11.24b, P11.24c, P11.25, P11.26, P11.27, P11.28, P11.28a, P11.28b, P11.28ba, P11.28c, P11.29, P11.29a, P11.29b, P11.29c, P11.30, P11.30a, P11.31, P11.31a, P11.31b, P11.32, P11.33, P11.34, P11.34a, P11.34b, P11.34c, P11.35, P11.36, P11.36a, P11.37, P11.38, P11.38a, P11.38b, P11.39, P11.39a, P11.40, P11.40a, P11.41, P11.41a, P11.42, P11.42a, P11.43, P11.43a, P11.43c, P11.43b, P11.44, P11.44a, P11.44b, P11.45, P11.45a, P11.46, P11.46a, P11.46b, P11.47, P11.47a, P11.47b, P11.48, P11.48a, P11.49, P11.49a, P11.49b, P11.50, P11.50a, P11.50b, P11.51, P11.51a, P11.51b, P11.51c, P11.51d, P11.52, P11.52a, P11.53, P11.53a, P11.53b, P11.53c, P11.53d, P11.54, P11.54a, P11.54b, P11.55, P11.55a, P11.56, P11.56a, P11.57, P11.57a, P11.58, P11.58a, P11.58b, P11.59, P11.59a, P11.59c, P11.59b, P11.59d, P11.60, P11.60a, P11.61, P11.61d, P11.61a, P11.61e, P11.61f, P11.61b, P11.61c, P11.62, P11.62a, P11.63c, P11.63d, P11.63, P11.63a, P11.63b, P11.63e, P11.64, P11.64a, P11.64b, P11.64c, P11.65, P11.65c, P11.65d, P11.65e, P11.65f, P11.65a, P11.65l, P11.65g, P11.65h, P11.65i, P11.65b, P11.65j, P11.65k, P11.66b, P11.66, P11.66a, P11.67, P11.68, P11.69, P11.70, P11.70a, P11.70b, P11.70c, P11.70d, P11.70e, P11.70f, P11.71, P11.71a, P11.71b, P11.72`. Then block 11C, enquiries and the review list (filed by P11.72 on 30 Dec 2026), the same way: `P11.73, P11.74, P11.75, P11.76, P11.77, P11.78, P11.79, P11.80, P11.81, P11.82, P11.83, P11.84, P11.85, P11.86, P11.87, P11.88, P11.89, P11.89a, P11.89b, P11.90, P11.91, P11.92, P11.93, P11.94, P11.95, P11.96, P11.97, P11.98, P11.99, P11.100, P11.101, P11.102, P11.103, P11.104, P11.105, P11.106, P11.107, P11.108, P11.109, P11.110, P11.111, P11.112, P11.113, P11.114, P11.115, P11.116, P11.117, P11.118, P11.119, P11.120, P11.121, P11.122, P11.123, P11.124, P11.125, P11.126, P11.127, P11.128, P11.129, P11.130, P11.131, P11.132, P11.133, P11.134, P11.135, P11.136, P11.137, P11.138, P11.139, P11.140, P11.141, P11.142, P11.143, P11.144, P11.145, P11.146, P11.147, P11.148, P11.149, P11.150, P11.151, P11.152, P11.153, P11.154, P11.155, P11.156, P11.157, P11.158, P11.159, P11.160, P11.161, P11.162, P11.163, P11.164, P11.165, P11.166, P11.167, P11.168, P11.169, P11.170, P11.171, P11.172, P11.173, P11.174, P11.175, P11.176, P11.177, P11.178, P11.179, P11.180, P11.181, P11.182, P11.183, P11.184, P11.185, P11.186, P11.187, P11.188, P11.189, P11.190, P11.191, P11.192, P11.193, P11.194, P11.195, P11.196, P11.197, P11.198, P11.199, P11.200, P11.201, P11.202, P11.203`. The switch goes on with the last branch but one, after the owner's Installer pass on real PCs (A26); the design of block 11C can be done while that pass is awaited. Each later block's rows join this bullet when its design task files them.
 
 ### Owner actions and stage steps
 
@@ -20056,7 +20056,7 @@ Stage 2 of 08 §11, filed by P11.72 on 30 Dec 2026. 08 §6 is the plan, and §6.
 
 | Branch | Tasks | What it brings |
 |---|---|---|
-| `feat/intake-foundation` | P11.73 to P11.89 (17) | The switch, off; two new domains, *intake* and *messages*; their words and their first tables |
+| `feat/intake-foundation` | P11.73 to P11.89b (19) | The switch, off; two new domains, *intake* and *messages*; their words and their first tables; and what changed off the screen is read again |
 | `feat/enquiries` | P11.90 to P11.102 (13) | What the app does with an enquiry, without its folder: who sees it, save, list, duplicates, the periods, the steps, the timeline; and its channels |
 | `feat/enquiry-folders` | P11.103 to P11.115 (13) | The files domain learns that a folder can be an enquiry’s: made, scanned, filled, opened, made a client’s, erased, and not brought back |
 | `feat/enquiry-convert` | P11.116 to P11.125 (10) | Converting an enquiry to a client, once; erasing a lost one; the periods |
@@ -20076,7 +20076,7 @@ What every task of the block keeps to:
 - **Nothing leaves the PC.** The block adds no package and no outbound call.
 - **Made-up data only** in tests, fixtures and documents; telephone numbers from Ofcom's drama ranges.
 
-- [ ] P11.73 Let a test name one Phase 11 switch
+- [x] P11.73 Let a test name one Phase 11 switch — 80b5339
   - Why: A second switch would otherwise have to be written into every test that sets the first (28 files).
   - Files: `src/main/files/switch.ts`, `tests/main/files/switch.test.ts`, `tests/main/files/page-switches.test.ts`
   - Depends on: P11.72
@@ -20084,8 +20084,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/main/files`
   - Branch: `feat/intake-foundation`
   - Commit: `refactor(files): let a test name one Phase 11 switch`
+  - Note: `80b5339`. `src/main/files/switch.ts`, `tests/main/files/page-switches.test.ts`, `tests/main/files/switch.test.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.74 Hold the bridge’s and the page’s switches whatever their number
+- [x] P11.74 Hold the bridge’s and the page’s switches whatever their number — dc0deb2
   - Why: The task before.
   - Files: `tests/preload/bridge.test.ts`, `tests/renderer/files/switches.test.ts`
   - Depends on: P11.73
@@ -20093,8 +20094,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/preload tests/renderer/files`
   - Branch: `feat/intake-foundation`
   - Commit: `test(files): hold the page's switches whatever their number`
+  - Note: `dc0deb2`. `tests/preload/bridge.test.ts`, `tests/renderer/files/switches.test.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.75 Hold the Settings list and the Files list whatever the number of switches
+- [x] P11.75 Hold the Settings list and the Files list whatever the number of switches — 6333dc3
   - Why: Split from the task before under plan rule 2.
   - Files: `tests/renderer/files/client-folders-section.test.tsx`, `tests/renderer/files/files-tab.test.tsx`
   - Depends on: P11.74
@@ -20102,8 +20104,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/renderer/files`
   - Branch: `feat/intake-foundation`
   - Commit: `test(files): hold the screens' lists whatever the number of switches`
+  - Note: `6333dc3`. `tests/renderer/files/client-folders-section.test.tsx`, `tests/renderer/files/files-tab.test.tsx`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.76 Add the `enquiries` switch, off
+- [x] P11.76 Add the `enquiries` switch, off — e128eb1
   - Why: OD-146 (2): each stage merges behind a switch that is off. One switch covers the Enquiries list and the review list, because neither is of use without the other.
   - Files: `src/shared/files-and-messages.ts`, `src/main/files/switch.ts`, `tests/shared/files/switches.test.ts`
   - Depends on: P11.75
@@ -20111,8 +20114,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/shared/files tests/main/files`
   - Branch: `feat/intake-foundation`
   - Commit: `feat(intake): add the enquiries switch, off`
+  - Note: `e128eb1`. `src/main/files/switch.ts`, `src/shared/files-and-messages.ts`, `tests/shared/files/switches.test.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.77 Read the switch in the page and under Node
+- [x] P11.77 Read the switch in the page and under Node — 0c4c20b
   - Why: P11.8c’s reader knew one variable.
   - Files: `src/renderer/src/lib/switches.ts`, `tests/renderer/files/switches.test.ts`, `tests/main/files/switch.test.ts`
   - Depends on: P11.76
@@ -20120,8 +20124,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/renderer/files tests/main/files/switch.test.ts`
   - Branch: `feat/intake-foundation`
   - Commit: `feat(intake): read the enquiries switch in the page`
+  - Note: `0c4c20b`. `src/renderer/src/lib/switches.ts`, `tests/main/files/switch.test.ts`, `tests/renderer/files/switches.test.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.78 Say what an enquiry is, for both processes
+- [x] P11.78 Say what an enquiry is, for both processes — 1376916
   - Why: 08 §6; US-ENQ-01 to US-ENQ-06.
   - Files: `src/shared/domain/intake.ts` (new), `tests/shared/intake/domain.test.ts` (new)
   - Depends on: P11.77
@@ -20129,8 +20134,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/shared/intake`
   - Branch: `feat/intake-foundation`
   - Commit: `feat(intake): say what an enquiry is, for both processes`
+  - Note: `1376916`. `src/shared/domain/intake.ts`, `tests/shared/intake/domain.test.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.79 Say what a held message is, for both processes
+- [x] P11.79 Say what a held message is, for both processes — e0124d6
   - Why: 08 §6 (*The review list*), §7.3; US-MSG-01 to US-MSG-05. Blocks 11D and 11F feed the same list, so the words name both channels from the start.
   - Files: `src/shared/domain/messages.ts` (new), `tests/shared/messages/domain.test.ts` (new)
   - Depends on: P11.78
@@ -20138,8 +20144,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/shared/messages`
   - Branch: `feat/intake-foundation`
   - Commit: `feat(messages): say what a held message is, for both processes`
+  - Note: `e0124d6`. `src/shared/domain/messages.ts`, `tests/shared/messages/domain.test.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.80 Start the intake domain
+- [x] P11.80 Start the intake domain — f9386a6
   - Why: As P11.8: each commit stands by itself, so a domain starts empty, is wired in, and gains each channel with its handler and its test.
   - Files: `src/shared/contracts/intake.ts` (new), `src/main/ipc/intake.ts` (new)
   - Depends on: P11.79
@@ -20147,8 +20154,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/contract.test.ts`
   - Branch: `feat/intake-foundation`
   - Commit: `feat(intake): start the intake domain`
+  - Note: `f9386a6`. `src/main/ipc/intake.ts`, `src/shared/contracts/intake.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.81 Start the messages domain
+- [x] P11.81 Start the messages domain — 08ff722
   - Why: The task before.
   - Files: `src/shared/contracts/messages.ts` (new), `src/main/ipc/messages.ts` (new)
   - Depends on: P11.80
@@ -20156,8 +20164,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/contract.test.ts`
   - Branch: `feat/intake-foundation`
   - Commit: `feat(messages): start the messages domain`
+  - Note: `08ff722`. `src/main/ipc/messages.ts`, `src/shared/contracts/messages.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.82 Wire both domains into the contract and the registrars
+- [x] P11.82 Wire both domains into the contract and the registrars — 5b8e873
   - Why: `DOMAINS.md`.
   - Files: `src/shared/ipc/contract.ts`, `src/main/ipc/register-all.ts`
   - Depends on: P11.81
@@ -20165,8 +20174,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/contract.test.ts tests/main/registry.test.ts tests/main/access-matrix.test.ts tests/main/malformed-input.test.ts`
   - Branch: `feat/intake-foundation`
   - Commit: `feat(intake): wire the intake and messages domains in`
+  - Note: `5b8e873`. `src/main/ipc/register-all.ts`, `src/shared/ipc/contract.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.83 Hold the files tables’ test to its own range
+- [x] P11.83 Hold the files tables’ test to its own range — 03e95e5
   - Why: It held that no domain’s range is above 1399, which the next tasks end. As P11.8d.
   - Files: `tests/main/files/tables.test.ts`
   - Depends on: P11.82
@@ -20174,8 +20184,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/main/files/tables.test.ts`
   - Branch: `feat/intake-foundation`
   - Commit: `test(files): hold the files tables' test to its own range`
+  - Note: `03e95e5`. `tests/main/files/tables.test.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.84 Write the enquiries’ migration
+- [x] P11.84 Write the enquiries’ migration — 99927c2
   - Why: 08 §6; `05_Schema.md` §6.7.9 and §6.7.10.
   - Files: `src/main/db/migrations/1400_intake/1401_enquiries.ts` (new), `src/main/db/migrations/1400_intake/index.ts` (new)
   - Depends on: P11.83
@@ -20183,8 +20194,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/main/migrate.test.ts`
   - Branch: `feat/intake-foundation`
   - Commit: `feat(intake): write the enquiries migration`
+  - Note: `99927c2`. `src/main/db/migrations/1400_intake/1401_enquiries.ts`, `src/main/db/migrations/1400_intake/index.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.85 Apply it, and describe both tables
+- [x] P11.85 Apply it, and describe both tables — 007b2c2
   - Why: OD-76: a migration and its description are one unit; this is the task that changes the schema.
   - Files: `src/main/db/migrations/index.ts`, `src/shared/contracts/import-dictionary.ts`, `tests/main/schema-enums.test.ts`; `src/main/db/schema.generated.ts` (regenerated)
   - Depends on: P11.84
@@ -20193,8 +20205,9 @@ What every task of the block keeps to:
   - Branch: `feat/intake-foundation`
   - Commit: `feat(intake): add the enquiries tables`
   - Documents in the same commit: `05_Schema.md` (§4, §5.2, §6.7.9, §6.7.10), `04_TRD.md` §7
+  - Note: `007b2c2`. `src/main/db/migrations/index.ts`, `src/main/db/schema.generated.ts`, `src/shared/contracts/import-dictionary.ts`, `tests/main/schema-enums.test.ts`. Checks: typecheck, lint, the related tests, `tests/repo`. Docs: `05_Schema.md` (§4, §5.2, §6.7.9, §6.7.10), `04_TRD.md` §7.
 
-- [ ] P11.86 Test what the enquiries’ tables hold
+- [x] P11.86 Test what the enquiries’ tables hold — 3d5e969
   - Why: Split from the task before under plan rule 2.
   - Files: `tests/main/intake/tables.test.ts` (new)
   - Depends on: P11.85
@@ -20202,8 +20215,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/main/intake`
   - Branch: `feat/intake-foundation`
   - Commit: `test(intake): hold what the enquiries tables take and refuse`
+  - Note: `3d5e969`. `tests/main/intake/tables.test.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.87 Write the messages’ migration
+- [x] P11.87 Write the messages’ migration — 0d2e954
   - Why: 08 §6, §7.3; `05_Schema.md` §6.7.11 to §6.7.13.
   - Files: `src/main/db/migrations/1500_messages/1501_messages.ts` (new), `src/main/db/migrations/1500_messages/index.ts` (new)
   - Depends on: P11.86
@@ -20211,8 +20225,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/main/migrate.test.ts`
   - Branch: `feat/intake-foundation`
   - Commit: `feat(messages): write the messages migration`
+  - Note: `0d2e954`. `src/main/db/migrations/1500_messages/1501_messages.ts`, `src/main/db/migrations/1500_messages/index.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.88 Apply it, and describe the three tables
+- [x] P11.88 Apply it, and describe the three tables — fc6f259
   - Why: OD-76.
   - Files: `src/main/db/migrations/index.ts`, `src/shared/contracts/import-dictionary.ts`, `tests/main/schema-enums.test.ts`; `src/main/db/schema.generated.ts` (regenerated)
   - Depends on: P11.87
@@ -20221,8 +20236,9 @@ What every task of the block keeps to:
   - Branch: `feat/intake-foundation`
   - Commit: `feat(messages): add the messages tables`
   - Documents in the same commit: `05_Schema.md` (§4, §5.2, §6.7.11 to §6.7.13), `04_TRD.md` §7
+  - Note: `fc6f259`. `src/main/db/migrations/index.ts`, `src/main/db/schema.generated.ts`, `src/shared/contracts/import-dictionary.ts`, `tests/main/schema-enums.test.ts`. Checks: typecheck, lint, the related tests, `tests/repo`. Docs: `05_Schema.md` (§4, §5.2, §6.7.11 to §6.7.13), `04_TRD.md` §7.
 
-- [ ] P11.89 Test what the messages’ tables hold
+- [x] P11.89 Test what the messages’ tables hold — 4f42a24
   - Why: Split from the task before under plan rule 2.
   - Files: `tests/main/messages/tables.test.ts` (new)
   - Depends on: P11.88
@@ -20230,11 +20246,32 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/main/messages`
   - Branch: `feat/intake-foundation`
   - Commit: `test(messages): hold what the messages tables take and refuse`
+  - Note: `4f42a24`. `tests/main/messages/tables.test.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
+
+- [x] P11.89a Read again what changed while it was off the screen — d57d931
+  - Why: found on driving block 11G's flow (30 Dec 2026): a screen reads again when the main process says that something of its own changed, but only while it is there. What it had read stays good for 15 seconds after it is left (`src/renderer/src/App.tsx`), so a list somebody came back to within them was shown as it had been. Stage 1's Files lists have it as well, so it goes with the first branch after them.
+  - Files: `src/renderer/src/lib/live.ts` (new), `src/renderer/src/App.tsx`, `tests/renderer/live.test.tsx` (new)
+  - Depends on: P11.89
+  - Acceptance: `useStaleWhenChanged()`, mounted once, has everything read afresh when it is next shown once any event that says something changed has come. It reads nothing itself: what is on the screen then is read again by its own screen.
+  - Verify: `npm run gate`; `npm test -- tests/renderer`; `npm run smoke`
+  - Branch: `feat/intake-foundation`
+  - Commit: `fix(ui): read again what changed while it was off the screen`
+  - Note: `d57d931`. `src/renderer/src/lib/live.ts`, `src/renderer/src/App.tsx`, `tests/renderer/live.test.tsx`. Checks: typecheck, lint, the related tests, `tests/repo`, `tests/docs`; the smoke test runs with the branch's *Full check*.
+
+- [x] P11.89b The client files flow no longer asks for a scan to see that the place is gone — b106e23
+  - Why: found by the branch's closing checks. `e2e/flows/client-files.mjs` pressed **Scan now** on a place it had just removed, which was there to press only because Settings → Client folders showed the place as it had been read a moment before. Since P11.89a it is read again as it is shown, and says at once that it can't be reached.
+  - Files: `e2e/flows/client-files.mjs`
+  - Depends on: P11.89a
+  - Acceptance: the flow opens the section and sees *Can't be reached* without pressing anything; the other flows pass as they were.
+  - Verify: `npm run gate`; `npm run smoke -- --flows`
+  - Branch: `feat/intake-foundation`
+  - Commit: `test(files): see that the place is gone without asking for a scan`
+  - Note: `b106e23`. `e2e/flows/client-files.mjs`. Checks: typecheck, lint, `tests/repo`; all five flows in the built app.
 
 - [ ] P11.90 Hold who may see an enquiry
   - Why: 08 §6: staff work their own; managers and partners see all.
   - Files: `src/main/intake/access.ts` (new), `tests/main/intake/access.test.ts` (new)
-  - Depends on: P11.89
+  - Depends on: P11.89b
   - Acceptance: `enquiryFor()` and `enquiryScopeSql()`: a member of staff reaches the enquiries they own; one that is nobody’s, and everyone else’s, are for managers and partners. `not_found` for one that isn’t there, `forbidden` for one that isn’t theirs.
   - Verify: `npm run gate`; `npm test -- tests/main/intake`
   - Branch: `feat/enquiries`

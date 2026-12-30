@@ -59,7 +59,7 @@ function open(params: Record<string, string>, switchedOn: boolean, role: Role = 
     },
     role
   )
-  bridge.info = { ...bridge.info, switches: { clientFolders: switchedOn } }
+  bridge.info = { ...bridge.info, switches: { ...FILES_AND_MESSAGES, clientFolders: switchedOn } }
   useRouter.getState().navigate('clients', params)
   const Routed = (): JSX.Element => <ClientsScreen params={useRouter((s) => s.location.params)} />
   renderWithApp(<Routed />)

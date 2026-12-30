@@ -21,6 +21,7 @@ import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { switchesFromArguments } from '@shared/files-and-messages'
 import type { FileLocationMismatch } from '@shared/contracts/files'
 import type { Role } from '@shared/domain/roles'
 import type { AeternaBridge } from '@shared/ipc/bridge'
@@ -512,20 +513,22 @@ describe('Settings → Client folders: Scan now', () => {
 })
 
 describe('the Settings list', () => {
+  /** None of Phase 11's switches on, whatever they are. */
+  const NONE_ON = switchesFromArguments([])
   const TODAY = ['appearance', 'account', 'firm', 'people', 'email', 'backups', 'licence', 'notifications', 'vault', 'companiesHouse', 'hmrc', 'assistant', 'import']
 
   it('is today’s thirteen sections while client folders are switched off', () => {
-    expect(sectionsFor({ clientFolders: false }).map((s) => s.id)).toEqual(TODAY)
+    expect(sectionsFor(NONE_ON).map((s) => s.id)).toEqual(TODAY)
     // The constant is off, and a test's stand-in bridge tells nothing, so the list the app draws is the same.
     expect(SETTINGS_SECTIONS.map((s) => s.id)).toEqual(TODAY)
   })
 
   it('gains Client folders after Backups, for everyone, while the switch is on', () => {
-    const on = sectionsFor({ clientFolders: true })
+    const on = sectionsFor({ ...NONE_ON, clientFolders: true })
     expect(on.map((s) => s.id)).toEqual([...TODAY.slice(0, 6), 'clientFolders', ...TODAY.slice(6)])
     const section = on.find((s) => s.id === 'clientFolders')
     expect(section).toMatchObject({ title: 'Client folders', description: 'Where client files are kept, and the scan', minRole: 'staff' satisfies Role })
     // Every other section is the one it was, in the order it was in.
-    expect(on.filter((s) => s.id !== 'clientFolders')).toEqual(sectionsFor({ clientFolders: false }))
+    expect(on.filter((s) => s.id !== 'clientFolders')).toEqual(sectionsFor(NONE_ON))
   })
 })

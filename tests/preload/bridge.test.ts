@@ -11,9 +11,13 @@
  * Electron is stood in for: the preload runs only inside a page's process.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { switchesFromArguments } from '@shared/files-and-messages'
 import { BRIDGE_ONLY, type AeternaBridge } from '@shared/ipc/bridge'
 import { isChannel } from '@shared/ipc/contract'
 import { EVENT_CHANNEL, INVOKE_CHANNEL } from '@shared/ipc/transport'
+
+/** The Phase 11 switches with none of them on, whatever they are. */
+const NONE_ON = switchesFromArguments([])
 
 const exposeInMainWorld = vi.fn()
 const invoke = vi.fn()
@@ -64,14 +68,14 @@ describe('the bridge', () => {
 
   it('tells the page every switch is off when the main process told this process nothing', async () => {
     const bridge = await loadBridge()
-    expect(bridge.info.switches).toEqual({ clientFolders: false })
+    expect(bridge.info.switches).toEqual(NONE_ON)
     expect(Object.isFrozen(bridge.info.switches)).toBe(true)
   })
 
   it('tells the page the switches the main process told this process were on', async () => {
-    expect((await loadBridge(['--aeterna-switches='])).info.switches).toEqual({ clientFolders: false })
+    expect((await loadBridge(['--aeterna-switches='])).info.switches).toEqual(NONE_ON)
     const bridge = await loadBridge(['--aeterna-switches=clientFolders'])
-    expect(bridge.info.switches).toEqual({ clientFolders: true })
+    expect(bridge.info.switches).toEqual({ ...NONE_ON, clientFolders: true })
     expect(Object.isFrozen(bridge.info.switches)).toBe(true)
   })
 

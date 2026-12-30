@@ -52,12 +52,12 @@ function setUp() {
 }
 
 describe('the files domain’s migrations', () => {
-  it('have the range 1300 to 1399, above every other domain’s, and start with 1301_client_files', () => {
+  it('have the range 1300 to 1399, above every domain that was there before, and start with 1301_client_files', () => {
     const group = MIGRATION_GROUPS.find((g) => g.domain === 'files')
     expect(group).toMatchObject({ from: 1300, to: 1399 })
     expect(group?.migrations[0]?.id).toBe('1301_client_files')
-    expect(MIGRATION_GROUPS[MIGRATION_GROUPS.length - 1]?.domain).toBe('files')
-    for (const other of MIGRATION_GROUPS) if (other.domain !== 'files') expect(other.to, other.domain).toBeLessThan(1300)
+    // A later domain's range is above this one; every range is apart from it.
+    for (const other of MIGRATION_GROUPS) if (other.domain !== 'files') expect(other.to < 1300 || other.from > 1399, other.domain).toBe(true)
   })
 
   it('make three STRICT tables in 1301_client_files and change no table that was there', () => {

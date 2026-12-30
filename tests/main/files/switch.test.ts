@@ -1,13 +1,24 @@
 /**
  * The Phase 11 switches as the main process reads them
- * (src/main/files/switch.ts): the constants; AETERNA_CLIENT_FOLDERS=1 in a
- * copy run from source; the variable ignored, with a warning, in an installed
+ * (src/main/files/switch.ts): the constants; AETERNA_CLIENT_FOLDERS=1 or
+ * AETERNA_ENQUIRIES=1 in a copy run from source; a variable ignored, with a warning, in an installed
  * copy; a test's stand-in; and the refusal every channel of the files domain
  * starts with while the switch is off.
  */
 import { afterEach, describe, expect, it } from 'vitest'
-import { FILES_AND_MESSAGES } from '@shared/files-and-messages'
-import { CLIENT_FOLDERS_IGNORED_WARNING, CLIENT_FOLDERS_OFF, CLIENT_FOLDERS_OVERRIDE, filesSwitches, requireClientFolders, setFilesSwitches, switchesFor } from '@main/files/switch'
+import { ENQUIRIES_OVERRIDE, FILES_AND_MESSAGES } from '@shared/files-and-messages'
+import {
+  CLIENT_FOLDERS_IGNORED_WARNING,
+  CLIENT_FOLDERS_OFF,
+  CLIENT_FOLDERS_OVERRIDE,
+  ENQUIRIES_IGNORED_WARNING,
+  ENQUIRIES_OFF,
+  filesSwitches,
+  requireClientFolders,
+  requireEnquiries,
+  setFilesSwitches,
+  switchesFor
+} from '@main/files/switch'
 import { UserFacingError } from '@main/ipc/errors'
 
 afterEach(() => {
@@ -41,9 +52,26 @@ describe('the switches a copy goes by', () => {
   })
 
   it('keep a switch that is already on, whatever the variable says', () => {
-    const built = Object.freeze({ clientFolders: true })
+    const built = Object.freeze({ ...FILES_AND_MESSAGES, clientFolders: true })
     expect(switchesFor({}, true, built).switches.clientFolders).toBe(true)
     expect(switchesFor({ [CLIENT_FOLDERS_OVERRIDE]: '0' }, false, built).switches.clientFolders).toBe(true)
+  })
+
+  it('turn enquiries on by their own variable, and neither switch turns the other on', () => {
+    expect(switchesFor({ [ENQUIRIES_OVERRIDE]: ' 1 ' }, false)).toEqual({ switches: { ...FILES_AND_MESSAGES, enquiries: true }, warnings: [] })
+    expect(switchesFor({ [CLIENT_FOLDERS_OVERRIDE]: '1' }, false).switches).toEqual({ ...FILES_AND_MESSAGES, clientFolders: true })
+    expect(switchesFor({ [CLIENT_FOLDERS_OVERRIDE]: '1', [ENQUIRIES_OVERRIDE]: '1' }, false).switches).toEqual({ ...FILES_AND_MESSAGES, clientFolders: true, enquiries: true })
+  })
+
+  it('say each variable that is ignored', () => {
+    expect(switchesFor({ [CLIENT_FOLDERS_OVERRIDE]: '1', [ENQUIRIES_OVERRIDE]: '1' }, true)).toEqual({
+      switches: FILES_AND_MESSAGES,
+      warnings: [CLIENT_FOLDERS_IGNORED_WARNING, ENQUIRIES_IGNORED_WARNING]
+    })
+    expect(switchesFor({ [CLIENT_FOLDERS_OVERRIDE]: '1', [ENQUIRIES_OVERRIDE]: 'true' }, false)).toEqual({
+      switches: { ...FILES_AND_MESSAGES, clientFolders: true },
+      warnings: ['AETERNA_ENQUIRIES is "true", which is not 1, so it is ignored.']
+    })
   })
 })
 
@@ -66,6 +94,14 @@ describe('the switches the handlers read', () => {
     setFilesSwitches(null)
     expect(filesSwitches().clientFolders).toBe(false)
   })
+
+  it('leave a switch the stand-in doesn’t name as it is built, and can’t be changed', () => {
+    setFilesSwitches({})
+    expect(filesSwitches()).toEqual(FILES_AND_MESSAGES)
+    setFilesSwitches({ clientFolders: true })
+    expect(filesSwitches()).toEqual({ ...FILES_AND_MESSAGES, clientFolders: true })
+    expect(Object.isFrozen(filesSwitches())).toBe(true)
+  })
 })
 
 describe('the refusal while client folders are off', () => {
@@ -85,5 +121,19 @@ describe('the refusal while client folders are off', () => {
     expect(() => requireClientFolders({ clientFolders: true })).not.toThrow()
     setFilesSwitches({ clientFolders: true })
     expect(() => requireClientFolders()).not.toThrow()
+  })
+})
+
+describe('the refusal while enquiries are off', () => {
+  it('is unavailable, in words of its own, whatever client folders are', () => {
+    setFilesSwitches({ clientFolders: true })
+    expect(() => requireEnquiries()).toThrow(new UserFacingError('unavailable', ENQUIRIES_OFF))
+    expect(ENQUIRIES_OFF).not.toBe(CLIENT_FOLDERS_OFF)
+  })
+
+  it('lets a call through with the switch on, with client folders off too', () => {
+    setFilesSwitches({ enquiries: true })
+    expect(() => requireEnquiries()).not.toThrow()
+    expect(() => requireClientFolders()).toThrow(CLIENT_FOLDERS_OFF)
   })
 })
