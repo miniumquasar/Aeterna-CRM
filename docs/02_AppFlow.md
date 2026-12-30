@@ -741,6 +741,15 @@ Each table follows one pattern. "Loading / Empty / Error" quote the headline exa
 
 As built of the channel (P11.57, P11.58; `src/main/ipc/files.ts` with the rules in `src/main/files/search.ts`; 04_TRD §9.19, *The search across clients*): `files.search` is a read for anyone signed in, `unavailable` while `clientFolders` is off, and client-scoped, proved by what its answer shows (`tests/main/access/files.test.ts`): a member of staff's rows and total are of their own clients' files. It takes `{ text?, tagIds?, kinds?, from?, to?, states?, clientId?, sort?, page? }`, every part optional, and nothing at all for the first page of every file; it answers `{ rows, total, page, pageSize: 50, pages, sort }`, each row a file as the client's tab has one, with its client's id, code and name. `sort` is `{ by, dir }` with `by` one of name, client, folder, size, modified, added; by name where none is sent. A page past the last is answered with the last. A client that is named must be one the person may see (`forbidden` otherwise). Before it searches, it gives every stored document that has no record yet its record as a sealed file, as a client's list and a scan do, so a read writes here too; it stays open while the app is read-only.
 
+**Block 11C (target; behind `enquiries`; P11.146, P11.148).** The strip gains *Enquiries* between *Clients* and *Files*, chosen by `tab: 'enquiries'`.
+
+| Aspect (the Enquiries tab) | Detail | Status |
+|---|---|---|
+| Channels | `enquiries.list` (pages of 50; staff: their own), `enquiries.save`; event `enquiries.changed` | target |
+| Actions | **Add an enquiry**; *Open*, *Won*, *Lost* or *All*, each with its number (open ones to start with); search as you type, by name, contact, address, number or what they want; filters for the step, the source and the owner (managers and partners); column sort; **Previous** / **Next** | target |
+| Transitions | Row → `enquiry { enquiryId }` | target |
+| Loading / Empty / Error | Table `loading`; "No enquiries yet" with **Add an enquiry**; "No open enquiries" with **Show all**, or "No enquiries match"; `LoadProblem` "The enquiries couldn't be loaded" | target |
+
 ### 11.5 `communications` — Communications
 
 | Aspect | Detail | Status |
@@ -751,6 +760,15 @@ As built of the channel (P11.57, P11.58; `src/main/ipc/files.ts` with the rules 
 | Loading | `Loading` "Loading conversations…", "Loading follow-ups…", "Loading the conversation…", "Loading the templates…", "Opening…" (compose), "Making the preview…" | current |
 | Empty | "Choose a client to see their conversation"; "Nothing to follow up today"; "Nothing yet with this client"; "Nothing of this kind yet"; Templates "No templates yet"; the conversation list "No conversations yet" and, with a search or filter, "No conversation matches" (`CommunicationsScreen.tsx:85`; so at `8a01ebf`) | current |
 | Error | "The conversations couldn’t be loaded", "The follow-ups couldn’t be loaded", "The conversation couldn’t be loaded" (`ClientProblem`), "The templates couldn’t be loaded", "The preview couldn’t be made", "The message couldn’t be started" — each with Try again | current |
+
+**Block 11C (target; behind `enquiries`; P11.179 to P11.196).** For managers and partners the strip gains *Review list* between *Conversations* and *Templates*, with the number waiting, chosen by `tab: 'review'`.
+
+| Aspect (the Review list tab) | Detail | Status |
+|---|---|---|
+| Channels | `messages.held` (pages of 50), `.get`, `.candidates`, `.chooseFiles`, `.add`, `.openFile`, `.fileToClient`, `.fileToEnquiry`, `.dismiss`, `.block`; event `messages.changed` | target |
+| Actions | Open a message; open one of its files (a read-only copy); **New enquiry…**, **Attach…**, **Block the sender…**, **Dismiss…** (§13.13); **Add a message**; filter by Email or WhatsApp | target |
+| Transitions | After any of the four the next message is opened; after the first two, `clientFile { clientId, tab: 'communications' }` or `enquiry { enquiryId }` from **Open** in the notice | target |
+| Loading / Empty / Error | "Loading the review list…"; "Nothing to review" with what the list is for; "This message is no longer here" when another PC dealt with it, never while this one does; `LoadProblem` "The review list couldn't be loaded" or "The message couldn't be loaded" | target |
 
 ### 11.6 `deadlines` — Deadlines
 
@@ -1087,6 +1105,17 @@ Built in Phase 5 (to P5.37da; recorded by P5.38 at `29df3f2`). Screen `src/rende
 
 The full table (Tiles, Actions, Transitions, assurance copy) is `docs/07_Onboarding_Corrections.md` §4.2, now *current*; the re-authentication states are §4.4 there.
 
+### 11.27 `enquiry` — An enquiry (target, block 11C)
+
+No sidebar entry of its own (*Clients* is marked while one is open: `within` in `routes.ts`); opened from the list, the review list and *Go to…*. P11.126 to P11.154; behind `enquiries` (`behind` in `routes.ts`: while the switch is off nobody can open the route, and no list names it).
+
+| Aspect | Detail | Status |
+|---|---|---|
+| Channels | `enquiries.get`, `.save`, `.duplicates`, `.setStatus`, `.timeline`, `.logEntry`, `.removeEntry`, `.convert`, `.erase` (partners, re-auth); `enquiryFiles.list`, `.add`, `.paste`, the bridge's `addDroppedToEnquiry()`, `.open`, `.show`, `.openFolder`; `messages.kept` and `.openFile` for the files kept encrypted with it, on a card of their own that is there only when there are any; events `enquiries.changed`, `files.changed` | target |
+| Actions | The step that comes next (**Mark as contacted**, **Proposal sent**, then **Convert to a client…**) as the main button, each step with **Undo** in its message; **Mark as lost…**, **Change**; **Add a note**, **Log a call**, **Log a meeting**; **Add files** (to *Incoming*, or *General*), **Paste**, drop, **Open the folder**; on a lost one **Open it again** (at *Contacted*) and, for partners, **Erase now…** | target |
+| States | Open; won (links to its client; nothing can be changed); lost ("Erased on 30 Mar 2027", or "Due to be erased, once its folder can be reached" when its day has passed); not found; not yours | target |
+| Loading / Error | "Opening the enquiry…"; `ClientProblem` "The enquiry" | target |
+
 ## 12. Settings sections
 
 `SETTINGS_SECTIONS` in `src/renderer/src/screens/settings/sections.ts`; the list shows only sections the role opens; the first one is the default; choosing one does `navigate('settings', { section }, { replace: true })`.
@@ -1168,6 +1197,10 @@ As built (P11.28c): **Scan now** is the `ready` state's step, shown to everyone 
 As built (P11.16), the section: each state is a badge beside the heading and a sentence, never the colour alone; the path stands in a sunken panel, set in the monospace face and never translated. The question about a folder is the app's own question dialog (`useConfirm`): "Use this folder for the practice’s client folders?" with **Use this folder**, or "Connect this PC to this folder?" with **Connect this PC**, the body being the main process's `message`; **Cancel** leaves everything as it was. Done, it says "Client folders now have a place" ("This PC is connected to it. Connect each other PC from its own Settings.") or "This PC is connected to the client folders". Choosing and connecting are `WriteButton`s, so while AETERNA CRM is read-only they say why they can't be used, under a `ReadOnlyNote`. While the section reads the state it says "Reading where client folders are kept…"; a failure is a `LoadProblem`, "The client folders’ place couldn’t be read", with **Try again**.
 
 ---
+
+### 12.3 Settings → Enquiries and messages (target, block 11C)
+
+P11.192; for managers and partners, behind `enquiries`. *How long things are kept*: a lost enquiry (30 to 365 days) and a held message (7 to 365), 90 each to start with; partners change them, and before a shorter period is saved the app says how many it erases and asks. *Senders*: those blocked, each with **Unblock** and how many of theirs were not kept, and those remembered for a client, each with **Forget**. Channels: `intake.settings`, `intake.saveSettings`, `messages.senders`, `messages.forgetSender`.
 
 ## 13. Dialogs that change stored data
 
@@ -1459,6 +1492,24 @@ As built of the two channels of the sealed store (P11.46; `src/main/ipc/files.ts
 - `files.unseal` takes `{ ids, subFolder, confirmIdentity? }`, at most 200 ids, and answers `{ unsealed, notUnsealed }`: each file unsealed with the name it has in the folder (a number is added when the sub-folder already had the name) and the sub-folder, and each that stayed sealed with why. For managers and partners: a member of staff is refused `forbidden` ("Only a manager or a partner can unseal a file.") before the request is read. Refused as a whole, with every file still sealed: `not_found` for a record that doesn't exist, `invalid` on `ids` for none or more than 200 ("Unseal at most 200 files at a time."), `invalid` on `subFolder` for a name that can't be a sub-folder or that the client's folder doesn't have, `invalid` on `confirmIdentity` for anything but true or false, and `conflict` for a folder that has not been made or has gone and while the place is not ready on this PC. A file stays sealed, with why: when it isn't sealed; when it is an identity document and `confirmIdentity` is not true ("This is an identity document. Unsealing it puts a plain copy in the client’s folder."), which is the dialog's second question, asked once for the request; when another record in the app keeps the document; when its name is one a client's folder doesn't keep; when the stored file is missing, damaged or not what was sealed; and when the disk refused a step, with its code. Audited as `files.unseal`, beside the store's `documents.release`.
 
 ---
+
+
+### 13.13 Enquiries and the review list: the dialogs (target, block 11C)
+
+P11.126 to P11.154 and P11.179 to P11.196. All are writes, refused while read-only and while `enquiries` is off, and audited without a name, an address or a text.
+
+| Dialog or action | Behaviour | Status |
+|---|---|---|
+| **Add an enquiry**, **Change** | The name (all that is needed), what they would be as a client (taken from the name until it is chosen), the company number, who to speak to, email, phone, where it came from and more on that, what they want, and the owner (managers and partners); **Look up at Companies House**, which searches only when it is pressed; a line for each likely duplicate ("Harbour Test Ltd is a client: the same company number"), with the way to it, or "One more that you can't see". `enquiries.save` | target |
+| **Mark as lost…** | The reason, a note, and "Its details, its timeline and its folder are erased on {day}, unless it is opened again before then." → `enquiries.setStatus` | target |
+| **Add a note**, **Log a call**, **Log a meeting**, **Change** (an entry) | One dialog: which way a call went, when, how long, what was said → `enquiries.logEntry`; **Remove** asks first → `enquiries.removeEntry` | target |
+| **Convert to a client…** | The type (asked for when there is none) and the code (empty for the next one), and what will happen: "Their status is Onboarding, and Sam Staff looks after them.", "Its details go with it, and 4 timeline entries and 6 files.", "Its folder becomes the client's."; likely duplicates again → `enquiries.convert`; refused whole, with what to close, when a file in the folder is open. On success the client's file opens | target |
+| **Erase now…** (partners) | Asks, then the password again → `enquiries.erase` | target |
+| **New enquiry…** | *New enquiry from this message*: the enquiry form filled in from it (not where it came from: its channel says that), with likely duplicates, each with **Attach instead**; for each file its *Incoming* folder, the encrypted store under a category, or *Don't keep it* → `messages.fileToEnquiry` | target |
+| **Attach…** | *Attach this message*: the candidates with why, another client by the client picker, or an open enquiry by the same box; for each file *Incoming*, the encrypted store under a category, or *Don't keep it*; *Remember this sender for the client*, ticked unless the address or the number would find them again → `messages.fileToClient` or `messages.fileToEnquiry` | target |
+| **Block the sender…** | "This message and 2 others of theirs that wait are deleted, with their files. Later ones are not kept: only how many came is counted. You can unblock them in Settings." → `messages.block` | target |
+| **Dismiss…** | "The message and its files are deleted. This can't be undone." → `messages.dismiss` | target |
+| **Add a message** | How it came, the address or the number and a name, when, the subject of an email, the text, files → `messages.add`; it is opened at once | target |
 
 ## 14. Notifications and the bell
 

@@ -185,6 +185,8 @@ Migrations are the only source of the schema (`src/main/db/migrate.ts:1`). Core'
 
 **Phase 11, block 11B (`DOMAINS.md`, *files*).** The sixteenth domain, *files*, has the range 1300–1399 in the folder `1300_files/`, above every range in use, so its tables can refer to `clients`, `users` and `documents` without changing them. *Current since P11.9a:* `1301_client_files` creates `file_folders`, `client_files` and `file_scans` (§6.7.4 to §6.7.6); the folder records and the scan write them (P11.17 to P11.28), behind the `clientFolders` switch, which stays off until P11.71. *Current since P11.29b:* `1302_file_tags` creates `file_tags` and `client_file_tags` and seeds the ready-made tags (§6.7.7, §6.7.8); no code writes a tag or puts one on a file until P11.30. *Target:* the backup domain's `0303_backup_client_folders` (P11.63a) adds four columns to `backups`: `client_folders` (`none`, `included` or `unreachable`), `client_files`, `client_files_bytes` and `client_files_missing`. The client-intake domain (1400–1499) and the messages domain (1500–1599) are named by the designs of blocks 11C and 11D (08 §12.2). None of those migrations exists yet.
 
+**Target (Phase 11, block 11C; `DOMAINS.md`, *intake* and *messages*).** Two more domains take the ranges above it, in the order their tables refer to each other: *intake*, 1400–1499 in `1400_intake/`, with `1401_enquiries` (P11.85: `enquiries`, `enquiry_entries`, §6.7.9 and §6.7.10); and *messages*, 1500–1599 in `1500_messages/`, with `1501_messages` (P11.88: `messages`, `message_files`, `message_senders`, §6.7.11 to §6.7.13). No table in use changes: `file_folders` has allowed the kind `enquiry` since `1301_client_files`.
+
 `schema_migrations` is not created by a migration: `ensureMigrationTable()` (`migrate.ts:58`) creates it on first use.
 
 ### 4.2 How `migrate()` applies and records them
@@ -2782,6 +2784,187 @@ Columns:
 Indexes: the primary key's own (`file_id`, `tag_id`), which also leads the key to `client_files`; `client_file_tags_tag` (`tag_id`), `client_file_tags_created_by` (partial, where not NULL).
 
 Triggers: `client_file_tags_instant_insert` and `client_file_tags_instant_update`, over `created_at` (`CLIENT_FILE_TAGS_INSTANTS`). `tests/main/files/tag-tables.test.ts` holds every rule above (P11.29c).
+
+#### 6.7.9 `enquiries` — Enquiries (target, P11.85)
+
+| | |
+|---|---|
+| Purpose | Someone who has asked about the practice’s services and is not a client (OD-154; 08 §6): who they are, what they want, where they came from, how far it has got and who owns it. Erased 90 days after it is lost (a setting). Converted once, it names the client it became. |
+| Grain | One row per enquiry. |
+| Created by | `1401_enquiries`, with its own pair of instant triggers (OD-9) |
+| Owning domain | intake |
+| STRICT | yes |
+| Primary key | `id` (INTEGER PRIMARY KEY, the rowid) |
+| Client link (dictionary) | `client_id`, once won |
+| Data explorer | managers and partners |
+
+Columns:
+
+| Column | Type | Not null | Default | Rules (CHECK, UNIQUE, references) | Notes |
+|---|---|---|---|---|---|
+| `id` | INTEGER | yes (rowid) |  | **PK** (rowid alias) |  |
+| `name` | TEXT | yes |  | not blank | The person or the business; at most 200 characters, held by the code. |
+| `type` | TEXT |  |  | NULL, or one of the client types (`CLIENT_TYPES`) | NULL while it isn’t known; asked for on converting. |
+| `contact_name` | TEXT |  |  |  | Who to speak to, when the name is a business’s. |
+| `email` | TEXT |  |  |  |  |
+| `phone` | TEXT |  |  |  |  |
+| `company_number` | TEXT |  |  |  | As Companies House writes it. |
+| `source` | TEXT | yes | `'other'` | one of `email`, `whatsapp`, `phone`, `referral`, `website`, `in_person`, `other` |  |
+| `source_detail` | TEXT |  |  |  | Who referred them, for one. |
+| `wants` | TEXT |  |  |  | What they asked for, in words. |
+| `status` | TEXT | yes | `'new'` | one of `new`, `contacted`, `proposal_sent`, `won`, `lost` | `won` only by converting. |
+| `lost_reason` | TEXT |  |  | NULL, or one of `chose_another`, `price`, `no_reply`, `not_a_fit`, `other`; set exactly when `status` is `lost` |  |
+| `lost_note` | TEXT |  |  | NULL unless `status` is `lost` |  |
+| `lost_on` | TEXT |  |  | a date; set exactly when `status` is `lost` |  |
+| `erase_on` | TEXT |  |  | a date, no earlier than `lost_on`; set exactly when `status` is `lost` | `lost_on` and the period in force; moved when the period changes. |
+| `owner_id` | INTEGER |  |  | → `users.id` ON DELETE NO ACTION | NULL: nobody’s yet; managers and partners see it. |
+| `folder_id` | INTEGER |  |  | → `file_folders.id` ON DELETE SET NULL; one enquiry a folder | NULL while client folders are off or none was needed yet, and once the enquiry is a client: the folder is the client’s then. |
+| `client_id` | INTEGER |  |  | → `clients.id` ON DELETE CASCADE; set exactly when `status` is `won` | A client deleted by mistake takes the enquiry it came from with it. |
+| `won_at` | TEXT |  |  | set exactly when `status` is `won` | instant |
+| `created_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant |
+| `updated_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant |
+| `created_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL |  |
+| `updated_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL |  |
+
+Indexes: `enquiries_open` (`status`, `updated_at`), `enquiries_owner` (`owner_id`, where not NULL), `enquiries_erase` (`erase_on`, where not NULL), `enquiries_folder` (UNIQUE, where not NULL), `enquiries_client` (UNIQUE, where not NULL), `enquiries_created_by` and `enquiries_updated_by` (partial, where not NULL).
+
+#### 6.7.10 `enquiry_entries` — An enquiry’s timeline (target, P11.85)
+
+| | |
+|---|---|
+| Purpose | What has passed between the practice and an enquiry (08 §6): messages filed to it, calls, meetings, notes, and its steps. They become the client’s communications when it is converted. |
+| Grain | One row per entry. |
+| Created by | `1401_enquiries`, with its own pair of instant triggers (OD-9) |
+| Owning domain | intake |
+| STRICT | yes |
+| Primary key | `id` (INTEGER PRIMARY KEY, the rowid) |
+| Client link (dictionary) | through `enquiry_id` → `enquiries.client_id` |
+| Data explorer | managers and partners |
+
+Columns:
+
+| Column | Type | Not null | Default | Rules (CHECK, UNIQUE, references) | Notes |
+|---|---|---|---|---|---|
+| `id` | INTEGER | yes (rowid) |  | **PK** (rowid alias) |  |
+| `enquiry_id` | INTEGER | yes |  | → `enquiries.id` ON DELETE CASCADE |  |
+| `kind` | TEXT | yes |  | one of `note`, `call`, `meeting`, `email`, `whatsapp`, `step` |  |
+| `direction` | TEXT |  |  | NULL, or `outgoing` or `incoming`; set exactly for `email`, `whatsapp` and `call` |  |
+| `subject` | TEXT |  |  |  |  |
+| `body` | TEXT | yes | `''` |  | At most 20,000 characters, held by the code. |
+| `moved_to` | TEXT |  |  | NULL, or one of the statuses; set exactly for `step` | The status a step moved to. |
+| `happened_at` | TEXT | yes |  |  | instant |
+| `duration_minutes` | INTEGER |  |  | NULL, or ≥ 0; only for `call` and `meeting` |  |
+| `author_id` | INTEGER |  |  | → `users.id` ON DELETE NO ACTION | NULL for a message received. No CASCADE: a person who wrote on a timeline is kept. |
+| `created_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant |
+| `updated_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant |
+| `created_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL |  |
+| `updated_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL |  |
+
+Indexes: `enquiry_entries_time` (`enquiry_id`, `happened_at`), `enquiry_entries_author` (where not NULL), `enquiry_entries_created_by` and `enquiry_entries_updated_by` (partial, where not NULL).
+
+#### 6.7.11 `messages` — Messages held for review (target, P11.88)
+
+| | |
+|---|---|
+| Purpose | A message from someone the app could not place, until a person files it, blocks its sender or dismisses it (OD-151; 08 §6). A filed one keeps where it went; a dismissed one keeps nothing but what stops it coming back. |
+| Grain | One row per message. |
+| Created by | `1501_messages`, with its own pair of instant triggers (OD-9) |
+| Owning domain | messages |
+| STRICT | yes |
+| Primary key | `id` (INTEGER PRIMARY KEY, the rowid) |
+| Client link (dictionary) | `client_id`, once filed |
+| Data explorer | managers and partners |
+
+Columns:
+
+| Column | Type | Not null | Default | Rules (CHECK, UNIQUE, references) | Notes |
+|---|---|---|---|---|---|
+| `id` | INTEGER | yes (rowid) |  | **PK** (rowid alias) |  |
+| `channel` | TEXT | yes |  | one of `email`, `whatsapp` |  |
+| `direction` | TEXT | yes | `'incoming'` | one of `outgoing`, `incoming` | `outgoing` for sent mail read from a mailbox (block 11D). |
+| `state` | TEXT | yes | `'held'` | one of `held`, `filed`, `dismissed` |  |
+| `source` | TEXT | yes | `'hand'` | one of `hand`, `mailbox`, `whatsapp` |  |
+| `outside_id` | TEXT |  |  | unique within its `channel` where not NULL | The Message-ID, or WhatsApp’s own. |
+| `sender_name` | TEXT |  |  |  |  |
+| `sender_address` | TEXT |  |  | not blank unless `dismissed` | An address or a number, as it came. |
+| `sender_key` | TEXT |  |  | not blank unless `dismissed` | `senderKey()`: what matching, remembering and blocking go by. |
+| `subject` | TEXT |  |  |  |  |
+| `body` | TEXT |  |  | NULL once `filed` | Plain text, at most 100,000 characters, as a communication may have (held by the code), while it is held; then the entry it was filed as has it, alone. |
+| `sent_at` | TEXT |  |  |  | instant |
+| `delete_on` | TEXT |  |  | a date; set exactly when `state` is `held` |  |
+| `client_id` | INTEGER |  |  | → `clients.id` ON DELETE CASCADE | Whom it was attached to. |
+| `enquiry_id` | INTEGER |  |  | → `enquiries.id` ON DELETE CASCADE | A `filed` message names a client or an enquiry, or, once the enquiry is a client, both. |
+| `communication_id` | INTEGER |  |  | → `communications.id` ON DELETE SET NULL |  |
+| `enquiry_entry_id` | INTEGER |  |  | → `enquiry_entries.id` ON DELETE SET NULL |  |
+| `decided_at` | TEXT |  |  | NULL exactly while `held` | instant |
+| `decided_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL; NULL while `held` | NULL when its day decided it. |
+| `created_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant |
+| `updated_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant |
+
+Indexes: `messages_outside` (UNIQUE on `channel`, `outside_id`, where not NULL), `messages_held` (`sent_at`, where `state` is `held`), `messages_delete` (`delete_on`, where not NULL), `messages_sender` (`channel`, `sender_key`, where `state` is `held`), and one for each reference (partial, where not NULL). A CHECK holds that a `dismissed` message has no sender, subject, text or time.
+
+#### 6.7.12 `message_files` — Files of held messages (target, P11.88)
+
+| | |
+|---|---|
+| Purpose | Each file that came with a message: held encrypted, filed to a folder or a stored document, kept encrypted with an enquiry, or refused because it is a program or a script (08 §7.3). |
+| Grain | One row per file of a message. |
+| Created by | `1501_messages`, with its own pair of instant triggers (OD-9) |
+| Owning domain | messages |
+| STRICT | yes |
+| Primary key | `id` (INTEGER PRIMARY KEY, the rowid) |
+| Client link (dictionary) | through `message_id` |
+| Data explorer | managers and partners |
+
+Columns:
+
+| Column | Type | Not null | Default | Rules (CHECK, UNIQUE, references) | Notes |
+|---|---|---|---|---|---|
+| `id` | INTEGER | yes (rowid) |  | **PK** (rowid alias) |  |
+| `message_id` | INTEGER | yes |  | → `messages.id` ON DELETE CASCADE |  |
+| `file_name` | TEXT | yes |  | not blank; no slash | As it came, made safe. |
+| `size_bytes` | INTEGER | yes |  | ≥ 0 |  |
+| `sha256` | TEXT | yes |  | 64 lower-case hex characters |  |
+| `state` | TEXT | yes | `'held'` | one of `held`, `kept`, `filed`, `refused` | `held` and `kept` have a file in `documents/.held`; `refused` is a program or a script, which is named and never kept. |
+| `category` | TEXT |  |  | NULL, or one of the document categories; required while `kept` | What a `kept` file is stored under once its enquiry is a client. |
+| `client_file_id` | INTEGER |  |  | → `client_files.id` ON DELETE SET NULL; only once `filed` | Its record in the folder it was put in, or its sealed one. |
+| `created_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant |
+| `updated_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant |
+| `created_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL |  |
+| `updated_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL |  |
+
+Indexes: `message_files_message` (`message_id`), `message_files_client_file` (where not NULL), `message_files_created_by` and `message_files_updated_by` (partial, where not NULL).
+
+#### 6.7.13 `message_senders` — Senders remembered or blocked (target, P11.88)
+
+| | |
+|---|---|
+| Purpose | What to do with a sender’s next message: whose client it is, or that it isn’t stored (08 §6). |
+| Grain | One row per sender and channel. |
+| Created by | `1501_messages`, with its own pair of instant triggers (OD-9) |
+| Owning domain | messages |
+| STRICT | yes |
+| Primary key | `id` (INTEGER PRIMARY KEY, the rowid) |
+| Client link (dictionary) | `client_id` |
+| Data explorer | managers and partners |
+
+Columns:
+
+| Column | Type | Not null | Default | Rules (CHECK, UNIQUE, references) | Notes |
+|---|---|---|---|---|---|
+| `id` | INTEGER | yes (rowid) |  | **PK** (rowid alias) |  |
+| `channel` | TEXT | yes |  | one of `email`, `whatsapp` |  |
+| `sender_key` | TEXT | yes |  | not blank; unique within its `channel` |  |
+| `shown_as` | TEXT | yes |  | not blank | The address or number as it was written. |
+| `rule` | TEXT | yes |  | one of `client`, `blocked` |  |
+| `client_id` | INTEGER |  |  | → `clients.id` ON DELETE CASCADE; set exactly when `rule` is `client` |  |
+| `turned_away` | INTEGER | yes | `0` | ≥ 0; `0` unless `blocked` | Messages of a blocked sender that were not stored. |
+| `created_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant |
+| `updated_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant |
+| `created_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL |  |
+| `updated_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL |  |
+
+Indexes: `message_senders_key` (UNIQUE on `channel`, `sender_key`), `message_senders_client` (where not NULL), `message_senders_created_by` and `message_senders_updated_by` (partial, where not NULL).
 
 ### 6.8 References and access
 
