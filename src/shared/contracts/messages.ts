@@ -1,0 +1,18 @@
+/**
+ * The review list: messages from senders the app can't place, held encrypted
+ * until a person makes an enquiry of one, attaches it to a client or an
+ * enquiry, blocks its sender or dismisses it (block 11C,
+ * docs/08_Client_Files_Messages_Onboarding.md §6; OD-151). Owned by the
+ * messages domain, which the mailboxes (block 11D), group reminders (11E) and
+ * the WhatsApp link (11F) will extend.
+ *
+ * Every channel here answers `unavailable` while the `enquiries` switch is off
+ * (src/shared/files-and-messages.ts). The channels arrive task by task
+ * (docs/06_Plan.md, block 11C); this file starts with none.
+ */
+import type { ChannelTable } from '../ipc/spec'
+
+/** The messages domain's channels: none yet. */
+export type MessagesContract = Record<never, never>
+
+export const messagesChannels = {} as const satisfies ChannelTable<MessagesContract>
