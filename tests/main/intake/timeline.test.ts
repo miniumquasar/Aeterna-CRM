@@ -72,7 +72,9 @@ describe('changing and removing what was logged', () => {
     const theirs = log({ kind: 'note', body: 'The partner’s' }, PARTNER).id
     expect(() => log({ kind: 'note', body: 'x' }, SAM, theirs)).toThrow(expect.objectContaining({ code: 'forbidden', message: expect.stringContaining('Pat Partner') }))
     expect(() => removeEntry(db, SAM, { id: theirs }, NOW)).toThrow(expect.objectContaining({ code: 'forbidden' }))
-    removeEntry(db, PARTNER, { id }, LATER)
+    const last = new Date('2026-12-30T17:00:00.000Z')
+    removeEntry(db, PARTNER, { id }, last)
+    expect(touched(1)).toBe(last.toISOString())
     expect(enquiryTimeline(db, SAM, 1).map((e) => e.id)).toEqual([theirs])
   })
 

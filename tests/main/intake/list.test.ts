@@ -25,7 +25,7 @@ beforeEach(() => {
   db.prepare("INSERT INTO clients (id, code, name, type, status) VALUES (7, 'CL0007', 'Pier Test Ltd', 'company', 'onboarding')").run()
   add(1, 'Harbour Test Ltd', 10, { owner_id: SAM.id, source: 'email', contact_name: 'Ann Lee', email: 'ann.lee@example.com', wants: 'Payroll for six' })
   add(2, 'quay Test LLP', 12, { owner_id: SKY.id, source: 'phone', phone: '07700 900123', status: 'contacted' })
-  add(3, 'Anchor Test', 11, { source: 'email', status: 'proposal_sent', company_number: '01234567' })
+  add(3, 'Anchor Test', 11, { source: 'email', status: 'proposal_sent', company_number: '01234567', source_detail: 'Met at the harbour fair' })
   add(4, 'Pier Test Ltd', 9, { owner_id: SAM.id, status: 'won', client_id: 7, won_at: '2026-12-09T09:00:00.000Z' })
   add(5, 'Dock Test', 8, { owner_id: SAM.id, status: 'lost', lost_reason: 'price', lost_on: '2026-12-08', erase_on: '2027-03-08' })
 })
@@ -63,8 +63,8 @@ describe('the Enquiries list', () => {
     expect(listEnquiries(db, PARTNER, { status: 'lost' }).rows[0]?.eraseOn).toBe('2027-03-08')
   })
 
-  it('looks for words in the name, the contact, the address, the numbers and what they want', () => {
-    for (const [text, found] of [['harbour', [1]], ['LEE ann', [1]], ['example.com', [1]], ['900123', [2]], ['01234567', [3]], ['payroll', [1]], ['test', [2, 3, 1]], ['harbour quay', []]] as const) {
+  it('looks for words in the name, the contact, the address, the numbers, where it came from and what they want', () => {
+    for (const [text, found] of [['harbour', [3, 1]], ['LEE ann', [1]], ['fair met', [3]], ['example.com', [1]], ['900123', [2]], ['01234567', [3]], ['payroll', [1]], ['test', [2, 3, 1]], ['harbour quay', []]] as const) {
       expect(ids(PARTNER, { text }), text).toEqual(found)
     }
   })

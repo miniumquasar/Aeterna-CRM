@@ -54,12 +54,15 @@ describe('what an enquiry may duplicate', () => {
   it('says everything they share, and puts what shares the most first', () => {
     expect(named(find({ name: 'Harbour Test', companyNumber: '1234567', email: 'ann.lee@example.com' }))).toEqual(['client 1: companyNumber, name', 'enquiry 1: email, name'])
     expect(named(find({ name: 'Harbour Test', email: 'ann.lee@example.com' }))).toEqual(['enquiry 1: email, name', 'client 1: name'])
+    // Of those that share as much, a client comes first, whatever its name.
+    db.prepare("INSERT INTO clients (id, code, name, trading_name, type, status) VALUES (3, 'CL0003', 'Zinc Test Ltd', 'Anchor and Sons', 'company', 'active')").run()
+    expect(named(find({ name: 'Anchor & Sons' }))).toEqual(['client 3: name', 'enquiry 2: name'])
   })
 
   it('is never itself, one that is lost, or anything at all for nothing typed', () => {
     expect(named(find({ name: 'Harbour Test' }, PARTNER, 1))).toEqual(['client 1: name'])
     expect(named(find({ name: 'Dock Test' }))).toEqual([])
-    for (const nothing of [{}, { name: ' ', email: '', phone: null, companyNumber: null }, { name: '&&&' }, { email: 'not an address', phone: '12' }]) expect(find(nothing)).toEqual({ matches: [], more: 0, hidden: 0 })
+    for (const nothing of [{}, { name: ' ', email: '', phone: null, companyNumber: null }, { name: '&&&' }, { name: '?!' }, { email: 'not an address', phone: '12' }]) expect(find(nothing)).toEqual({ matches: [], more: 0, hidden: 0 })
   })
 
   it('counts and does not name what this person may not see', () => {
