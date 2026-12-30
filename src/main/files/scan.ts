@@ -74,6 +74,7 @@ import type { Emit } from '../events'
 import { isInside } from '../records/comms/documents'
 import { clientFoldersNamed, makeFolders, type ClientFolder, type FoldersOptions } from './folders'
 import { fileIndex, IndexRefusal, type IndexedFile } from './index-store'
+import { settleLeftovers, type LeftoversSettled } from './leftovers'
 import { codeOf, practiceLocation, REACH_LIMIT_MS, readMarker, within } from './location'
 import { matchFound, openRecords, settleRead, type FoundFolder, type Matched, type MatchResult, type Placed } from './match'
 import { foldName } from './names'
@@ -148,7 +149,8 @@ export interface ScanCounts {
 export type ScanOutcome =
   /** The place isn't there, isn't marked as the practice's, or didn't answer: nothing was looked at and no run is recorded. */
   | { ran: false; reason: 'not_ready' }
-  | ({ ran: true; scanId: number; complete: boolean; problem: string | null } & ScanCounts)
+  /** `tidied` is there when the run settled something the app had been stopped in the middle of (leftovers.ts). */
+  | ({ ran: true; scanId: number; complete: boolean; problem: string | null; tidied?: LeftoversSettled } & ScanCounts)
 
 /** A found file, with its fingerprint once this run has read it. */
 type ScanFile = WalkedFile & { sha256?: string | null }
@@ -227,13 +229,14 @@ async function run(db: Db, root: string, request: ScanRequest, now: Date, deps: 
     }
     deps.emit('files.changed', { clientIds: clients.size > MOST_CLIENTS_NAMED ? null : [...clients].sort((a, b) => a - b), at: when ?? sinceStart() })
   }
+  let tidied: LeftoversSettled = { givenBack: 0, cleared: 0 }
   const finish = (complete: boolean, problem: string | null): ScanOutcome => {
     const finishedAt = sinceStart()
     db.prepare(
       'UPDATE file_scans SET finished_at = ?, complete = ?, folders = ?, files = ?, added = ?, changed = ?, moved = ?, missing = ?, back = ?, left_over = ?, problem = ?, updated_at = ? WHERE id = ?'
     ).run(finishedAt, complete ? 1 : 0, counts.folders, counts.files, counts.added, counts.changed, counts.moved, counts.missing, counts.back, counts.leftOver, problem, finishedAt, scanId)
     tell(finishedAt)
-    return { ran: true, scanId, complete, problem, ...counts }
+    return { ran: true, scanId, complete, problem, ...counts, ...(tidied.givenBack + tidied.cleared > 0 ? { tidied } : {}) }
   }
 
   try {
@@ -252,11 +255,14 @@ async function run(db: Db, root: string, request: ScanRequest, now: Date, deps: 
     let tooMany = false
     /** Records not found where and as they were, though the walk saw a file at their place under some spelling of its name: a file the disk shows there now is that other file. */
     const walkSaw = new Set<number>()
+    /** The app's own working files the walk passed over. */
+    const unfinished: string[] = []
 
     // Each folder in turn: walk it, and settle what is where and as the index has it.
     for (const folder of folders) {
       folderOf.set(folder.id, folder)
-      const { files, report } = await filesUnder(join(real, folder.folderName), { limitMs, ...deps.walk })
+      const dir = join(real, folder.folderName)
+      const { files, report } = await filesUnder(dir, { limitMs, unfinished: (diskPath) => void unfinished.push(join(dir, ...diskPath.split('/'))), ...deps.walk })
       if ((report.unread.length > 0 || report.stopped === 'failures') && !(await ready())) return finish(false, GONE)
       counts.folders++
       counts.files += files.length
@@ -287,6 +293,9 @@ async function run(db: Db, root: string, request: ScanRequest, now: Date, deps: 
       }
       openFound.push({ ...walked, files: files.filter((file) => !here.has(file)) })
     }
+
+    // What the app was stopped in the middle of, once every folder has been looked at. A file that has its name back is found by the next scan.
+    if (!request.only) tidied = await settleLeftovers(unfinished, clock(), { limitMs })
 
     let readStartedMs: number | null = null
     const timeLeft = (): boolean => {
