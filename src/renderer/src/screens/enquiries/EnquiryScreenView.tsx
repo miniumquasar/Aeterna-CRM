@@ -1,14 +1,18 @@
 /**
  * One enquiry, drawn: the header with its status, its owner and when anything
- * last happened; the card with its details; or, when it couldn't be read, the
- * header saying why calmly, or a skeleton while it is read. Visual only
+ * last happened, and one main button, the step that comes next; the card with
+ * its details; its timeline, its files and a dialog, which the container
+ * fills; or, when it couldn't be read, the header saying why calmly, or a
+ * skeleton while it is read. Visual only
  * (CLAUDE.md, State Separation; 03_UI_Spec §7.1): everything it shows and
  * does comes from useEnquiryScreen(). Owned by the intake domain.
  */
-import { ArrowLeft, ArrowUpRight, Inbox, SearchX } from 'lucide-react'
+import type { ReactNode } from 'react'
+import { ArrowLeft, ArrowUpRight, Check, CircleOff, Eraser, Inbox, Pencil, RotateCcw, SearchX, UserPlus } from 'lucide-react'
 import type { Enquiry } from '@shared/contracts/intake'
 import { CLIENT_TYPE_LABELS } from '@shared/domain/clients'
 import { ENQUIRY_SOURCE_LABELS, LOST_REASON_LABELS } from '@shared/domain/intake'
+import { WriteButton } from '@renderer/components/licence/WriteButton'
 import { EmptyState, GlassButton, GlassCard, GlassPanel, LoadProblem, PageHeader, Reference, Skeleton } from '@renderer/components/ui'
 import { formatDate, formatRelative } from '@renderer/lib/format'
 import { Facts, PersonChip } from '@renderer/screens/clients/kit/ui'
@@ -20,7 +24,18 @@ const PROBLEM_WORDS = {
   forbidden: { title: 'Not one of your enquiries', subtitle: 'A manager or a partner can give it to you.' }
 } as const
 
-export function EnquiryScreenView({ enquiryId, enquiry, problem, today, openList, openClient }: EnquiryScreenState): JSX.Element {
+/** What the step that comes next is called on its button. */
+const STEP_WORDS = { new: 'Mark as new', contacted: 'Mark as contacted', proposal_sent: 'Proposal sent' } as const
+
+export interface EnquiryScreenViewProps extends EnquiryScreenState {
+  timeline?: ReactNode
+  /** The files in its folder; nothing while client folders are off, or once it is a client. */
+  files?: ReactNode
+  /** The dialog that is open. */
+  dialog?: ReactNode
+}
+
+export function EnquiryScreenView({ enquiryId, enquiry, problem, today, openList, openClient, timeline, files, dialog, ...s }: EnquiryScreenViewProps): JSX.Element {
   const back = (
     <GlassButton variant="ghost" icon={ArrowLeft} onClick={openList}>
       All enquiries
@@ -72,9 +87,43 @@ export function EnquiryScreenView({ enquiryId, enquiry, problem, today, openList
       </PageHeader>
     )
   }
+  const actions = (
+    <>
+      {back}
+      {s.isOpen && (
+        <>
+          <WriteButton variant="ghost" icon={CircleOff} onClick={() => s.ask('lost')} data-testid="enquiry-lost">
+            Mark as lost…
+          </WriteButton>
+          <WriteButton icon={Pencil} onClick={() => s.ask('change')} data-testid="enquiry-change">
+            Change
+          </WriteButton>
+          {/* One main button: the step that comes next, and converting it once there is no other. */}
+          <WriteButton variant={s.next ? 'secondary' : 'primary'} icon={UserPlus} onClick={() => s.ask('convert')} data-testid="enquiry-convert">
+            Convert to a client…
+          </WriteButton>
+          {s.next && (
+            <WriteButton variant="primary" icon={Check} loading={s.moving} onClick={s.moveOn} data-testid="enquiry-next">
+              {STEP_WORDS[s.next]}
+            </WriteButton>
+          )}
+        </>
+      )}
+      {s.canErase && (
+        <WriteButton variant="ghost" icon={Eraser} className="text-danger" loading={s.erasing} onClick={s.erase} data-testid="enquiry-erase">
+          Erase now…
+        </WriteButton>
+      )}
+      {enquiry.lost && (
+        <WriteButton variant="primary" icon={RotateCcw} loading={s.moving} onClick={s.reopen} data-testid="enquiry-reopen">
+          Open it again
+        </WriteButton>
+      )}
+    </>
+  )
   return (
     <>
-      <PageHeader title={enquiry.name} eyebrow={enquiry.type ? `Enquiry · ${CLIENT_TYPE_LABELS[enquiry.type]}` : 'Enquiry'} icon={Inbox} actions={back}>
+      <PageHeader title={enquiry.name} eyebrow={enquiry.type ? `Enquiry · ${CLIENT_TYPE_LABELS[enquiry.type]}` : 'Enquiry'} icon={Inbox} actions={actions}>
         <GlassPanel padding="sm" className="flex flex-wrap items-center gap-x-6 gap-y-3 text-sm">
           <EnquiryStatusBadge status={enquiry.status} />
           <span className="flex items-center gap-2 text-fg-muted">
@@ -96,7 +145,12 @@ export function EnquiryScreenView({ enquiryId, enquiry, problem, today, openList
           )}
         </GlassPanel>
       </PageHeader>
-      <EnquiryDetails enquiry={enquiry} />
+      <div className="flex flex-col gap-[var(--gap-section)]">
+        <EnquiryDetails enquiry={enquiry} />
+        {timeline}
+        {files}
+      </div>
+      {dialog}
     </>
   )
 }
