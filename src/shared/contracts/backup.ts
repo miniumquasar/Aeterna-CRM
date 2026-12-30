@@ -60,6 +60,8 @@ export interface BackupRecord {
   documentsBytes: number
   /** Documents that couldn't be read when the backup was made. */
   documentsMissing: number
+  /** What it holds of the client folders, and how many of their files; `missing` couldn't be read when it was made. */
+  clientFolders: { state: BackupClientFolders; files: number; missing: number }
   appVersion: string
   keyFingerprint: string
   /** Made with a key other than this PC's (restoring it needs that key's recovery sheet). */

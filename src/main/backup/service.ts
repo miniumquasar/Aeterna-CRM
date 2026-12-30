@@ -162,6 +162,8 @@ interface BackupRow {
   documents_bytes: number
   documents_missing: number
   client_folders: BackupClientFolders
+  client_files: number
+  client_files_missing: number
   note: string | null
   made_by_name: string | null
   created_at: string
@@ -201,6 +203,7 @@ function toRecord(r: BackupRow, fingerprint: string, folderThere: (folder: strin
     documents: r.documents,
     documentsBytes: r.documents_bytes,
     documentsMissing: r.documents_missing,
+    clientFolders: { state: r.client_folders, files: r.client_files, missing: r.client_files_missing },
     appVersion: r.app_version,
     keyFingerprint: r.key_fingerprint,
     otherKey: r.key_fingerprint !== fingerprint,
