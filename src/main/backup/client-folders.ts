@@ -76,11 +76,12 @@ export interface FileToPutBack {
 export type WriteContent = (path: string) => Promise<'written' | 'missing' | 'damaged'>
 /**
  * What became of a file: put back under its own name or a numbered one,
- * already there with the same content, refused (its place is none a file of
+ * already there with the same content, left out on purpose (what the place's
+ * domain says must not come back), refused (its place is none a file of
  * the client folders can have, or something stands in the way), or not to be
  * had from the backup folder.
  */
-export type PutBackOutcome = 'put' | 'numbered' | 'already' | 'refused' | 'missing' | 'damaged'
+export type PutBackOutcome = 'put' | 'numbered' | 'already' | 'left_out' | 'refused' | 'missing' | 'damaged'
 /** Puts one file back; what the disk refuses is thrown as the disk said it. */
 export type PutFileBack = (file: FileToPutBack, write: WriteContent) => Promise<PutBackOutcome>
 
@@ -270,6 +271,7 @@ const COUNTED: Record<PutBackOutcome, ReadonlyArray<keyof Omit<ClientFoldersPutB
   put: ['putBack'],
   numbered: ['putBack', 'numbered'],
   already: ['alreadyThere'],
+  left_out: ['leftOut'],
   refused: ['refused'],
   missing: ['notInFolder'],
   damaged: ['damaged']
@@ -304,7 +306,7 @@ export async function restoreClientFolders(
       if (!(await place.reachable())) return { ...result, stopped: 'gone' }
       outcome = 'refused'
     }
-    for (const count of COUNTED[outcome]) result[count]++
+    for (const count of COUNTED[outcome]) result[count] = (result[count] ?? 0) + 1
   }
   onProgress?.(stored.length, stored.length)
   return result
