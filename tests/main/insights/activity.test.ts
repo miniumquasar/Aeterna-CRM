@@ -66,6 +66,9 @@ describe('the day’s changes', () => {
     expect(kindOf('deadline', 'deadlines.markFiled')).toBe('compliance')
     expect(kindOf('backup', 'backup.create')).toBe('system')
     expect(kindOf('something', 'auth.signIn')).toBe('people')
+    // What is done with a client's files stands with the documents (P11.70b); where the client folders are kept is a setting.
+    expect(['client_file', 'file_folder', 'file_tag'].map((entity) => kindOf(entity, 'files.update'))).toEqual(['documents', 'documents', 'documents'])
+    expect(kindOf('file_location', 'files.location.choose')).toBe('settings')
     expect(kindOf('thing', 'x')).toBe('other')
     expect(wordsFor('clients.update', 'client')).toBe('Changed the client')
     expect(wordsFor('invoices.markPaid', 'invoice')).toBe('Mark paid the invoice')
