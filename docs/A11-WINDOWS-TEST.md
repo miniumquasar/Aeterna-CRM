@@ -4,6 +4,8 @@ The owner's *Installer* pass for P9.10 (`06_Plan.md`, A11; 07 §40, §41, §64),
 
 Use **made-up data only**: a test firm and a made-up client. Never use the practice's real data, its workbook or its recovery sheet for this.
 
+Client folders and tags have a test sheet of their own, for a Windows PC and a Mac: [RELEASING.md](RELEASING.md) §3c (A26).
+
 ## Before you start
 
 - **The installer.** `AETERNA CRM Setup 5.1.0.exe` (unsigned, about 93 MB), built from branch `feat/several-pcs-stage-1-on` at commit `82e91b3`. GitHub's machines refused every run on 23 Nov 2026 ("an Actions budget is preventing further use"), so it was built on Linux with `npm run dist:win:linux`, as pass 222's was, and handed to you directly. Its SHA-256 is `19e6b125941a08c2128b6c6540154e6ae0867a9612c6e40f15c0c4357964ec7b`. Check it in PowerShell before installing: `Get-FileHash "$env:USERPROFILE\Downloads\AETERNA CRM Setup 5.1.0.exe"`. Once Actions can run again, the same installer is the `AETERNA-CRM-windows-x64` download of a *Build* run started by hand on this branch (Actions → Build → Run workflow → branch `feat/several-pcs-stage-1-on`, *Build the installer* ticked).
