@@ -28,16 +28,16 @@ afterEach(() => {
 
 describe('the switches the page goes by', () => {
   it('are what the bridge was told', () => {
-    page({ ...WINDOWS, switches: { clientFolders: true } })
-    expect(currentSwitches()).toEqual({ clientFolders: true })
-    page({ ...WINDOWS, switches: { clientFolders: false } })
-    expect(currentSwitches()).toEqual({ clientFolders: false })
+    page({ ...WINDOWS, switches: { ...FILES_AND_MESSAGES, clientFolders: true } })
+    expect(currentSwitches()).toEqual({ ...FILES_AND_MESSAGES, clientFolders: true })
+    page({ ...WINDOWS, switches: { ...FILES_AND_MESSAGES, clientFolders: false } })
+    expect(currentSwitches()).toEqual({ ...FILES_AND_MESSAGES, clientFolders: false })
   })
 
   it('are the bridge’s even when the variable says otherwise', () => {
     vi.stubEnv(CLIENT_FOLDERS_OVERRIDE, '1')
-    page({ ...WINDOWS, switches: { clientFolders: false } })
-    expect(currentSwitches()).toEqual({ clientFolders: false })
+    page({ ...WINDOWS, switches: { ...FILES_AND_MESSAGES, clientFolders: false } })
+    expect(currentSwitches()).toEqual({ ...FILES_AND_MESSAGES, clientFolders: false })
   })
 
   it('are the constants in a page whose bridge carries none, and in the browser preview', () => {
@@ -60,7 +60,7 @@ describe('the switches the page goes by', () => {
     expect(typeof window).toBe('undefined')
     vi.stubEnv(CLIENT_FOLDERS_OVERRIDE, ' 1 ')
     const switches = currentSwitches()
-    expect(switches).toEqual({ clientFolders: true })
+    expect(switches).toEqual({ ...FILES_AND_MESSAGES, clientFolders: true })
     expect(Object.isFrozen(switches)).toBe(true)
     expect(FILES_AND_MESSAGES.clientFolders).toBe(false)
   })
