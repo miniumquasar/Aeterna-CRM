@@ -32,6 +32,7 @@ import { Toaster } from './components/layout/Toaster'
 import { UnlockApp } from './components/recovery/UnlockApp'
 import { Loading, LoadProblem } from './components/ui'
 import { ApiCallError, useApiEvent } from './lib/api'
+import { useStaleWhenChanged } from './lib/live'
 import { SignInScreen } from './screens/auth/SignInScreen'
 import { SetupWizard } from './screens/setup/SetupWizard'
 import { useRouter } from './stores/router'
@@ -67,6 +68,7 @@ function Gate(): JSX.Element {
   useApiEvent('session.ended', () => void queryClient.invalidateQueries({ queryKey: ['auth.status'] }))
   // Read-only began or ended: everything on screen re-reads (buttons that save, banners, the title bar).
   useApiEvent('licence.changed', () => void queryClient.invalidateQueries())
+  useStaleWhenChanged()
 
   // Signing out (or in as someone else) forgets the last person's data and route.
   useEffect(() => {
