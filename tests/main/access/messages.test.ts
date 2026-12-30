@@ -12,9 +12,12 @@
  * The channels are served only with the `enquiries` switch on, so every check
  * here turns it on for itself. Everyone is made up.
  */
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { Channel } from '@shared/ipc/contract'
 import { messagesChannels } from '@shared/contracts/messages'
+import { dataPathsFor, setDataPaths } from '@main/app/paths'
 import { ENQUIRIES_OFF, setFilesSwitches } from '@main/files/switch'
 import { clearSessionBindings } from '@main/ipc/context'
 import { clearHandlers } from '@main/ipc/registry'
@@ -34,7 +37,14 @@ function held(kit: ScopeKit): number {
   )
 }
 
-beforeEach(() => setFilesSwitches({ enquiries: true }))
+/** The client's address, remembered for the client. */
+const remembered = (kit: ScopeKit): number =>
+  Number(kit.db.prepare("INSERT INTO message_senders (channel, sender_key, shown_as, rule, client_id) VALUES ('email', ?, ?, 'client', ?)").run(ADDRESS, ADDRESS, kit.clientId).lastInsertRowid)
+
+beforeEach(() => {
+  setFilesSwitches({ enquiries: true })
+  setDataPaths(dataPathsFor(join(tmpdir(), 'aeterna-no-such-data')))
+})
 afterEach(() => {
   setFilesSwitches(null)
   clearHandlers()
@@ -52,7 +62,15 @@ proveClientScoping({
     minRole: 'manager'
   },
   'messages.get': { arrange: (kit) => ({ id: held(kit) }), shows: 'refused', minRole: 'manager' },
-  'messages.candidates': { arrange: (kit) => ({ id: held(kit) }), shows: (found, kit) => found.some((c) => c.kind === 'client' && c.id === kit.clientId), minRole: 'manager' }
+  'messages.candidates': { arrange: (kit) => ({ id: held(kit) }), shows: (found, kit) => found.some((c) => c.kind === 'client' && c.id === kit.clientId), minRole: 'manager' },
+  'messages.dismiss': { arrange: (kit) => ({ id: held(kit) }), shows: 'refused', minRole: 'manager' },
+  'messages.block': { arrange: (kit) => ({ id: held(kit) }), shows: 'refused', minRole: 'manager' },
+  'messages.senders': {
+    arrange: (kit) => void remembered(kit),
+    shows: (senders, kit) => senders.some((sender) => sender.client?.id === kit.clientId),
+    minRole: 'manager'
+  },
+  'messages.forgetSender': { arrange: (kit) => ({ id: remembered(kit) }), shows: 'refused', minRole: 'manager' }
 })
 
 describe('the messages channels', () => {
@@ -75,5 +93,19 @@ describe('the messages channels', () => {
     expect(await kit.ipc.ok('messages.get', { id })).toMatchObject({ id, body: 'Can you help?', files: [], fromSender: 1 })
     expect(await kit.ipc.ok('messages.candidates', { id })).toMatchObject([{ id: kit.clientId, by: ['email', 'name'], remembered: false }])
     expect(await kit.ipc.call('messages.get', { id: 0 })).toMatchObject({ ok: false, error: { code: 'invalid', field: 'id' } })
+  })
+
+  it('tell open screens when a message is dismissed, a sender blocked or one forgotten, and nobody’s name', async () => {
+    registerAllForTest()
+    const kit = scopeKit()
+    const [first, second] = [held(kit), held(kit)]
+    kit.signInAs('manager')
+    await kit.ipc.ok('messages.dismiss', { id: first })
+    expect(await kit.ipc.ok('messages.block', { id: second })).toEqual({ deleted: 1 })
+    const [sender] = await kit.ipc.ok('messages.senders', undefined)
+    expect(sender).toMatchObject({ address: ADDRESS, rule: 'blocked' })
+    await kit.ipc.ok('messages.forgetSender', { id: sender.id })
+    expect(kit.ipc.events.filter((e) => e.event === 'messages.changed').map((e) => e.payload)).toEqual(Array.from({ length: 3 }, () => ({ at: kit.now().toISOString() })))
+    expect(await kit.ipc.ok('messages.held', {})).toMatchObject({ total: 0 })
   })
 })

@@ -184,10 +184,22 @@ export interface MessagesContract {
   'messages.get': ChannelSpec<{ id: number }, HeldMessageDetail>
   /** The clients and open enquiries it may be from, the likeliest first. */
   'messages.candidates': ChannelSpec<{ id: number }, MessageCandidate[]>
+  /** Deletes one, with its files. */
+  'messages.dismiss': ChannelSpec<{ id: number }, void>
+  /** Blocks one's sender, and deletes every message of theirs that waits. */
+  'messages.block': ChannelSpec<{ id: number }, { deleted: number }>
+  /** The blocked senders, and those remembered for a client. */
+  'messages.senders': ChannelSpec<void, MessageSender[]>
+  /** Unblocks a sender, or forgets whose they were. */
+  'messages.forgetSender': ChannelSpec<{ id: number }, void>
 }
 
 export const messagesChannels = {
   'messages.held': { kind: 'read' },
   'messages.get': { kind: 'read' },
-  'messages.candidates': { kind: 'read' }
+  'messages.candidates': { kind: 'read' },
+  'messages.dismiss': { kind: 'write' },
+  'messages.block': { kind: 'write' },
+  'messages.senders': { kind: 'read' },
+  'messages.forgetSender': { kind: 'write' }
 } as const satisfies ChannelTable<MessagesContract>
