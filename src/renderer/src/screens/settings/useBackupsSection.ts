@@ -34,11 +34,11 @@ import type {
   BackupRecord,
   RestoreClientFoldersInput,
 } from "@shared/contracts/backup";
-import type { Channel } from "@shared/ipc/contract";
 import {
   ReauthCancelled,
   withReauth,
 } from "@renderer/components/session/reauth";
+import { BACKUP_QUERIES } from "@renderer/components/system/backups/backupQueries";
 import { putBackWords } from "@renderer/components/system/backups/putBackWords";
 import { useConfirm } from "@renderer/stores/confirm";
 import { navigate } from "@renderer/stores/router";
@@ -53,12 +53,8 @@ import {
 import { formatDateTime, plural } from "@renderer/lib/format";
 import { currentSwitches } from "@renderer/lib/switches";
 
-/** What a backup change makes stale: the overview, the list, and the database status banner's backup line. */
-export const BACKUP_QUERIES: readonly Channel[] = [
-  "backup.status",
-  "backup.list",
-  "system.databaseStatus",
-];
+// For Home, until it takes the list from its own file.
+export { BACKUP_QUERIES };
 
 /** Why a backup just made hasn't got the client folders, by what it says it holds. */
 const NOT_HELD: Partial<
