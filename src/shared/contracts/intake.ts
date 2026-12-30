@@ -60,6 +60,8 @@ export interface Enquiry {
   status: EnquiryStatus
   /** Why it was lost, when, and the day it is erased; null unless it is lost. */
   lost: { reason: LostReason; note: string | null; on: CivilDate; eraseOn: CivilDate } | null
+  /** How many days a lost enquiry is kept, so that marking one as lost can say the day it goes. */
+  lostDays: number
   owner: PersonRef | null
   /** The client it became; null unless it is won. */
   client: { id: number; code: string; name: string } | null
