@@ -9,7 +9,63 @@
  * (src/shared/files-and-messages.ts). The channels arrive task by task
  * (docs/06_Plan.md, block 11C); this file starts with none.
  */
+import type { ClientType } from '../domain/clients'
+import type { CivilDate } from '../domain/dates'
+import type { EnquirySource, EnquiryStatus, LostReason } from '../domain/intake'
 import type { ChannelTable } from '../ipc/spec'
+import type { PersonRef } from './clients'
+
+/** What a person writes about an enquiry. A part left out keeps what it had; null empties it. */
+export interface EnquiryInput {
+  name?: string | null
+  /** What they would be as a client, once it is known. */
+  type?: ClientType | null
+  /** Who to speak to, when the name is a business's. */
+  contactName?: string | null
+  email?: string | null
+  phone?: string | null
+  companyNumber?: string | null
+  source?: EnquirySource
+  /** Who referred them, or more on where they came from. */
+  sourceDetail?: string | null
+  /** What they asked for, in words. */
+  wants?: string | null
+  /** Whose it is. Managers and partners choose; one that a member of staff adds is theirs. */
+  ownerId?: number | null
+}
+
+/** Adding an enquiry (no `id`) or changing one. */
+export interface SaveEnquiryInput {
+  id?: number | null
+  values: EnquiryInput
+}
+
+/** An enquiry, whole. */
+export interface Enquiry {
+  id: number
+  name: string
+  type: ClientType | null
+  contactName: string | null
+  email: string | null
+  phone: string | null
+  companyNumber: string | null
+  /** Why the company number doesn't look right, in words, or null. It is kept all the same. */
+  companyNumberNote: string | null
+  source: EnquirySource
+  sourceDetail: string | null
+  wants: string | null
+  status: EnquiryStatus
+  /** Why it was lost, when, and the day it is erased; null unless it is lost. */
+  lost: { reason: LostReason; note: string | null; on: CivilDate; eraseOn: CivilDate } | null
+  owner: PersonRef | null
+  /** The client it became; null unless it is won. */
+  client: { id: number; code: string; name: string } | null
+  /** Instants. */
+  wonAt: string | null
+  addedAt: string
+  /** When anything about it last happened. */
+  updatedAt: string
+}
 
 /** The intake domain's channels: none yet. */
 export type IntakeContract = Record<never, never>
