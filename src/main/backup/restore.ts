@@ -365,10 +365,19 @@ export async function stageRestore(path: string, databaseKey: string, o: StageOp
       mkdirSync(dirname(out), { recursive: true, mode: 0o700 })
       const fh = await open(out, 'w', 0o600)
       let r: { sha256: string } | null = null
+      // A drive that refuses the write (a full one) stops the restore, which says so: only what the backup gives is damaged.
+      let refused: { by: unknown } | null = null
       try {
-        r = await decryptFile(keys, 'document', blob, async (plain) => {
-          await fh.write(plain)
-        }).catch(() => null)
+        const write = (plain: Buffer): Promise<void> =>
+          fh.write(plain).then(
+            () => undefined,
+            (err: unknown) => {
+              refused = { by: err }
+              throw err
+            }
+          )
+        r = await decryptFile(keys, 'document', blob, write).catch(() => null)
+        if (refused) throw (refused as { by: unknown }).by
         await fh.sync()
       } finally {
         await fh.close()
