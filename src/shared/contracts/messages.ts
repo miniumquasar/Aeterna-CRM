@@ -8,12 +8,12 @@
  *
  * Every channel here answers `unavailable` while the `enquiries` switch is off
  * (src/shared/files-and-messages.ts). The channels arrive task by task
- * (docs/06_Plan.md, block 11C); this file starts with none.
+ * (docs/06_Plan.md, block 11C).
  */
 import type { DocumentCategory } from '../domain/comms'
 import type { CivilDate } from '../domain/dates'
 import type { MessageChannel, SenderRule } from '../domain/messages'
-import type { ChannelTable } from '../ipc/spec'
+import type { ChannelSpec, ChannelTable } from '../ipc/spec'
 import type { EnquiryInput, EnquiryMatch } from './intake'
 
 /** How many messages one page of the review list holds. */
@@ -176,7 +176,18 @@ export interface MessageSender {
   since: string
 }
 
-/** The messages domain's channels: none yet. */
-export type MessagesContract = Record<never, never>
+/** The review list is for managers and partners. */
+export interface MessagesContract {
+  /** One page of the messages that wait, the newest first. */
+  'messages.held': ChannelSpec<HeldMessagesQuery | undefined, HeldMessagePage>
+  /** One of them, whole. */
+  'messages.get': ChannelSpec<{ id: number }, HeldMessageDetail>
+  /** The clients and open enquiries it may be from, the likeliest first. */
+  'messages.candidates': ChannelSpec<{ id: number }, MessageCandidate[]>
+}
 
-export const messagesChannels = {} as const satisfies ChannelTable<MessagesContract>
+export const messagesChannels = {
+  'messages.held': { kind: 'read' },
+  'messages.get': { kind: 'read' },
+  'messages.candidates': { kind: 'read' }
+} as const satisfies ChannelTable<MessagesContract>
