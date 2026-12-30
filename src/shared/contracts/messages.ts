@@ -10,8 +10,90 @@
  * (src/shared/files-and-messages.ts). The channels arrive task by task
  * (docs/06_Plan.md, block 11C); this file starts with none.
  */
+import type { CivilDate } from '../domain/dates'
 import type { MessageChannel, SenderRule } from '../domain/messages'
 import type { ChannelTable } from '../ipc/spec'
+
+/** How many messages one page of the review list holds. */
+export const HELD_PAGE_SIZE = 50
+
+/** What the review list asks for. Both parts are optional. */
+export interface HeldMessagesQuery {
+  /** One channel's, or everyone's where none is given. */
+  channel?: MessageChannel | null
+  /** From 1. Asked for a page past the last, the last is answered. */
+  page?: number | null
+}
+
+/** A message that waits for a person, as the list shows it. */
+export interface HeldMessage {
+  id: number
+  channel: MessageChannel
+  /** As it came: anyone can write any name, so the address or the number is always shown with it. */
+  senderName: string | null
+  senderAddress: string
+  subject: string | null
+  /** How its text starts, on one line. */
+  preview: string
+  /** When it was sent, an instant. */
+  sentAt: string
+  /** How many files came with it. */
+  files: number
+  /** The day it is deleted if nobody acts. */
+  deleteOn: CivilDate
+}
+
+export interface HeldMessagePage {
+  /** The newest first. */
+  rows: HeldMessage[]
+  /** How many there are on the channel asked for. */
+  total: number
+  page: number
+  pageSize: number
+  pages: number
+  /** How many wait on each channel, whatever was asked. */
+  counts: Record<MessageChannel, number>
+}
+
+/** A file that came with a message. */
+export interface HeldFileSummary {
+  id: number
+  fileName: string
+  sizeBytes: number
+  /**
+   * `opens`: a read-only copy opens in its own program. `kept`: it is kept,
+   * and isn't opened from here. `refused`: a program or a script, which is
+   * named and not kept at all.
+   */
+  can: 'opens' | 'kept' | 'refused'
+}
+
+/** A held message, whole. Its text is plain, and shown as text. */
+export interface HeldMessageDetail extends Omit<HeldMessage, 'files' | 'preview'> {
+  body: string
+  files: HeldFileSummary[]
+  /** How many messages of this sender's wait, this one among them: what blocking the sender deletes. */
+  fromSender: number
+}
+
+/** A message a person adds by hand: one that came another way. */
+export interface AddMessageInput {
+  channel: MessageChannel
+  senderName?: string | null
+  senderAddress: string
+  /** For an email. */
+  subject?: string | null
+  body: string
+  /** An instant, never in the future; now where none is given. */
+  sentAt?: string | null
+}
+
+/** What adding one came to. */
+export interface MessageAdded {
+  id: number
+  /** The files that were not kept, and why. */
+  skipped: Array<{ name: string; reason: string }>
+}
 
 /** A sender the app knows what to do with: remembered for a client, or blocked. */
 export interface MessageSender {
