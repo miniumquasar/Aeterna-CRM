@@ -99,14 +99,28 @@ describe('erasing lost enquiries', () => {
     expect(looked).toBe(1)
   })
 
-  it('keeps one that somebody opens again while its folder is being removed', async () => {
+  it('keeps one, folder and all, that somebody opens again while the place is looked for', async () => {
     const id = await lostWithFolder('Harbour Test Ltd')
+    const opened = async (): Promise<HandOverDeps> => (setEnquiryStatus(db, PARTNER, { id, status: 'new' }, THE_DAY), { root })
+    expect(await eraseLostEnquiries(db, opened, THE_DAY)).toEqual({ erased: 0, waiting: 0 })
+    expect([left(), existsSync(join(root, 'Enquiries', 'Harbour Test Ltd', 'Incoming', 'Passport.pdf'))]).toEqual([[id], true])
+  })
+
+  it('opens none again, and erases none twice, while its folder is being removed', async () => {
+    const id = await lostWithFolder('Harbour Test Ltd')
+    const refused: unknown[] = []
     const remove = async (path: string): Promise<void> => {
-      setEnquiryStatus(db, PARTNER, { id, status: 'new' }, THE_DAY)
+      expect(() => setEnquiryStatus(db, PARTNER, { id, status: 'new' }, THE_DAY)).toThrow('This enquiry is being erased just now.')
+      refused.push(await eraseEnquiry(db, PARTNER, { id }, here(), THE_DAY).catch((err: Error) => err.message), await eraseLostEnquiries(db, here(), THE_DAY))
       rmSync(path, { recursive: true })
     }
-    expect(await eraseLostEnquiries(db, here({ remove }), THE_DAY)).toEqual({ erased: 0, waiting: 0 })
-    expect(left()).toEqual([id])
+    expect(await eraseLostEnquiries(db, here({ remove }), THE_DAY)).toEqual({ erased: 1, waiting: 0 })
+    expect(refused).toEqual(['This enquiry is being erased just now.', { erased: 0, waiting: 0 }])
+    expect(left()).toEqual([])
+    // One that couldn't be erased can be opened again.
+    const held = await lostWithFolder('Quay Test LLP')
+    await eraseLostEnquiries(db, here({ remove: () => Promise.reject(Object.assign(new Error('no'), { code: 'EBUSY' })) }), new Date('2028-01-01T10:00:00.000Z'))
+    expect(setEnquiryStatus(db, PARTNER, { id: held, status: 'new' }, THE_DAY).status).toBe('new')
   })
 
   it('leaves one entry in the audit log that says nothing of whose it was, and nothing of them anywhere else in it', async () => {
@@ -141,7 +155,7 @@ describe('erasing one now', () => {
   it('says why it is still there when its folder can’t go', async () => {
     const id = await lostWithFolder('Harbour Test Ltd')
     const held = here({ remove: () => Promise.reject(Object.assign(new Error('no'), { code: 'EPERM' })) })
-    const opens = here({ remove: async () => void setEnquiryStatus(db, PARTNER, { id, status: 'new' }, LOST_AT) })
+    const opens = async (): Promise<HandOverDeps> => (setEnquiryStatus(db, PARTNER, { id, status: 'new' }, LOST_AT), { root })
     await expect(eraseEnquiry(db, PARTNER, { id }, nowhere, LOST_AT)).rejects.toMatchObject({ code: 'conflict', message: expect.stringContaining('can’t be reached') })
     await expect(eraseEnquiry(db, PARTNER, { id }, held, LOST_AT)).rejects.toMatchObject({ code: 'conflict', message: expect.stringContaining('open in another program') })
     await expect(eraseEnquiry(db, PARTNER, { id }, opens, LOST_AT)).rejects.toMatchObject({ code: 'conflict', message: expect.stringContaining('opened this enquiry again') })

@@ -31,6 +31,23 @@ import { enquiryFor } from './access'
 
 type Lost = Pick<EnquiriesRow, 'id' | 'folder_id' | 'lost_on'>
 
+/** The enquiries being erased at this moment. One of them isn't opened again (status.ts) or erased a second time: its folder would go and it would stay. */
+const going = new Set<number>()
+export const BEING_ERASED = 'This enquiry is being erased just now.'
+export const isBeingErased = (id: number): boolean => going.has(id)
+
+/** Erases one unless it isn't lost any more by the time its folder can be reached: finding that takes a while, and so do the ones before it. */
+async function eraseWhileLost(db: Db, who: Actor | SystemActor, enquiry: Lost, findPlace: () => Promise<HandOverDeps | null>, now: Date): ReturnType<typeof erase> {
+  const place = enquiry.folder_id === null ? null : await findPlace()
+  if (going.has(enquiry.id) || db.prepare("SELECT 1 FROM enquiries WHERE id = ? AND status = 'lost'").get(enquiry.id) === undefined) return { erased: false, reason: 'opened' }
+  going.add(enquiry.id)
+  try {
+    return await erase(db, who, enquiry, () => Promise.resolve(place), now)
+  } finally {
+    going.delete(enquiry.id)
+  }
+}
+
 /** Erases one lost enquiry, whole, or says why it is still there: `opened` when somebody opened it again meanwhile. */
 async function erase(db: Db, who: Actor | SystemActor, enquiry: Lost, place: () => Promise<HandOverDeps | null>, now: Date): Promise<Erased | { erased: false; reason: 'opened' }> {
   const folder: Erased = enquiry.folder_id === null ? { erased: true, files: 0 } : await eraseFolder(db, enquiry.folder_id, await place())
@@ -51,7 +68,7 @@ export async function eraseLostEnquiries(db: Db, findPlace: () => Promise<HandOv
   const once = (): Promise<HandOverDeps | null> => (place ??= findPlace())
   const told = { erased: 0, waiting: 0 }
   for (const enquiry of due) {
-    const outcome = await erase(db, SYSTEM_ACTOR, enquiry, once, now)
+    const outcome = await eraseWhileLost(db, SYSTEM_ACTOR, enquiry, once, now)
     if (outcome.erased) told.erased++
     else if (outcome.reason !== 'opened') told.waiting++
   }
@@ -71,7 +88,8 @@ export async function eraseEnquiry(db: Db, actor: Actor, req: { id: number } | u
   const enquiry = enquiryFor(db, actor, requiredId(record(req).id, 'id', 'The enquiry'))
   if (enquiry.status === 'won') throw conflict('This enquiry is a client now, so it is kept with the client.')
   if (enquiry.status !== 'lost') throw conflict('Only a lost enquiry can be erased. Mark it as lost first.')
-  const outcome = await erase(db, actor, enquiry, findPlace, now)
+  if (isBeingErased(enquiry.id)) throw conflict(BEING_ERASED)
+  const outcome = await eraseWhileLost(db, actor, enquiry, findPlace, now)
   if (!outcome.erased) throw conflict(STILL_THERE[outcome.reason])
   return enquiry.id
 }
