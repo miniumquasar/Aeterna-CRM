@@ -51,8 +51,8 @@
  *
  * Owned by the comms domain.
  */
-import { createReadStream, existsSync, lstatSync, mkdirSync, realpathSync, writeFileSync } from 'node:fs'
-import { open, unlink } from 'node:fs/promises'
+import { constants, createReadStream, existsSync, lstatSync, mkdirSync, realpathSync, writeFileSync } from 'node:fs'
+import { copyFile, open, unlink } from 'node:fs/promises'
 import { basename, dirname, extname, isAbsolute, join, relative, resolve } from 'node:path'
 import type { AddDocumentsResult, ClientDocument, ClientDocuments, DocumentCategory, OpenDocumentResult } from '@shared/contracts/comms'
 import { DOCUMENT_CATEGORIES, DOCUMENT_CATEGORY_LABELS, MAX_DOCUMENT_BYTES } from '@shared/domain/comms'
@@ -63,7 +63,7 @@ import type { Db } from '../../db/connection'
 import { UserFacingError, conflict, invalid, notFound } from '../../ipc/errors'
 import { oneOf, optionalOneOf, optionalText, record, requiredId } from '../../ipc/input'
 import { removeWithRetry, renameWithRetry, withRetry } from '../../system/atomic-write'
-import { KEY_UNREADABLE, atRestKeys, isEncryptedAtRest, readableCopy, workingName, writeStored } from './at-rest'
+import { KEY_UNREADABLE, atRestKeys, isEncryptedAtRest, readableCopy, syncFolder, workingName, writeStored } from './at-rest'
 import { CLIENT_COLUMNS, auditChange, clientFor, commsClient, has, insertRow, person, updateRow, type ClientColumns, type Row } from './common'
 import type { CommsPlatform } from './platform'
 
@@ -409,6 +409,66 @@ export async function storeSealedFile(db: Db, actor: Actor, file: { clientId: nu
     sha256: read.sha256 as string,
     sizeBytes: read.bytes,
     record: (category, note, now) => recordStored(db, actor, client, dest, { category: oneOf(category, DOCUMENT_CATEGORIES, 'category', 'The category'), sizeBytes: read.bytes, note }, now),
+    discard: () => removeIfLetGo(dest.absolute)
+  }
+}
+
+/** A file the app held encrypted elsewhere, copied into the store and not yet recorded. */
+export interface StoredCopy {
+  /** The name the document has: its own, made safe, with a number when the client's documents already have that name. */
+  fileName: string
+  sha256: string
+  sizeBytes: number
+  /** Writes the document's record and its audit entry, and gives the record's id. Run it inside the change that says where the file went. */
+  record(clientId: number, category: DocumentCategory, now: Date): number
+  /** Removes the copy: for a change that was undone, or never made. */
+  discard(): void
+}
+
+/**
+ * Copies a file that is encrypted already, as the store encrypts its own (a
+ * held file, src/main/messages/), into a client's folder of the store. It
+ * never lies plain. The copy is read back and must come to what the file's
+ * record says, and is made durable, before it is worth anything; the file it
+ * was copied from stays until the caller has recorded the copy and removes
+ * it, so that whatever stops the app meanwhile, one of the two is there. The
+ * client is named by its code, since an enquiry's files are copied before the
+ * enquiry is a client.
+ */
+export async function storeEncryptedCopy(db: Db, actor: Actor, file: { clientCode: string; from: string; fileName: string; sizeBytes: number; sha256: string }, documentsRoot: string): Promise<StoredCopy> {
+  const keys = atRestKeys(db)
+  if (!keys) throw new UserFacingError('unavailable', KEY_UNREADABLE)
+  if (!existsSync(file.from)) throw notFound(missingWords(file.fileName))
+  const dest = destinationFor(documentsRoot, folderFor(file.clientCode), safeFileName(file.fileName))
+  mkdirSync(dirname(dest.absolute), { recursive: true })
+  if (!isInside(realpathSync(documentsRoot), join(realpathSync(dirname(dest.absolute)), dest.fileName))) throw conflict(OUTSIDE_STORE)
+  const working = workingName(dest.absolute)
+  try {
+    await copyFile(file.from, working, constants.COPYFILE_EXCL)
+    const back = await decryptFile(keys, 'stored', working, null).catch(() => null)
+    if (!back || back.sha256 !== file.sha256 || back.bytes !== file.sizeBytes) throw conflict(`“${file.fileName}” couldn’t be read: the stored file has been changed or damaged outside the app.`)
+    const written = await open(working, 'r+')
+    try {
+      await written.sync()
+    } finally {
+      await written.close()
+    }
+    if (existsSync(dest.absolute)) throw Object.assign(new Error('taken'), { code: 'EEXIST' })
+    renameWithRetry(working, dest.absolute)
+    await syncFolder(dirname(dest.absolute))
+  } catch (err) {
+    removeIfLetGo(working)
+    throw err
+  }
+  return {
+    fileName: dest.fileName,
+    sha256: file.sha256,
+    sizeBytes: file.sizeBytes,
+    record(clientId, category, now) {
+      const client = clientFor(db, actor, clientId)
+      if (client.client_code !== file.clientCode) throw conflict('The client’s code has changed meanwhile. Try again.')
+      return recordStored(db, actor, client, dest, { category: oneOf(category, DOCUMENT_CATEGORIES, 'category', 'The category'), sizeBytes: file.sizeBytes, note: null }, now)
+    },
     discard: () => removeIfLetGo(dest.absolute)
   }
 }
