@@ -21,14 +21,16 @@
  *
  * A backup folder that lies inside the client folders' place is left out.
  */
-import { statfs } from 'node:fs/promises'
-import { join } from 'node:path'
+import { existsSync } from 'node:fs'
+import { open, statfs } from 'node:fs/promises'
+import { dirname, join } from 'node:path'
+import type { ClientFoldersPutBack } from '@shared/contracts/backup'
 import { PRODUCT_NAME } from '@shared/product'
 import type { Db } from '../db/connection'
-import { blobName, type BackupKeys } from './crypto'
-import type { ClientFoldersHeld, IndexEntry } from './file'
-import { keepFile, plainBackupError, type Fingerprints } from './keep'
-import { blobsIn } from './store'
+import { backupKeys, blobName, decryptFile, type BackupKeys } from './crypto'
+import { BackupFileError, headerIsGenuine, readBackupHeader, readIndex, type ClientFoldersHeld, type IndexEntry } from './file'
+import { BackupError, keepFile, plainBackupError, type Fingerprints } from './keep'
+import { blobPath, blobsIn } from './store'
 
 /** Set by the files domain while client folders are switched on; null otherwise, and a backup then says nothing of them. */
 let sourceFor: ((db: Db) => Promise<ClientFoldersSource>) | null = null
@@ -63,6 +65,25 @@ export interface ClientFolderFile {
   modifiedAt: string | null
 }
 
+/** A file to put back: its place, and the content it had. */
+export interface FileToPutBack {
+  rel: string
+  size: number
+  sha256: string
+  modifiedAt: string | null
+}
+/** Writes a file's content to a path that is free; `missing` or `damaged` when the backup folder can't give it. */
+export type WriteContent = (path: string) => Promise<'written' | 'missing' | 'damaged'>
+/**
+ * What became of a file: put back under its own name or a numbered one,
+ * already there with the same content, refused (its place is none a file of
+ * the client folders can have, or something stands in the way), or not to be
+ * had from the backup folder.
+ */
+export type PutBackOutcome = 'put' | 'numbered' | 'already' | 'refused' | 'missing' | 'damaged'
+/** Puts one file back; what the disk refuses is thrown as the disk said it. */
+export type PutFileBack = (file: FileToPutBack, write: WriteContent) => Promise<PutBackOutcome>
+
 /** Where the practice's client folders are for a backup, as the files domain says when one is being made. */
 export type ClientFoldersSource =
   | { state: 'none' }
@@ -75,6 +96,9 @@ export type ClientFoldersSource =
       /** Whether the place is still there. */
       reachable(): Promise<boolean>
     }
+
+/** The place, while this PC can use it, with what puts a backup's files back there, never over another. */
+export type ReadyClientFolders = Extract<ClientFoldersSource, { state: 'ready' }> & { puttingBack(): PutFileBack }
 
 /** What a backup's client folders came to: what its header says, and what its list holds. */
 export interface ClientFoldersKept {
@@ -191,4 +215,138 @@ export function forgetGoneFiles(db: Db, { held, entries }: ClientFoldersKept, pr
   const there = new Set(entries.map((e) => REMEMBERED + e.rel))
   const forget = db.prepare('DELETE FROM backup_document_hashes WHERE rel = ?')
   for (const rel of prints.known.keys()) if (rel.startsWith(REMEMBERED) && !there.has(rel)) forget.run(rel)
+}
+
+// ── Testing them, and putting them back ─────────────────────────────────────
+
+/** The files a backup holds of the client folders: listed, and stored when it was made. */
+const storedIn = (folders: readonly IndexEntry[] | undefined): Array<IndexEntry & { blob: string; sha256: string }> =>
+  (folders ?? []).filter((e): e is IndexEntry & { blob: string; sha256: string } => !!e.blob && !!e.sha256)
+
+export interface FolderFilesChecked {
+  expected: number
+  checked: number
+  notInFolder: number
+  damaged: number
+}
+
+/** Decrypts every client-folder file a backup lists and checks its fingerprint; a content several files share is read once. */
+export async function checkFolderEntries(keys: BackupKeys, store: string, folders: readonly IndexEntry[] | undefined, onProgress?: (done: number, total: number) => void): Promise<FolderFilesChecked> {
+  const stored = storedIn(folders)
+  const found: FolderFilesChecked = { expected: stored.length, checked: 0, notInFolder: 0, damaged: 0 }
+  const known = new Map<string, 'checked' | 'notInFolder' | 'damaged'>()
+  for (const [n, { blob, sha256 }] of stored.entries()) {
+    onProgress?.(n, stored.length)
+    let state = known.get(blob)
+    if (!state) {
+      const path = blobPath(store, blob)
+      if (!existsSync(path)) state = 'notInFolder'
+      else state = (await decryptFile(keys, 'document', path, null).catch(() => null))?.sha256 === sha256 ? 'checked' : 'damaged'
+      known.set(blob, state)
+    }
+    found[state]++
+  }
+  if (stored.length > 0) onProgress?.(stored.length, stored.length)
+  return found
+}
+
+const clientFiles = (n: number): string => `${n.toLocaleString('en-GB')} client-folder file${n === 1 ? '' : 's'}`
+
+/** What is wrong with them, in sentences like those for the stored documents. */
+export function folderFileProblems({ notInFolder, damaged }: FolderFilesChecked): string[] {
+  return [
+    ...(notInFolder ? [`${clientFiles(notInFolder)} ${notInFolder === 1 ? 'is' : 'are'} missing from the documents folder beside the backup.`] : []),
+    ...(damaged ? [`${clientFiles(damaged)} ${damaged === 1 ? 'is' : 'are'} damaged.`] : [])
+  ]
+}
+
+/** What a test that found nothing wrong says of them, after what it says of the documents; nothing for a backup that holds none. */
+export const folderFilesWords = ({ expected }: FolderFilesChecked): string => (expected === 0 ? '' : ` So ${expected === 1 ? 'does the 1 client-folder file' : `do all ${clientFiles(expected)}`}.`)
+
+
+const COUNTED: Record<PutBackOutcome, ReadonlyArray<keyof Omit<ClientFoldersPutBack, 'stopped'>>> = {
+  put: ['putBack'],
+  numbered: ['putBack', 'numbered'],
+  already: ['alreadyThere'],
+  refused: ['refused'],
+  missing: ['notInFolder'],
+  damaged: ['damaged']
+}
+
+/** Codes for a drive, or a share's quota, that has no room left. */
+const FULL = new Set(['ENOSPC', 'EDQUOT'])
+
+/**
+ * Puts the client-folder files a backup lists back into the client folders,
+ * by way of the files domain (PutFileBack), which overwrites nothing. It
+ * stops when the place goes or its drive is full; a file the place won't
+ * take otherwise is counted, and the rest carry on.
+ */
+export async function restoreClientFolders(
+  keys: BackupKeys,
+  store: string,
+  folders: readonly IndexEntry[] | undefined,
+  place: ReadyClientFolders,
+  onProgress?: (done: number, total: number) => void
+): Promise<ClientFoldersPutBack> {
+  const stored = storedIn(folders)
+  const result: ClientFoldersPutBack = { expected: stored.length, putBack: 0, numbered: 0, alreadyThere: 0, notInFolder: 0, damaged: 0, refused: 0, stopped: null }
+  const putBack = place.puttingBack()
+  for (const [n, { rel, size, sha256, blob, modified }] of stored.entries()) {
+    onProgress?.(n, stored.length)
+    let outcome: PutBackOutcome
+    try {
+      outcome = await putBack({ rel, size: size ?? 0, sha256, modifiedAt: modified ?? null }, writerOf(keys, blobPath(store, blob), sha256))
+    } catch (err) {
+      if (FULL.has(String((err as NodeJS.ErrnoException).code))) return { ...result, stopped: 'full' }
+      if (!(await place.reachable())) return { ...result, stopped: 'gone' }
+      outcome = 'refused'
+    }
+    for (const count of COUNTED[outcome]) result[count]++
+  }
+  onProgress?.(stored.length, stored.length)
+  return result
+}
+
+/** Writes a stored file's content to a path. Only what the backup folder gives is called missing or damaged: a disk that refuses the write is thrown. */
+const writerOf =
+  (keys: BackupKeys, blob: string, sha256: string): WriteContent =>
+  async (path) => {
+    if (!existsSync(blob)) return 'missing'
+    const out = await open(path, 'wx')
+    let refused: { by: unknown } | null = null
+    try {
+      const write = (plain: Buffer): Promise<void> =>
+        out.write(plain).then(
+          () => undefined,
+          (err: unknown) => {
+            refused = { by: err }
+            throw err
+          }
+        )
+      const read = await decryptFile(keys, 'document', blob, write).catch(() => null)
+      if (refused) throw (refused as { by: unknown }).by
+      return read?.sha256 === sha256 ? 'written' : 'damaged'
+    } finally {
+      await out.close()
+    }
+  }
+
+/** Opens a backup made with this key and puts its client-folder files back. The key, and that the backup holds any, are the caller's to check first, in words for the person. */
+export async function putClientFoldersBack(
+  path: string,
+  databaseKey: string,
+  place: ReadyClientFolders,
+  onProgress?: (done: number, total: number) => void
+): Promise<ClientFoldersPutBack> {
+  const keys = backupKeys(databaseKey)
+  let folders: readonly IndexEntry[] | undefined
+  try {
+    const { header, dataStart } = await readBackupHeader(path)
+    if (!headerIsGenuine(keys, header)) throw new BackupFileError('The backup file’s header has been changed or damaged, so it isn’t trusted.')
+    folders = (await readIndex(path, keys, header, dataStart)).folders
+  } catch (err) {
+    throw err instanceof BackupFileError ? new BackupError(err.message) : new BackupError('The backup file couldn’t be read, so nothing was put back.', { cause: err })
+  }
+  return restoreClientFolders(keys, dirname(path), folders, place, onProgress)
 }

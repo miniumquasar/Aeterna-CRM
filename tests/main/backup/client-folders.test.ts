@@ -8,9 +8,11 @@
  */
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs'
+import type * as FsPromises from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { keepClientFolders, ROOM_LEFT, setClientFoldersSource, type ClientFolderFile, type ClientFoldersSource } from '@main/backup/client-folders'
+import type { ClientFolderFile, ClientFoldersSource, FileToPutBack, PutBackOutcome, ReadyClientFolders } from '@main/backup/client-folders'
+import { checkFolderEntries, keepClientFolders, restoreClientFolders, ROOM_LEFT, setClientFoldersSource } from '@main/backup/client-folders'
 import { checkWrittenBackup, makeBackup, type BackupMadeFile, type BackupProgress, type BackupSource } from '@main/backup/create'
 import { backupKeys, blobName, decryptFile } from '@main/backup/crypto'
 import { backupEnvironment, type BackupEnvironment } from '@main/backup/environment'
@@ -25,9 +27,18 @@ import { keyFingerprint } from '@main/security/recovery-sheet'
 import { actorFor } from '../../helpers/db'
 import { cleanUp, KEY, kit, practice, scratch, type Kit, type Practice } from './helpers'
 
-/** Set for the one case whose backup folder's drive fills up as a file is put there. */
-const drive = vi.hoisted(() => ({ full: false }))
+/** Set for the cases whose drive fills up: the backup folder's as a file is put there, or the client folders' as one is put back. */
+const drive = vi.hoisted(() => ({ full: false, fullOnWrite: false }))
 const noRoom = (): Promise<never> => Promise.reject(Object.assign(new Error('full'), { code: 'ENOSPC' }))
+vi.mock('node:fs/promises', async (actual) => {
+  const real = await actual<typeof FsPromises>()
+  const open = async (...given: Parameters<typeof real.open>): Promise<FsPromises.FileHandle> => {
+    const handle = await real.open(...given)
+    if (drive.fullOnWrite && given[1] === 'wx') handle.write = noRoom
+    return handle
+  }
+  return { ...real, open }
+})
 vi.mock('@main/backup/keep', async (actual) => {
   const keep = await actual<typeof Keep>()
   return { ...keep, keepFile: (...given: Parameters<typeof keep.keepFile>) => (drive.full ? noRoom() : keep.keepFile(...given)) }
@@ -35,6 +46,7 @@ vi.mock('@main/backup/keep', async (actual) => {
 
 afterEach(() => {
   drive.full = false
+  drive.fullOnWrite = false
   setClientFoldersSource(null)
   cleanUp()
 })
@@ -50,7 +62,7 @@ const fileAt = (rel: string, size: number): ClientFolderFile => ({ rel, onDisk: 
 interface Place {
   root: string
   put(rel: string, content: string): string
-  source(over?: Partial<Extract<ClientFoldersSource, { state: 'ready' }>>): () => Promise<ClientFoldersSource>
+  source(over?: Partial<ReadyClientFolders>): () => Promise<ReadyClientFolders>
 }
 function madePlace(files: Record<string, string> = {}): Place {
   const root = realpathSync.native(scratch('aeterna-place-'))
@@ -69,6 +81,14 @@ function madePlace(files: Record<string, string> = {}): Place {
         root,
         list: async () => ({ files: filesUnder(root).map((rel) => ({ ...fileAt(rel, statSync(join(root, rel)).size), modifiedAt: statSync(join(root, rel)).mtime.toISOString() })), unread: 0 }),
         reachable: async () => existsSync(root),
+        puttingBack: () => async ({ rel }, write) => {
+          const path = join(root, rel)
+          if (existsSync(path)) return 'already'
+          mkdirSync(dirname(path), { recursive: true })
+          const outcome = await write(path)
+          if (outcome !== 'written') rmSync(path, { force: true })
+          return outcome === 'written' ? 'put' : outcome
+        },
         ...over
       })
   }
@@ -444,5 +464,113 @@ describe('a backup that can’t have the client folders', () => {
     await backUp(p, scratch(), madePlace({ [LETTER]: 'a', [RETURN]: 'b' }).source(), (s) => void said.push(`${s.stage} ${s.done}/${s.total}`))
     expect(said).toEqual(['database 0/1', 'database 1/1', 'documents 0/1', 'documents 1/1', 'clientFolders 0/2', 'clientFolders 1/2', 'clientFolders 2/2', 'writing 0/1', 'checking 0/1'])
     expect(readdirSync(p.paths.root)).not.toContain('client-folders')
+  })
+})
+
+describe('a backup’s client-folder files, tested and put back', () => {
+  /** A backup of these files, its list, and the place they came from, emptied. */
+  async function lost(files: Record<string, string>): Promise<{ p: Practice; store: string; made: BackupMadeFile; index: BackupIndex; place: Place }> {
+    const p = practice()
+    const place = madePlace(files)
+    const store = scratch()
+    const made = await backUp(p, store, place.source())
+    for (const name of readdirSync(place.root)) rmSync(join(place.root, name), { recursive: true })
+    return { p, store, made, index: await listOf(made.path), place }
+  }
+  const readyAt = (place: Place, over?: Partial<ReadyClientFolders>): Promise<ReadyClientFolders> => place.source(over)()
+  const none = { expected: 0, putBack: 0, numbered: 0, alreadyThere: 0, notInFolder: 0, damaged: 0, refused: 0, stopped: null }
+
+  it('are read back by the test of a backup, which says what is missing or damaged', async () => {
+    const { p, store, made, index } = await lost({ [LETTER]: 'the letter', [RETURN]: 'the return', [COPY]: 'the letter' })
+    const said: string[] = []
+    const test = (path = made.path) => testBackup(path, KEY, { workDir: join(p.paths.root, 'backup-work'), now: NOW, onProgress: (s) => void said.push(`${s.stage} ${s.done}/${s.total}`) })
+    const good = await test()
+    expect(good).toMatchObject({ ok: true, problems: [], documents: { expected: 0 }, clientFiles: { expected: 3, checked: 3, notInFolder: 0, damaged: 0 } })
+    expect(good.summary).toMatch(/ all 0 stored documents were read back and match\. So do all 3 client-folder files\.$/)
+    expect(said.slice(-4)).toEqual(['clientFolders 0/3', 'clientFolders 1/3', 'clientFolders 2/3', 'clientFolders 3/3'])
+    writeFileSync(blobPath(store, index.folders![1].blob!), 'not what was kept')
+    expect(await test()).toMatchObject({ ok: false, problems: ['1 client-folder file is damaged.'], clientFiles: { checked: 2, damaged: 1 } })
+    rmSync(blobPath(store, index.folders![0].blob!))
+    const bad = await test()
+    expect(bad.problems).toEqual(['2 client-folder files are missing from the documents folder beside the backup.', '1 client-folder file is damaged.'])
+    expect(bad.summary).toBe(`The database restores (2 clients), but: ${bad.problems.join(' ')}`)
+    // A backup that holds none says nothing of them.
+    said.length = 0
+    const without = await test((await backUp(p, store, undefined, undefined, new Date('2026-12-28T09:00:00Z'))).path)
+    expect(without.summary).toMatch(/ all 0 stored documents were read back and match\.$/)
+    expect(said.at(-1)).toBe('documents 0/0')
+    expect((await test((await backUp(p, store, madePlace({ [LETTER]: 'x' }).source(), undefined, new Date('2026-12-29T09:00:00Z'))).path)).summary).toMatch(/ So does the 1 client-folder file\.$/)
+  })
+
+  it('takes one that decrypts to something else for damaged, and reads a shared content once', async () => {
+    const { store, index } = await lost({ [LETTER]: 'the letter', [RETURN]: 'the return', [COPY]: 'the letter' })
+    const [letter, taxReturn, copy] = index.folders!
+    writeFileSync(blobPath(store, taxReturn.blob!), readFileSync(blobPath(store, letter.blob!)))
+    expect(await checkFolderEntries(keys, store, [letter, taxReturn, copy, { rel: 'never read', missing: 'unreadable' }])).toEqual({ expected: 3, checked: 2, notInFolder: 0, damaged: 1 })
+    expect(await checkFolderEntries(keys, store, undefined)).toEqual({ expected: 0, checked: 0, notInFolder: 0, damaged: 0 })
+  })
+
+  it('are put back with their content, each named by its place, its size and its date', async () => {
+    const { store, index, place } = await lost({ [LETTER]: 'the letter', [RETURN]: 'the return' })
+    const asked: FileToPutBack[] = []
+    const real = (await readyAt(place)).puttingBack()
+    const said: string[] = []
+    const source = await readyAt(place, { puttingBack: () => (file, write) => (asked.push(file), real(file, write)) })
+    expect(await restoreClientFolders(keys, store, [...index.folders!, { rel: 'never read', missing: 'unreadable' }], source, (n, of) => void said.push(`${n}/${of}`))).toEqual({ ...none, expected: 2, putBack: 2 })
+    expect([LETTER, RETURN].map((rel) => readFileSync(join(place.root, rel), 'utf8'))).toEqual(['the letter', 'the return'])
+    const [first] = index.folders!
+    expect(first.modified).toMatch(/^\d{4}-\d\d-\d\dT[\d:.]+Z$/)
+    expect(asked[0]).toEqual({ rel: LETTER, size: 10, sha256: createHash('sha256').update('the letter').digest('hex'), modifiedAt: first.modified })
+    expect(said).toEqual(['0/2', '1/2', '2/2'])
+    // Again: they are all there.
+    expect(await restoreClientFolders(keys, store, index.folders, await readyAt(place))).toEqual({ ...none, expected: 2, alreadyThere: 2 })
+    expect(await restoreClientFolders(keys, store, undefined, await readyAt(place))).toEqual(none)
+    // One listed with no date is put back with none.
+    const { modified, ...undated } = first
+    expect(modified).toBeDefined()
+    asked.length = 0
+    await restoreClientFolders(keys, store, [undated], source)
+    expect(asked[0].modifiedAt).toBeNull()
+  })
+
+  it('count what the backup folder can’t give, and write nothing of it', async () => {
+    const { store, index, place } = await lost({ [LETTER]: 'the letter', [RETURN]: 'the return', [COPY]: 'one more' })
+    rmSync(blobPath(store, index.folders![0].blob!))
+    writeFileSync(blobPath(store, index.folders![1].blob!), readFileSync(blobPath(store, index.folders![2].blob!)))
+    expect(await restoreClientFolders(keys, store, index.folders, await readyAt(place))).toEqual({ ...none, expected: 3, putBack: 1, notInFolder: 1, damaged: 1 })
+    expect(filesUnder(place.root)).toEqual([COPY])
+  })
+
+  it('count each thing that can become of a file, and one the disk refuses, and carry on', async () => {
+    const files = Object.fromEntries(Array.from({ length: 6 }, (_unused, n) => [`CL0001/${n}.txt`, String(n)]))
+    const { store, index, place } = await lost(files)
+    const outcomes: Array<PutBackOutcome | Error> = ['put', 'numbered', 'already', 'refused', Object.assign(new Error('made up'), { code: 'EACCES' }), 'put']
+    const puttingBack = () => async () => {
+      const next = outcomes.shift()!
+      if (next instanceof Error) throw next
+      return next
+    }
+    expect(await restoreClientFolders(keys, store, index.folders, await readyAt(place, { puttingBack }))).toEqual({ ...none, expected: 6, putBack: 3, numbered: 1, alreadyThere: 1, refused: 2 })
+  })
+
+  it.each([
+    ['ENOSPC', true, 'full'],
+    ['EDQUOT', true, 'full'],
+    ['EIO', false, 'gone']
+  ])('stop, and say why, at %s', async (code, still, stopped) => {
+    const { store, index, place } = await lost({ [LETTER]: 'a', [RETURN]: 'b', [COPY]: 'c' })
+    let tried = 0
+    const puttingBack = () => async () => {
+      if (++tried === 2) throw Object.assign(new Error('made up'), { code })
+      return 'put' as const
+    }
+    expect(await restoreClientFolders(keys, store, index.folders, await readyAt(place, { puttingBack, reachable: async () => still }))).toEqual({ ...none, expected: 3, putBack: 1, stopped })
+    expect(tried).toBe(2)
+  })
+
+  it('tell a drive that fills up as a file is written from a file that is damaged', async () => {
+    const { store, index, place } = await lost({ [LETTER]: 'the letter', [RETURN]: 'the return' })
+    drive.fullOnWrite = true
+    expect(await restoreClientFolders(keys, store, index.folders, await readyAt(place))).toEqual({ ...none, expected: 2, stopped: 'full' })
   })
 })
