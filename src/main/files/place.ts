@@ -55,14 +55,16 @@ import type { BigIntStats } from 'node:fs'
 import { link, lstat, mkdir, readdir, realpath, rename, unlink } from 'node:fs/promises'
 import { basename, extname, join } from 'node:path'
 import type { Db } from '../db/connection'
-import { conflict, invalid } from '../ipc/errors'
+import { nowIso } from '../db/sql'
+import { conflict, invalid, notFound } from '../ipc/errors'
 import { isInside, safeFileName } from '../records/comms/documents'
 import { isTransientLock } from '../system/atomic-write'
 import { fileIdOf } from './file-id'
-import { folderOfClient, type ClientFolder } from './folders'
+import { ENQUIRY_SUB_FOLDERS, enquiryFolder, type EnquiryFolder } from './enquiry-folders'
+import { folderOfClient, folderPath, makeOne, type ClientFolder, type PlacedFolder } from './folders'
 import type { FileFacts } from './index-store'
 import { codeOf, MARKER_FILE, REACH_LIMIT_MS, within } from './location'
-import { foldName, SUB_FOLDERS } from './names'
+import { ENQUIRIES_FOLDER, foldName, SUB_FOLDERS } from './names'
 import { isPassedOver, isShortcut, modifiedInstant } from './walk'
 
 /** The place can't be read just now: a drive unplugged, a share that is down. */
@@ -73,6 +75,10 @@ export const FOLDER_NOT_MADE = 'This client’s folder hasn’t been made yet. M
 export const FOLDER_MISSING = 'This client’s folder is missing from the client folders. Make the folder again first.'
 /** Something that is not a folder has the folder's name. */
 export const FOLDER_IN_THE_WAY = 'A file or a link has the name of this client’s folder in the client folders, so its files can’t be reached. Move it or rename it, then try again.'
+/** Something that is not a folder has the name of an enquiry's folder, or of `Enquiries` itself. */
+export const ENQUIRY_IN_THE_WAY = 'A file or a link has the name of this enquiry’s folder, or of the Enquiries folder, so its files can’t be reached. Move it or rename it, then try again.'
+/** An enquiry's folder couldn't be made. */
+export const ENQUIRY_NOT_MADE = 'The enquiry’s folder couldn’t be made. Check that this Windows or Mac account can save into the client folders and that the drive has room, then try again.'
 /** The request named something that can't be a sub-folder. */
 export const NOT_A_SUB_FOLDER = 'Choose one of the client’s sub-folders.'
 /** The request named a sub-folder the client's folder doesn't have. */
@@ -103,12 +109,12 @@ export interface PlaceDeps {
 /** What the steps that need no place take. */
 export type StepDeps = Pick<PlaceDeps, 'limitMs' | 'steps'>
 
-/** A client's folder on this PC's disk. */
-export interface FolderOnDisk {
-  folder: ClientFolder
+/** A folder on this PC's disk: a client's, unless it says otherwise. */
+export interface FolderOnDisk<F extends PlacedFolder = ClientFolder> {
+  folder: F
   /** The place's real path. */
   root: string
-  /** The folder's own path: straight under the place, and a real folder. */
+  /** The folder's own path: straight under the place, or under `Enquiries` in it for an enquiry's; and a real folder. */
   dir: string
 }
 
@@ -186,7 +192,7 @@ export async function folderOnDisk(db: Db, clientId: number, deps: PlaceDeps): P
   } catch {
     throw conflict(NOT_REACHED)
   }
-  const dir = join(root, folder.folderName)
+  const dir = folderPath(root, folder)
   // One part of a path, inside the place: the table's own rule, held again here before the disk is asked.
   if (basename(dir) !== folder.folderName || !isInside(root, dir)) throw conflict(FOLDER_MISSING)
   const what = await whatIs(dir, limitMs)
@@ -194,6 +200,43 @@ export async function folderOnDisk(db: Db, clientId: number, deps: PlaceDeps): P
   // Not found: the folder went since the last scan, unless it is the place that went.
   if (what !== 'folder') throw conflict(what === 'nothing' && (await placeAnswers(root, limitMs)) ? FOLDER_MISSING : NOT_REACHED)
   return { folder, root, dir }
+}
+
+/**
+ * An enquiry's folder on this PC's disk (block 11C). Unlike a client's, it is
+ * made here when it isn't there, whether it never was or has gone: an enquiry
+ * is new, and nobody has to be asked. Nothing is ever made through a link, or
+ * in the place of a file. Refused in words when it can't be reached or made.
+ */
+export async function enquiryFolderOnDisk(db: Db, folderId: number, deps: PlaceDeps, now: Date): Promise<FolderOnDisk<EnquiryFolder>> {
+  const limitMs = limitOf(deps)
+  const folder = enquiryFolder(db, folderId)
+  if (!folder) throw notFound('That enquiry no longer has a folder.')
+  let root: string
+  try {
+    root = await within(limitMs, () => realpath(deps.root))
+  } catch {
+    throw conflict(NOT_REACHED)
+  }
+  const make = (path: string): Promise<unknown> => stepsOf(deps).mkdir(path)
+  /** Makes one that isn't there, straight under a folder that is; true when this is what made it. */
+  const have = async (parent: string, name: string, subFolders: ReadonlyArray<{ name: string }>): Promise<boolean> => {
+    const what = await whatIs(join(parent, name), limitMs)
+    if (what === 'folder') return false
+    if (what === 'other') throw conflict(ENQUIRY_IN_THE_WAY)
+    if (what === 'unanswered' || !(await placeAnswers(root, limitMs))) throw conflict(NOT_REACHED)
+    const made = await makeOne(parent, name, limitMs, make, subFolders)
+    if (made.is === 'in_the_way') throw conflict(ENQUIRY_IN_THE_WAY)
+    if (made.is === 'refused') throw conflict(ENQUIRY_NOT_MADE)
+    return made.is === 'made'
+  }
+  await have(root, ENQUIRIES_FOLDER, [])
+  const made = await have(join(root, ENQUIRIES_FOLDER), folder.folderName, ENQUIRY_SUB_FOLDERS)
+  if (made || folder.madeAt === null || folder.missingSince !== null) {
+    const at = nowIso(now)
+    db.prepare('UPDATE file_folders SET made_at = COALESCE(made_at, ?), seen_at = ?, missing_since = NULL, updated_at = ? WHERE id = ?').run(at, at, at, folder.id)
+  }
+  return { folder: { ...folder, madeAt: folder.madeAt ?? nowIso(now), missingSince: null }, root, dir: folderPath(root, folder) }
 }
 
 /**
