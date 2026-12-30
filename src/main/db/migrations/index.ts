@@ -19,6 +19,7 @@ import { insightsMigrations } from './1100_insights'
 import { analyticsMigrations } from './1150_analytics'
 import { integrationsMigrations } from './1200_integrations'
 import { filesMigrations } from './1300_files'
+import { intakeMigrations } from './1400_intake'
 
 export interface MigrationGroup {
   domain: string
@@ -43,7 +44,8 @@ export const MIGRATION_GROUPS: readonly MigrationGroup[] = [
   { domain: 'insights', from: 1100, to: 1149, migrations: insightsMigrations },
   { domain: 'analytics', from: 1150, to: 1199, migrations: analyticsMigrations },
   { domain: 'integrations', from: 1200, to: 1299, migrations: integrationsMigrations },
-  { domain: 'files', from: 1300, to: 1399, migrations: filesMigrations }
+  { domain: 'files', from: 1300, to: 1399, migrations: filesMigrations },
+  { domain: 'intake', from: 1400, to: 1499, migrations: intakeMigrations }
 ]
 
 /** Every migration, in the order they apply. */

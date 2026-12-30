@@ -941,6 +941,85 @@ export const SCHEMA: readonly TableDescription[] = [
     ]
   },
   {
+    name: 'enquiries',
+    strict: true,
+    withoutRowid: false,
+    columns: [
+      { name: 'id', type: 'INTEGER', notNull: false, default: null, primaryKey: 1 },
+      { name: 'name', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'type', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'contact_name', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'email', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'phone', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'company_number', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'source', type: 'TEXT', notNull: true, default: "'other'", primaryKey: 0 },
+      { name: 'source_detail', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'wants', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'status', type: 'TEXT', notNull: true, default: "'new'", primaryKey: 0 },
+      { name: 'lost_reason', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'lost_note', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'lost_on', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'erase_on', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'owner_id', type: 'INTEGER', notNull: false, default: null, primaryKey: 0 },
+      { name: 'folder_id', type: 'INTEGER', notNull: false, default: null, primaryKey: 0 },
+      { name: 'client_id', type: 'INTEGER', notNull: false, default: null, primaryKey: 0 },
+      { name: 'won_at', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'created_at', type: 'TEXT', notNull: true, default: "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", primaryKey: 0 },
+      { name: 'updated_at', type: 'TEXT', notNull: true, default: "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", primaryKey: 0 },
+      { name: 'created_by', type: 'INTEGER', notNull: false, default: null, primaryKey: 0 },
+      { name: 'updated_by', type: 'INTEGER', notNull: false, default: null, primaryKey: 0 }
+    ],
+    foreignKeys: [
+      { columns: ['owner_id'], table: 'users', references: ['id'], onUpdate: 'NO ACTION', onDelete: 'NO ACTION' },
+      { columns: ['folder_id'], table: 'file_folders', references: ['id'], onUpdate: 'NO ACTION', onDelete: 'SET NULL' },
+      { columns: ['client_id'], table: 'clients', references: ['id'], onUpdate: 'NO ACTION', onDelete: 'CASCADE' },
+      { columns: ['created_by'], table: 'users', references: ['id'], onUpdate: 'NO ACTION', onDelete: 'SET NULL' },
+      { columns: ['updated_by'], table: 'users', references: ['id'], onUpdate: 'NO ACTION', onDelete: 'SET NULL' }
+    ],
+    indexes: [
+      { name: 'enquiries_client', unique: true, origin: 'index', columns: ['client_id'], partial: true, sql: 'CREATE UNIQUE INDEX enquiries_client ON enquiries(client_id) WHERE client_id IS NOT NULL' },
+      { name: 'enquiries_created_by', unique: false, origin: 'index', columns: ['created_by'], partial: true, sql: 'CREATE INDEX enquiries_created_by ON enquiries(created_by) WHERE created_by IS NOT NULL' },
+      { name: 'enquiries_erase', unique: false, origin: 'index', columns: ['erase_on'], partial: true, sql: 'CREATE INDEX enquiries_erase ON enquiries(erase_on) WHERE erase_on IS NOT NULL' },
+      { name: 'enquiries_folder', unique: true, origin: 'index', columns: ['folder_id'], partial: true, sql: 'CREATE UNIQUE INDEX enquiries_folder ON enquiries(folder_id) WHERE folder_id IS NOT NULL' },
+      { name: 'enquiries_open', unique: false, origin: 'index', columns: ['status', 'updated_at'], partial: false, sql: 'CREATE INDEX enquiries_open ON enquiries(status, updated_at)' },
+      { name: 'enquiries_owner', unique: false, origin: 'index', columns: ['owner_id'], partial: true, sql: 'CREATE INDEX enquiries_owner ON enquiries(owner_id) WHERE owner_id IS NOT NULL' },
+      { name: 'enquiries_updated_by', unique: false, origin: 'index', columns: ['updated_by'], partial: true, sql: 'CREATE INDEX enquiries_updated_by ON enquiries(updated_by) WHERE updated_by IS NOT NULL' }
+    ]
+  },
+  {
+    name: 'enquiry_entries',
+    strict: true,
+    withoutRowid: false,
+    columns: [
+      { name: 'id', type: 'INTEGER', notNull: false, default: null, primaryKey: 1 },
+      { name: 'enquiry_id', type: 'INTEGER', notNull: true, default: null, primaryKey: 0 },
+      { name: 'kind', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'direction', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'subject', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'body', type: 'TEXT', notNull: true, default: "''", primaryKey: 0 },
+      { name: 'moved_to', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'happened_at', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'duration_minutes', type: 'INTEGER', notNull: false, default: null, primaryKey: 0 },
+      { name: 'author_id', type: 'INTEGER', notNull: false, default: null, primaryKey: 0 },
+      { name: 'created_at', type: 'TEXT', notNull: true, default: "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", primaryKey: 0 },
+      { name: 'updated_at', type: 'TEXT', notNull: true, default: "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", primaryKey: 0 },
+      { name: 'created_by', type: 'INTEGER', notNull: false, default: null, primaryKey: 0 },
+      { name: 'updated_by', type: 'INTEGER', notNull: false, default: null, primaryKey: 0 }
+    ],
+    foreignKeys: [
+      { columns: ['enquiry_id'], table: 'enquiries', references: ['id'], onUpdate: 'NO ACTION', onDelete: 'CASCADE' },
+      { columns: ['author_id'], table: 'users', references: ['id'], onUpdate: 'NO ACTION', onDelete: 'NO ACTION' },
+      { columns: ['created_by'], table: 'users', references: ['id'], onUpdate: 'NO ACTION', onDelete: 'SET NULL' },
+      { columns: ['updated_by'], table: 'users', references: ['id'], onUpdate: 'NO ACTION', onDelete: 'SET NULL' }
+    ],
+    indexes: [
+      { name: 'enquiry_entries_author', unique: false, origin: 'index', columns: ['author_id'], partial: true, sql: 'CREATE INDEX enquiry_entries_author ON enquiry_entries(author_id) WHERE author_id IS NOT NULL' },
+      { name: 'enquiry_entries_created_by', unique: false, origin: 'index', columns: ['created_by'], partial: true, sql: 'CREATE INDEX enquiry_entries_created_by ON enquiry_entries(created_by) WHERE created_by IS NOT NULL' },
+      { name: 'enquiry_entries_time', unique: false, origin: 'index', columns: ['enquiry_id', 'happened_at'], partial: false, sql: 'CREATE INDEX enquiry_entries_time ON enquiry_entries(enquiry_id, happened_at)' },
+      { name: 'enquiry_entries_updated_by', unique: false, origin: 'index', columns: ['updated_by'], partial: true, sql: 'CREATE INDEX enquiry_entries_updated_by ON enquiry_entries(updated_by) WHERE updated_by IS NOT NULL' }
+    ]
+  },
+  {
     name: 'file_folders',
     strict: true,
     withoutRowid: false,
@@ -3097,6 +3176,51 @@ export interface EmailTemplatesRow {
   updated_by: number | null
 }
 
+/** A row of `enquiries`. */
+export interface EnquiriesRow {
+  id: number
+  name: string
+  type: string | null
+  contact_name: string | null
+  email: string | null
+  phone: string | null
+  company_number: string | null
+  source: string
+  source_detail: string | null
+  wants: string | null
+  status: string
+  lost_reason: string | null
+  lost_note: string | null
+  lost_on: string | null
+  erase_on: string | null
+  owner_id: number | null
+  folder_id: number | null
+  client_id: number | null
+  won_at: string | null
+  created_at: string
+  updated_at: string
+  created_by: number | null
+  updated_by: number | null
+}
+
+/** A row of `enquiry_entries`. */
+export interface EnquiryEntriesRow {
+  id: number
+  enquiry_id: number
+  kind: string
+  direction: string | null
+  subject: string | null
+  body: string
+  moved_to: string | null
+  happened_at: string
+  duration_minutes: number | null
+  author_id: number | null
+  created_at: string
+  updated_at: string
+  created_by: number | null
+  updated_by: number | null
+}
+
 /** A row of `file_folders`. */
 export interface FileFoldersRow {
   id: number
@@ -4078,6 +4202,8 @@ export interface Tables {
   deadlines: DeadlinesRow
   documents: DocumentsRow
   email_templates: EmailTemplatesRow
+  enquiries: EnquiriesRow
+  enquiry_entries: EnquiryEntriesRow
   file_folders: FileFoldersRow
   file_scans: FileScansRow
   file_tags: FileTagsRow

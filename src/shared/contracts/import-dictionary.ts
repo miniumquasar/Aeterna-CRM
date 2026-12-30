@@ -174,6 +174,21 @@ export const DICTIONARY_TABLES: readonly TableSpec[] = [
     labels: { file_id: 'File', tag_id: 'Tag', created_at: 'Tagged', created_by: 'Tagged by' },
     description: 'Which file carries which tag. Removing a tag removes its rows here and never a file, and a file’s rows go with its record.'
   },
+  {
+    table: 'enquiries', label: 'Enquiries', domain: 'communications', grain: 'enquiry', browse: 'managers', orderBy: 'updated_at',
+    client: CLIENT,
+    labels: {
+      ...BY, contact_name: 'Contact', company_number: 'Company number', source: 'Came from', source_detail: 'Referred by, or more on where', wants: 'What they want',
+      lost_reason: 'Why it was lost', lost_note: 'Note on why', lost_on: 'Lost', erase_on: 'Erased on', owner_id: 'Owner', folder_id: 'Folder', client_id: 'Client it became', won_at: 'Became a client'
+    },
+    description: 'People and businesses who have asked about the practice’s services and are not clients: what they want, how far it has got and who owns it. A lost one is erased on its day.'
+  },
+  {
+    table: 'enquiry_entries', label: 'Enquiry timelines', domain: 'communications', grain: 'entry on an enquiry’s timeline', browse: 'managers', orderBy: 'happened_at',
+    client: { kind: 'via', column: 'enquiry_id', table: 'enquiries', key: 'id', clientColumn: 'client_id' },
+    labels: { ...BY, enquiry_id: 'Enquiry', moved_to: 'Moved to', happened_at: 'When', duration_minutes: 'Length (minutes)', author_id: 'Logged by' },
+    description: 'What has passed with each enquiry: messages, calls, meetings, notes and its steps. They become the client’s communications when it is converted.'
+  },
 
   // ── References and access ────────────────────────────────────────────────
   { table: 'client_identifiers', label: 'Further references', domain: 'references_access', grain: 'reference', browse: 'everyone', client: CLIENT, orderBy: 'kind', labels: { ...BY, note_verdict: 'Check' }, description: 'CIS, EORI, TRS, CGT property account, SDLT, charity and every other reference beyond the client record, each checked by its own rule.' },

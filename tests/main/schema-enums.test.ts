@@ -93,6 +93,7 @@ import { INVOICE_KINDS, INVOICE_STATUSES, RECEIPT_METHODS, TASK_PRIORITIES, TASK
 import { CLIENT_STATUSES } from '@shared/domain/client-status'
 import { CLIENT_FILE_SOURCES, CLIENT_FILE_STATES, FILE_FOLDER_KINDS, FILE_SCAN_CAUSES, FILE_TAG_COLOURS, FILE_TAG_KINDS } from '@shared/domain/files'
 import { DEADLINE_KINDS, HMRC_SUBMISSION_KINDS, ITSA_YEAR_STATUSES } from '@shared/domain/deadlines'
+import { ENQUIRY_ENTRY_KINDS, ENQUIRY_SOURCES, ENQUIRY_STATUSES, LOST_REASONS } from '@shared/domain/intake'
 import { AUTHORISATION_METHODS, AUTHORISATION_STATUSES, CONSENT_METHODS, LOGIN_KINDS, SECRET_FIELDS } from '@shared/domain/reference-types'
 import type { ReferenceVerdict } from '@shared/domain/references'
 import { ROLES } from '@shared/domain/roles'
@@ -141,6 +142,13 @@ const SHARED: Record<string, readonly string[]> = {
   'deadlines.status': DEADLINE_STATUSES,
   'documents.category': DOCUMENT_CATEGORIES,
   'email_templates.channel': TEMPLATE_CHANNELS,
+  'enquiries.lost_reason': LOST_REASONS,
+  'enquiries.source': ENQUIRY_SOURCES,
+  'enquiries.status': ENQUIRY_STATUSES,
+  'enquiries.type': CLIENT_TYPES,
+  'enquiry_entries.direction': COMM_DIRECTIONS,
+  'enquiry_entries.kind': ENQUIRY_ENTRY_KINDS,
+  'enquiry_entries.moved_to': ENQUIRY_STATUSES,
   'file_folders.kind': FILE_FOLDER_KINDS,
   'file_scans.cause': FILE_SCAN_CAUSES,
   'file_tags.colour': FILE_TAG_COLOURS,
