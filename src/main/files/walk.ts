@@ -58,8 +58,11 @@ export const MOST_FAILURES_IN_A_ROW = 10
 /** The most places kept in `unread`; past it the walk stops. */
 export const MOST_UNREAD = 1_000
 
+/** The ending of the app's own working files. */
+const UNFINISHED = '.partial'
+
 /** Endings of a file still being written: by the app (P11.35), by a program saving, or by a browser downloading. */
-const HALF_WRITTEN = ['.partial', '.tmp', '.crdownload', '.part', '.download']
+const HALF_WRITTEN = [UNFINISHED, '.tmp', '.crdownload', '.part', '.download']
 
 /** True for a name the index never holds: not a document, or not finished. Files and folders alike. */
 export function isPassedOver(name: string): boolean {
@@ -119,6 +122,8 @@ export interface WalkOptions {
   mostFiles?: number
   /** In place of MAX_DEPTH, for a walk that starts above a client's folder. */
   maxDepth?: number
+  /** Told of each file passed over whose name ends as the app's own working files' do, by its place as the disk spells it (leftovers.ts settles those). */
+  unfinished?: (diskPath: string) => void
   /** Stand-ins for the two reads, for tests of what a disk here can't be made to do. */
   readdir?: (path: string) => Promise<Listed[]>
   lstat?: (path: string) => Promise<WalkStat>
@@ -170,7 +175,10 @@ export async function* walkFolder(dir: string, options: WalkOptions = {}): Async
     for (const entry of [...entries].sort(byName)) {
       if (report.stopped) return
       const name = entry.name
-      if (isPassedOver(name)) continue
+      if (isPassedOver(name)) {
+        if (name.endsWith(UNFINISHED)) options.unfinished?.(diskPath ? `${diskPath}/${name}` : name)
+        continue
+      }
       const nfc = name.normalize('NFC')
       if (name.includes('\\') || taken.has(nfc)) {
         report.notIndexable++
