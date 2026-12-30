@@ -652,6 +652,8 @@ export interface FilesContract {
   'enquiryFiles.add': ChannelSpec<{ enquiryId: number; subFolder?: string | null }, EnquiryFilesAdded>
   /** Files what the clipboard holds: one file, or a picture. */
   'enquiryFiles.paste': ChannelSpec<{ enquiryId: number; subFolder?: string | null }, EnquiryFilesAdded>
+  /** Files dropped on the enquiry's screen. The bridge alone sends it, with the paths it read from the files (BRIDGE_ONLY, src/shared/ipc/bridge.ts). */
+  'enquiryFiles.addDropped': ChannelSpec<{ enquiryId: number; subFolder?: string | null; paths: string[] }, EnquiryFilesAdded>
   /** Opens a file in its own program, or shows it in its folder when its type is not one the app opens. */
   'enquiryFiles.open': ChannelSpec<{ id: number }, OpenFileResult>
   'enquiryFiles.show': ChannelSpec<{ id: number }, void>
@@ -686,6 +688,7 @@ export const filesChannels = {
   'enquiryFiles.list': { kind: 'read' },
   'enquiryFiles.add': { kind: 'write' },
   'enquiryFiles.paste': { kind: 'write' },
+  'enquiryFiles.addDropped': { kind: 'write' },
   'enquiryFiles.open': { kind: 'read' },
   'enquiryFiles.show': { kind: 'read' },
   'enquiryFiles.openFolder': { kind: 'read' }

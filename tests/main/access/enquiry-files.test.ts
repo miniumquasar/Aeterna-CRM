@@ -106,6 +106,10 @@ proveClientScoping({
     },
     shows: 'refused'
   },
+  'enquiryFiles.addDropped': {
+    arrange: async (kit) => ({ enquiryId: (await enquiryWithFile(kit)).enquiryId, paths: [chooses('Dropped.pdf')] }),
+    shows: 'refused'
+  },
   'enquiryFiles.open': {
     arrange: async (kit) => {
       fakePlatform()
@@ -155,6 +159,16 @@ describe('the channels for an enquiry’s files', () => {
     expect((await kit.ipc.ok('enquiryFiles.list', { enquiryId })).files.map((f) => f.fileName)).toEqual(['Letter.pdf', 'P60 2026.pdf'])
     fakePlatform().chosen = null
     expect(await kit.ipc.ok('enquiryFiles.add', { enquiryId })).toEqual({ added: [], skipped: [], cancelled: true })
+  })
+
+  it('take a dropped file by the whole path the bridge read, and nothing less', async () => {
+    registerAllForTest()
+    const kit = scopeKit()
+    const { enquiryId } = await enquiryWithFile(kit)
+    kit.signInAs('staff')
+    const path = chooses('Dropped.pdf')
+    expect(await kit.ipc.ok('enquiryFiles.addDropped', { enquiryId, paths: [path, path] })).toMatchObject({ added: [{ fileName: 'Dropped.pdf', subFolder: 'General' }], skipped: [] })
+    for (const paths of [[], ['Dropped.pdf'], 'x']) expect(await kit.ipc.call('enquiryFiles.addDropped', { enquiryId, paths } as never)).toMatchObject({ ok: false, error: { code: 'invalid', field: 'paths' } })
   })
 
   it('list the files and say where the place stands when it can’t be reached, and refuse to add before anything is chosen', async () => {

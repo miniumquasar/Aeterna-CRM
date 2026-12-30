@@ -687,6 +687,11 @@ export function registerFilesHandlers(): void {
   })
 
   handle('enquiryFiles.paste', async (req, ctx): Promise<EnquiryFilesAdded> => addFromClipboard(await settledEnquiryAdd(req, ctx, ONLY_THE_CLIPBOARD), ctx.now()))
+  handle('enquiryFiles.addDropped', async (req, ctx): Promise<EnquiryFilesAdded> => {
+    enquiryCaller(ctx)
+    const paths = droppedPaths(record(req).paths)
+    return (await settledEnquiryAdd(req, ctx, null))(paths)
+  })
   handle('enquiryFiles.open', (req, ctx) => openEnquiryFile(ctx.db, enquiryCaller(ctx), req, openDeps(ctx.db), ctx.now()))
   handle('enquiryFiles.show', (req, ctx) => showEnquiryFile(ctx.db, enquiryCaller(ctx), req, openDeps(ctx.db), ctx.now()))
   handle('enquiryFiles.openFolder', (req, ctx) => openEnquiryFolder(ctx.db, enquiryCaller(ctx), req, openDeps(ctx.db), ctx.now()))
