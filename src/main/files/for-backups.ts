@@ -31,6 +31,12 @@ function sealedIn(db: Db, folderName: string, sha256: string): boolean {
   return names.some((name) => foldName(name) === foldName(folderName))
 }
 
+/** True when an enquiry that is still one has the folder of this name. One that was erased, or is a client now, has not. */
+function enquiryHas(db: Db, folderName: string): boolean {
+  const names = db.prepare("SELECT folder_name FROM file_folders WHERE kind = 'enquiry'").pluck().all() as string[]
+  return names.some((name) => foldName(name) === foldName(folderName))
+}
+
 /** Where the client folders are for a backup, and what is in them. A place this PC can't use for now is one that can't be reached. */
 export async function clientFoldersForBackup(db: Db, paths: Pick<DataPaths, 'pcFolder'>, walk: WalkOptions = {}): Promise<ClientFoldersSource> {
   const where = await locationState(db, paths)
@@ -41,7 +47,8 @@ export async function clientFoldersForBackup(db: Db, paths: Pick<DataPaths, 'pcF
     state: 'ready',
     root,
     async list() {
-      const { files, report } = await filesUnder(root, { mostFiles: MOST_BACKED_UP, maxDepth: MAX_DEPTH + 1, ...walk })
+      // An enquiry's folder lies one level further down than a client's, and its files are as deep in it.
+      const { files, report } = await filesUnder(root, { mostFiles: MOST_BACKED_UP, maxDepth: MAX_DEPTH + 2, ...walk })
       // Stopped by one failure after another, or the place itself couldn't be read: it has gone.
       if (report.stopped === 'failures' || report.unread.includes('')) return null
       const notListed = report.unread.length + report.notIndexable + report.tooDeep + (report.stopped === 'too_many' ? 1 : 0)
@@ -51,6 +58,6 @@ export async function clientFoldersForBackup(db: Db, paths: Pick<DataPaths, 'pcF
       const marker = await readMarker(root)
       return marker.state === 'ok' && marker.id === id
     },
-    puttingBack: () => puttingBack(root, { isSealed: (folderName, sha256) => sealedIn(db, folderName, sha256) })
+    puttingBack: () => puttingBack(root, { isSealed: (folderName, sha256) => sealedIn(db, folderName, sha256), isEnquiry: (folderName) => enquiryHas(db, folderName) })
   }
 }
