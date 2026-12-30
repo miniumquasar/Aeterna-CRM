@@ -97,8 +97,11 @@ export interface ApiEvents {
   // ── end integrations ──────────────────────────────────────────────────────
 
   // ── files ─────────────────────────────────────────────────────────────────
-  /** A scan or an action changed the records of files in these clients' folders (null: more than 50 clients): a screen showing a client's files re-reads (08 §5.2). */
-  'files.changed': { clientIds: number[] | null; at: string }
+  /**
+   * A scan or an action changed the records of files in these clients' folders (null: more than 50 clients): a screen showing a client's files
+   * re-reads (08 §5.2). `enquiries` is there when files in enquiries' folders changed (block 11C): an enquiry's screen re-reads.
+   */
+  'files.changed': { clientIds: number[] | null; enquiries?: boolean; at: string }
   // ── end files ─────────────────────────────────────────────────────────────
 
   // ── intake ────────────────────────────────────────────────────────────────
