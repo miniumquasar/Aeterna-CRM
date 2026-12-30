@@ -18,11 +18,18 @@ import type { ClientFoldersSource } from '../backup/client-folders'
 import type { DataPaths } from '../app/paths'
 import type { Db } from '../db/connection'
 import { locationState, readMarker } from './location'
+import { foldName } from './names'
 import { puttingBack } from './put-back'
 import { filesUnder, MAX_DEPTH, type WalkOptions } from './walk'
 
 /** The most files one backup lists: a limit for the app's memory, far past any practice's client folders. */
 export const MOST_BACKED_UP = 1_000_000
+
+/** True when a client whose folder has this name has a file of this content that is sealed now: a backup made before the sealing holds it as the plain file it was. */
+function sealedIn(db: Db, folderName: string, sha256: string): boolean {
+  const names = db.prepare("SELECT ff.folder_name FROM client_files f JOIN file_folders ff ON ff.id = f.folder_id WHERE f.state = 'sealed' AND f.sha256 = ?").pluck().all(sha256) as string[]
+  return names.some((name) => foldName(name) === foldName(folderName))
+}
 
 /** Where the client folders are for a backup, and what is in them. A place this PC can't use for now is one that can't be reached. */
 export async function clientFoldersForBackup(db: Db, paths: Pick<DataPaths, 'pcFolder'>, walk: WalkOptions = {}): Promise<ClientFoldersSource> {
@@ -44,6 +51,6 @@ export async function clientFoldersForBackup(db: Db, paths: Pick<DataPaths, 'pcF
       const marker = await readMarker(root)
       return marker.state === 'ok' && marker.id === id
     },
-    puttingBack: () => puttingBack(root)
+    puttingBack: () => puttingBack(root, { isSealed: (folderName, sha256) => sealedIn(db, folderName, sha256) })
   }
 }

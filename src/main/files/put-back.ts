@@ -9,6 +9,8 @@
  *     gets a number ('Return (2).pdf'). One put back that way before is
  *     found again by its content, so putting a backup back twice adds
  *     nothing;
+ *   - a file its client has had sealed since the backup was made is there
+ *     already, encrypted: no plain copy of it is written again;
  *   - nothing is ever overwritten, moved or deleted;
  *   - the folders on the way are made when they aren't there. A file or a
  *     link with a folder's name is never followed or replaced: what would
@@ -37,6 +39,8 @@ import { isPassedOver } from './walk'
 export interface PutBackDeps extends StepDeps {
   /** Whether names must be ones Windows can hold; this PC's own answer unless a test says otherwise. */
   windows?: boolean
+  /** Whether a client's folder, by its name, has a file of this content that is now sealed; none is, unless this says so. */
+  isSealed?: (folderName: string, sha256: string) => boolean
 }
 
 /** A folder of the place: its path, and what it holds, by name folded. */
@@ -120,6 +124,7 @@ export function puttingBack(root: string, deps: PutBackDeps = {}): PutFileBack {
   return async (file, write) => {
     const parts = partsOf(file.rel, windows)
     if (!parts) return 'refused'
+    if (deps.isSealed?.(parts[0], file.sha256)) return 'already'
     const folder = await folderAt(parts.slice(0, -1))
     if (!folder) return 'refused'
     const own = parts[parts.length - 1]
