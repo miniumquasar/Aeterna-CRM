@@ -3,6 +3,7 @@
  * records in Go to… fills its own provider (pre-wired here):
  *
  *   clients      screens/clients/searchProvider.ts     clients, codes, company numbers, other names
+ *   enquiries    screens/enquiries/searchProvider.ts   people who have asked and aren't clients, while enquiries are switched on
  *   references   screens/practice/searchProvider.ts    whose reference is this?
  *   compliance   screens/compliance/searchProvider.ts  deadlines
  *   work         screens/work/searchProvider.ts        tasks and invoices
@@ -14,6 +15,7 @@ import type { FilesAndMessagesSwitches } from '@shared/files-and-messages'
 import { currentSwitches } from '../lib/switches'
 import { clientsSearchProvider } from '../screens/clients/searchProvider'
 import { complianceSearchProvider } from '../screens/compliance/searchProvider'
+import { enquiriesSearchProvider } from '../screens/enquiries/searchProvider'
 import { filesSearchProvider } from '../screens/files/searchProvider'
 import { referencesSearchProvider } from '../screens/practice/searchProvider'
 import { workSearchProvider } from '../screens/work/searchProvider'
@@ -93,11 +95,20 @@ export const routesSearchProvider: SearchProvider = {
 
 /**
  * The providers for a copy's switches, asked in this order; results show in
- * this order. The files provider is there only while client folders are
- * switched on (block 11B): with them off, Go to… is as it always was.
+ * this order. The enquiries' and the files' are there only while their
+ * switches are on (blocks 11C and 11B): with them off, Go to… is as it always
+ * was.
  */
 export function searchProvidersFor(switches: FilesAndMessagesSwitches): readonly SearchProvider[] {
-  return [clientsSearchProvider, referencesSearchProvider, complianceSearchProvider, workSearchProvider, ...(switches.clientFolders ? [filesSearchProvider] : []), routesSearchProvider]
+  return [
+    clientsSearchProvider,
+    ...(switches.enquiries ? [enquiriesSearchProvider] : []),
+    referencesSearchProvider,
+    complianceSearchProvider,
+    workSearchProvider,
+    ...(switches.clientFolders ? [filesSearchProvider] : []),
+    routesSearchProvider
+  ]
 }
 
 /** The providers this copy asks. */

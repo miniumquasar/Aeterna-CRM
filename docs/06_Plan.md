@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** the integration branch `claude/aeterna-crm-build` at `22f8db1`; the app's code is as at `523b42e` · **Last recorded pass:** 390, on `22f8db1` (the full check of `feat/enquiry-convert`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `feat/enquiries-screen`, from the integration branch at `31454e9`; the app's code is as at `a8d9e98` · **Last recorded pass:** 390, on `22f8db1` (the full check of `feat/enquiry-convert`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
@@ -45,8 +45,8 @@
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 139 of 139 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 331 of 339 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A, 9B and 9D now (OD-113), 9G, the Mac app, now (OD-132), the later blocks when the owner says yes; *(13 Dec 2026, OD-144)* 9G's P9.61 to P9.68c were built and ticked on `chore/merge-9g`, which never merges here; 9G's Close, P9.69 and every later Mac task are done in Aeterna-CRM-MAC. *(pass 365, F1)* Was: "9G and every later Mac task are built in Aeterna-CRM-MAC" | 73 of 101 done |
-| 11 | Client files, messages and onboarding (the owner's approval of 25 Dec 2026, OD-146; `08_Client_Files_Messages_Onboarding.md`): block 11A, clear the way; then client folders and tags (11B, filed 25 Dec 2026 by P11.6), enquiries and the review list (11C), email in and out (11D), group reminders by email (11E), the WhatsApp link after its trial (11F), onboarding (11G), proposals and letters (11H) and Microsoft 365 mailboxes (11I), each block filed by its own design task | 245 of 326 done |
-| **All** | | **1841 of 1961 done** |
+| 11 | Client files, messages and onboarding (the owner's approval of 25 Dec 2026, OD-146; `08_Client_Files_Messages_Onboarding.md`): block 11A, clear the way; then client folders and tags (11B, filed 25 Dec 2026 by P11.6), enquiries and the review list (11C), email in and out (11D), group reminders by email (11E), the WhatsApp link after its trial (11F), onboarding (11G), proposals and letters (11H) and Microsoft 365 mailboxes (11I), each block filed by its own design task | 274 of 326 done |
+| **All** | | **1870 of 1961 done** |
 | Build order | The owner's actions A1–A26 and the stage steps S2.1–S7.3 and S11.1 (*Build order*). *(25 Dec 2026, OD-146)* Was: "A1–A20", 16 of 44. *(25 Dec 2026, P11.6)* Was: "A1–A25 and the stage steps S2.1–S7.3", 16 of 49. *(28 Dec 2026, A25)* Was: 16 of 51 | 17 of 51 done |
 
 ---
@@ -277,7 +277,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 521 (516 done) | Stage 5 done | S6.5 |
 | **7. Income Tax live** | HMRC's approval after SDST's answer, the production scope, a release and a reconnect; shadow mode and the pilot | 2 | SDST confirms (A4 a) | S7.3 |
 | **8. Later** | 07's C12: Income Tax filing, the Assist APIs, the Self Assessment account, each after its own design pass (parked list) | — | HMRC availability; owner decisions | — |
-| **11. Phase 11: client files, messages and onboarding** | The owner's approval of 25 Dec 2026 (OD-146; `08_Client_Files_Messages_Onboarding.md`). Block 11A clears the way: the decisions, the unzipper override (OD-134 as changed), what else the audits report, the plan tools, the Close of `fix/key-and-temp-store` and block 11B's design. Then blocks 11B to 11I in 08 §11's order, each filed by its own design task and switched on by its own task. *(25 Dec 2026, P11.6)* Block 11B, client folders and tags, is filed: P11.7 to P11.72, on twelve branches | 326 (245 done) | Now (the owner's approval of 25 Dec 2026, OD-146) | Each block's switch-on task and its Installer pass (A21 to A26). For block 11B: P11.71, after A21 and A26 |
+| **11. Phase 11: client files, messages and onboarding** | The owner's approval of 25 Dec 2026 (OD-146; `08_Client_Files_Messages_Onboarding.md`). Block 11A clears the way: the decisions, the unzipper override (OD-134 as changed), what else the audits report, the plan tools, the Close of `fix/key-and-temp-store` and block 11B's design. Then blocks 11B to 11I in 08 §11's order, each filed by its own design task and switched on by its own task. *(25 Dec 2026, P11.6)* Block 11B, client folders and tags, is filed: P11.7 to P11.72, on twelve branches | 326 (274 done) | Now (the owner's approval of 25 Dec 2026, OD-146) | Each block's switch-on task and its Installer pass (A21 to A26). For block 11B: P11.71, after A21 and A26 |
 
 ### The order in full
 
@@ -20648,7 +20648,7 @@ What every task of the block keeps to:
   - Commit: `fix(intake): never take the folder of an enquiry that has just been opened again`
   - Note: `523b42e`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.126 Say how long a lost enquiry is kept, with the enquiry
+- [x] P11.126 Say how long a lost enquiry is kept, with the enquiry — c7fb70a
   - Why: The screen says the day before the mark is made, and only the main process reads the setting.
   - Files: `src/main/intake/enquiries.ts`, `src/shared/contracts/intake.ts`, `tests/main/intake/enquiries.test.ts`
   - Depends on: P11.125a
@@ -20656,8 +20656,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/main/intake`
   - Branch: `feat/enquiries-screen`
   - Commit: `feat(intake): say how long a lost enquiry is kept`
+  - Note: `c7fb70a`. `src/main/intake/enquiries.ts`, `src/shared/contracts/intake.ts`, `tests/main/intake/enquiries.test.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.127 Give the enquiry screens their shared pieces
+- [x] P11.127 Give the enquiry screens their shared pieces — 68a6e9c
   - Why: Rules in one place: the status badge, the words for the day of erasing, the lists that are read again.
   - Files: `src/renderer/src/screens/enquiries/enquiriesKit.tsx` (new), `tests/renderer/enquiries/kit.tsx` (new), `tests/renderer/enquiries/enquiries-kit.test.tsx` (new)
   - Depends on: P11.126
@@ -20665,8 +20666,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/renderer/enquiries`
   - Branch: `feat/enquiries-screen`
   - Commit: `feat(intake): give the enquiry screens their shared pieces`
+  - Note: `68a6e9c`. `src/renderer/src/screens/enquiries/enquiriesKit.tsx`, `tests/renderer/enquiries/enquiries-kit.test.tsx`, `tests/renderer/enquiries/kit.tsx`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.128 Draw the enquiry’s screen
+- [x] P11.128 Draw the enquiry’s screen — 8752d99
   - Why: US-ENQ-03; `02_AppFlow.md` §11.27.
   - Files: `src/renderer/src/screens/enquiries/EnquiryScreen.tsx` (new), `src/renderer/src/screens/enquiries/useEnquiryScreen.ts` (new), `src/renderer/src/screens/enquiries/EnquiryScreenView.tsx` (new)
   - Depends on: P11.127
@@ -20674,8 +20676,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/renderer`
   - Branch: `feat/enquiries-screen`
   - Commit: `feat(intake): draw the enquiry's screen`
+  - Note: `8752d99`. `src/renderer/src/screens/enquiries/EnquiryScreen.tsx`, `src/renderer/src/screens/enquiries/EnquiryScreenView.tsx`, `src/renderer/src/screens/enquiries/useEnquiryScreen.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.129 Give an enquiry an address of its own
+- [x] P11.129 Give an enquiry an address of its own — 7d9a23f
   - Why: `02_AppFlow.md` §11.27.
   - Files: `src/renderer/src/navigation/routes.ts`, `src/renderer/src/navigation/nav.ts`, `e2e/smoke.mjs`
   - Depends on: P11.128
@@ -20683,8 +20686,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/renderer`; `npm run smoke`
   - Branch: `feat/enquiries-screen`
   - Commit: `feat(intake): give an enquiry an address of its own`
+  - Note: `7d9a23f`. `e2e/smoke.mjs`, `src/renderer/src/navigation/nav.ts`, `src/renderer/src/navigation/routes.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.130 Test the enquiry’s screen and its address
+- [x] P11.130 Test the enquiry’s screen and its address — 6f3ab5a
   - Why: Split from the two tasks before under plan rule 2.
   - Files: `tests/renderer/enquiries/enquiry-screen.test.tsx` (new), `tests/renderer/router.test.ts`
   - Depends on: P11.129
@@ -20692,8 +20696,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/renderer`
   - Branch: `feat/enquiries-screen`
   - Commit: `test(intake): hold the enquiry's screen and its address`
+  - Note: `6f3ab5a`. `tests/renderer/enquiries/enquiry-screen.test.tsx`, `tests/renderer/router.test.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.131 Look a company up at Companies House from an enquiry
+- [x] P11.131 Look a company up at Companies House from an enquiry — 0f22f87
   - Why: US-ENQ-01; only when asked: the app sends a name out of the practice on a press, never by itself.
   - Files: `src/renderer/src/screens/enquiries/CompanyLookup.tsx` (new), `src/renderer/src/screens/enquiries/useCompanyLookup.ts` (new), `src/renderer/src/screens/enquiries/CompanyLookupView.tsx` (new)
   - Depends on: P11.130
@@ -20701,8 +20706,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/renderer`
   - Branch: `feat/enquiries-screen`
   - Commit: `feat(intake): look a company up from an enquiry`
+  - Note: `0f22f87`. `src/renderer/src/screens/enquiries/CompanyLookup.tsx`, `src/renderer/src/screens/enquiries/CompanyLookupView.tsx`, `src/renderer/src/screens/enquiries/useCompanyLookup.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.132 Draw the enquiry dialog
+- [x] P11.132 Draw the enquiry dialog — a2e9d40
   - Why: US-ENQ-01.
   - Files: `src/renderer/src/screens/enquiries/EnquiryDialog.tsx` (new), `src/renderer/src/screens/enquiries/useEnquiryDialog.ts` (new), `src/renderer/src/screens/enquiries/EnquiryDialogView.tsx` (new)
   - Depends on: P11.131
@@ -20710,8 +20716,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/renderer`
   - Branch: `feat/enquiries-screen`
   - Commit: `feat(intake): draw the enquiry dialog`
+  - Note: `a2e9d40`. `src/renderer/src/screens/enquiries/EnquiryDialog.tsx`, `src/renderer/src/screens/enquiries/EnquiryDialogView.tsx`, `src/renderer/src/screens/enquiries/useEnquiryDialog.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.133 Test the enquiry dialog
+- [x] P11.133 Test the enquiry dialog — 668b4ad
   - Why: Split from the two tasks before under plan rule 2.
   - Files: `tests/renderer/enquiries/enquiry-dialog.test.tsx` (new)
   - Depends on: P11.132
@@ -20719,8 +20726,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/renderer/enquiries`
   - Branch: `feat/enquiries-screen`
   - Commit: `test(intake): hold the enquiry dialog`
+  - Note: `668b4ad`. `tests/renderer/enquiries/enquiry-dialog.test.tsx`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.134 Draw marking an enquiry as lost
+- [x] P11.134 Draw marking an enquiry as lost — d4f5f00
   - Why: US-ENQ-03.
   - Files: `src/renderer/src/screens/enquiries/LostDialog.tsx` (new), `src/renderer/src/screens/enquiries/useLostDialog.ts` (new), `src/renderer/src/screens/enquiries/LostDialogView.tsx` (new)
   - Depends on: P11.133
@@ -20728,8 +20736,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/renderer`
   - Branch: `feat/enquiries-screen`
   - Commit: `feat(intake): draw marking an enquiry as lost`
+  - Note: `d4f5f00`. `src/renderer/src/screens/enquiries/LostDialog.tsx`, `src/renderer/src/screens/enquiries/LostDialogView.tsx`, `src/renderer/src/screens/enquiries/useLostDialog.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.135 Draw the conversion
+- [x] P11.135 Draw the conversion — 33ae2ac
   - Why: US-ENQ-06; `02_AppFlow.md` §13.13.
   - Files: `src/renderer/src/screens/enquiries/ConvertDialog.tsx` (new), `src/renderer/src/screens/enquiries/useConvertDialog.ts` (new), `src/renderer/src/screens/enquiries/ConvertDialogView.tsx` (new)
   - Depends on: P11.134
@@ -20737,8 +20746,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/renderer`
   - Branch: `feat/enquiries-screen`
   - Commit: `feat(intake): draw the conversion`
+  - Note: `33ae2ac`. `src/renderer/src/screens/enquiries/ConvertDialog.tsx`, `src/renderer/src/screens/enquiries/ConvertDialogView.tsx`, `src/renderer/src/screens/enquiries/useConvertDialog.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.136 Test marking as lost and converting
+- [x] P11.136 Test marking as lost and converting — f003ca7
   - Why: Split from the two tasks before under plan rule 2.
   - Files: `tests/renderer/enquiries/lost-and-convert.test.tsx` (new)
   - Depends on: P11.135
@@ -20746,8 +20756,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/renderer/enquiries`
   - Branch: `feat/enquiries-screen`
   - Commit: `test(intake): hold marking as lost and converting`
+  - Note: `f003ca7`. `tests/renderer/enquiries/lost-and-convert.test.tsx`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.137 Give two dialogs one way to read a day and a time
+- [x] P11.137 Give two dialogs one way to read a day and a time — ed23d5f
   - Why: The client’s log dialog had it; an enquiry’s needs the same.
   - Files: `src/renderer/src/screens/comms/localTime.ts` (new), `src/renderer/src/screens/comms/useLogDialog.ts`, `tests/renderer/comms/local-time.test.ts` (new)
   - Depends on: P11.136
@@ -20755,8 +20766,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/renderer/comms`
   - Branch: `feat/enquiries-screen`
   - Commit: `refactor(comms): give reading a day and a time a file of its own`
+  - Note: `ed23d5f`. `src/renderer/src/screens/comms/localTime.ts`, `src/renderer/src/screens/comms/useLogDialog.ts`, `tests/renderer/comms/local-time.test.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.138 Draw logging a note, a call or a meeting
+- [x] P11.138 Draw logging a note, a call or a meeting — bafde56
   - Why: US-ENQ-04.
   - Files: `src/renderer/src/screens/enquiries/EntryDialog.tsx` (new), `src/renderer/src/screens/enquiries/useEntryDialog.ts` (new), `src/renderer/src/screens/enquiries/EntryDialogView.tsx` (new)
   - Depends on: P11.137
@@ -20764,8 +20776,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/renderer`
   - Branch: `feat/enquiries-screen`
   - Commit: `feat(intake): draw logging on an enquiry`
+  - Note: `bafde56`. `src/renderer/src/screens/enquiries/EntryDialog.tsx`, `src/renderer/src/screens/enquiries/EntryDialogView.tsx`, `src/renderer/src/screens/enquiries/useEntryDialog.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.139 Draw the enquiry’s timeline
+- [x] P11.139 Draw the enquiry’s timeline — e377003
   - Why: US-ENQ-04.
   - Files: `src/renderer/src/screens/enquiries/EnquiryTimeline.tsx` (new), `src/renderer/src/screens/enquiries/useEnquiryTimeline.ts` (new), `src/renderer/src/screens/enquiries/EnquiryTimelineView.tsx` (new)
   - Depends on: P11.138
@@ -20773,8 +20786,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/renderer`
   - Branch: `feat/enquiries-screen`
   - Commit: `feat(intake): draw the enquiry's timeline`
+  - Note: `e377003`. `src/renderer/src/screens/enquiries/EnquiryTimeline.tsx`, `src/renderer/src/screens/enquiries/EnquiryTimelineView.tsx`, `src/renderer/src/screens/enquiries/useEnquiryTimeline.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.140 Test the enquiry’s timeline
+- [x] P11.140 Test the enquiry’s timeline — 8ab9994
   - Why: Split from the two tasks before under plan rule 2.
   - Files: `tests/renderer/enquiries/enquiry-timeline.test.tsx` (new)
   - Depends on: P11.139
@@ -20782,8 +20796,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/renderer/enquiries`
   - Branch: `feat/enquiries-screen`
   - Commit: `test(intake): hold the enquiry's timeline`
+  - Note: `8ab9994`. `tests/renderer/enquiries/enquiry-timeline.test.tsx`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.141 Let a screen drop files on an enquiry
+- [x] P11.141 Let a screen drop files on an enquiry — f90d11a
   - Why: `dropped-files.addToEnquiry` is reached only through the preload’s own function (P11.60’s rule).
   - Files: `src/renderer/src/lib/api.ts`, `tests/renderer/enquiries/dropping.test.ts` (new)
   - Depends on: P11.140
@@ -20791,8 +20806,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/renderer`
   - Branch: `feat/enquiries-screen`
   - Commit: `feat(intake): let a screen drop files on an enquiry`
+  - Note: `f90d11a`. `src/renderer/src/lib/api.ts`, `tests/renderer/enquiries/dropping.test.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.142 Draw the enquiry’s files
+- [x] P11.142 Draw the enquiry’s files — f776dd6
   - Why: US-ENQ-05.
   - Files: `src/renderer/src/screens/enquiries/EnquiryFiles.tsx` (new), `src/renderer/src/screens/enquiries/useEnquiryFiles.ts` (new), `src/renderer/src/screens/enquiries/EnquiryFilesView.tsx` (new)
   - Depends on: P11.141
@@ -20800,8 +20816,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/renderer`
   - Branch: `feat/enquiries-screen`
   - Commit: `feat(intake): draw the enquiry's files`
+  - Note: `f776dd6`. `src/renderer/src/screens/enquiries/EnquiryFiles.tsx`, `src/renderer/src/screens/enquiries/EnquiryFilesView.tsx`, `src/renderer/src/screens/enquiries/useEnquiryFiles.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.143 Test the enquiry’s files
+- [x] P11.143 Test the enquiry’s files — 4c2580b
   - Why: Split from the two tasks before under plan rule 2.
   - Files: `tests/renderer/enquiries/enquiry-files.test.tsx` (new)
   - Depends on: P11.142
@@ -20809,8 +20826,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/renderer/enquiries`
   - Branch: `feat/enquiries-screen`
   - Commit: `test(intake): hold the enquiry's files`
+  - Note: `4c2580b`. `tests/renderer/enquiries/enquiry-files.test.tsx`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.144 Put the enquiry’s screen together
+- [x] P11.144 Put the enquiry’s screen together — 1322e6e
   - Why: US-ENQ-03 to US-ENQ-06.
   - Files: `src/renderer/src/screens/enquiries/EnquiryScreen.tsx`, `src/renderer/src/screens/enquiries/useEnquiryScreen.ts`, `src/renderer/src/screens/enquiries/EnquiryScreenView.tsx`
   - Depends on: P11.143
@@ -20818,8 +20836,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/renderer`; `npm run smoke` with the switch on
   - Branch: `feat/enquiries-screen`
   - Commit: `feat(intake): put the enquiry's screen together`
+  - Note: `1322e6e`. `src/renderer/src/screens/enquiries/EnquiryScreen.tsx`, `src/renderer/src/screens/enquiries/EnquiryScreenView.tsx`, `src/renderer/src/screens/enquiries/useEnquiryScreen.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.145 Test the steps on the enquiry’s screen
+- [x] P11.145 Test the steps on the enquiry’s screen — c376d1d
   - Why: Split from the task before under plan rule 2.
   - Files: `tests/renderer/enquiries/enquiry-steps.test.tsx` (new)
   - Depends on: P11.144
@@ -20827,8 +20846,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/renderer/enquiries`
   - Branch: `feat/enquiries-screen`
   - Commit: `test(intake): hold the steps on the enquiry's screen`
+  - Note: `c376d1d`. `tests/renderer/enquiries/enquiry-steps.test.tsx`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.146 Draw the Enquiries list
+- [x] P11.146 Draw the Enquiries list — 8eed665
   - Why: US-ENQ-02; `02_AppFlow.md` §11.4.
   - Files: `src/renderer/src/screens/enquiries/EnquiriesTab.tsx` (new), `src/renderer/src/screens/enquiries/useEnquiriesTab.ts` (new), `src/renderer/src/screens/enquiries/EnquiriesTabView.tsx` (new)
   - Depends on: P11.145
@@ -20836,8 +20856,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/renderer`
   - Branch: `feat/enquiries-screen`
   - Commit: `feat(intake): draw the Enquiries list`
+  - Note: `8eed665`. `src/renderer/src/screens/enquiries/EnquiriesTab.tsx`, `src/renderer/src/screens/enquiries/EnquiriesTabView.tsx`, `src/renderer/src/screens/enquiries/useEnquiriesTab.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.147 Test the Enquiries list
+- [x] P11.147 Test the Enquiries list — 82e5537
   - Why: Split from the task before under plan rule 2.
   - Files: `tests/renderer/enquiries/enquiries-list.test.tsx` (new)
   - Depends on: P11.146
@@ -20845,8 +20866,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/renderer/enquiries`
   - Branch: `feat/enquiries-screen`
   - Commit: `test(intake): hold the Enquiries list`
+  - Note: `82e5537`. `tests/renderer/enquiries/enquiries-list.test.tsx`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.148 Show Enquiries as a tab of Clients
+- [x] P11.148 Show Enquiries as a tab of Clients — 89ceec1
   - Why: 08 §4: Clients gains the tab Enquiries; the sidebar stays at 16 entries (OD-67).
   - Files: `src/renderer/src/screens/clients/ClientsScreen.tsx`, `src/renderer/src/screens/clients/ClientsScreenView.tsx`, `tests/renderer/enquiries/enquiries-tab.test.tsx` (new)
   - Depends on: P11.147
@@ -20854,8 +20876,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/renderer`; `npm run smoke` with the switch on
   - Branch: `feat/enquiries-screen`
   - Commit: `feat(intake): show Enquiries as a tab of Clients`
+  - Note: `89ceec1`. `src/renderer/src/screens/clients/ClientsScreen.tsx`, `src/renderer/src/screens/clients/ClientsScreenView.tsx`, `tests/renderer/enquiries/enquiries-tab.test.tsx`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.149 Find enquiries in Go to…
+- [x] P11.149 Find enquiries in Go to… — cbb61fa
   - Why: `DOMAINS.md`: each domain’s results are a provider.
   - Files: `src/renderer/src/screens/enquiries/searchProvider.ts` (new), `src/renderer/src/navigation/searchProviders.ts`, `tests/renderer/enquiries/search-provider.test.ts` (new)
   - Depends on: P11.148
@@ -20863,8 +20886,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/renderer`
   - Branch: `feat/enquiries-screen`
   - Commit: `feat(intake): find enquiries in Go to…`
+  - Note: `cbb61fa`. `src/renderer/src/navigation/searchProviders.ts`, `src/renderer/src/screens/enquiries/searchProvider.ts`, `tests/renderer/enquiries/search-provider.test.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.150 Mark Clients in the sidebar while an enquiry is open
+- [x] P11.150 Mark Clients in the sidebar while an enquiry is open — a1dadfa
   - Why: Seen in the built app: nothing was marked. A client’s file marks Clients by a rule of its own in the sidebar.
   - Files: `src/renderer/src/navigation/routes.ts`, `src/renderer/src/components/layout/Sidebar.tsx`, `tests/renderer/design/shell.test.tsx`
   - Depends on: P11.149
@@ -20872,8 +20896,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/renderer`
   - Branch: `feat/enquiries-screen`
   - Commit: `fix(shell): mark Clients in the sidebar while an enquiry is open`
+  - Note: `a1dadfa`. `src/renderer/src/components/layout/Sidebar.tsx`, `src/renderer/src/navigation/routes.ts`, `tests/renderer/design/shell.test.tsx`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.151 Visit an enquiry, and the Clients screen’s other tabs, in the smoke run
+- [x] P11.151 Visit an enquiry, and the Clients screen’s other tabs, in the smoke run — f1d6c1f
   - Why: The route scans see only the first tab of Clients, so neither Enquiries nor Files was scanned.
   - Files: `e2e/smoke.mjs`
   - Depends on: P11.150
@@ -20881,8 +20906,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm run smoke` with both switches on, with one, and with neither
   - Branch: `feat/enquiries-screen`
   - Commit: `test(intake): visit the enquiry screens in the smoke run`
+  - Note: `f1d6c1f`. `e2e/smoke.mjs`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.152 Drive an enquiry end to end in the built app
+- [x] P11.152 Drive an enquiry end to end in the built app — c4b5876
   - Why: `CLAUDE.md` (*Verification gates, exactly*).
   - Files: `e2e/flows/enquiry.mjs` (new)
   - Depends on: P11.151
@@ -20890,8 +20916,9 @@ What every task of the block keeps to:
   - Verify: `npx electron-vite build`; `npm run smoke -- --flows`
   - Branch: `feat/enquiries-screen`
   - Commit: `test(intake): drive an enquiry end to end in the built app`
+  - Note: `c4b5876`. `e2e/flows/enquiry.mjs`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.153 Keep Settings → Backups out of the first file the app loads
+- [x] P11.153 Keep Settings → Backups out of the first file the app loads — 4d0ae7d
   - Why: `04_TRD.md` §12.7: the entry chunk is within 1 KB of its budget with this branch. The restore dialog took one list of three names from the section, and brought the section with it.
   - Files: `src/renderer/src/components/system/backups/backupQueries.ts` (new), `src/renderer/src/screens/settings/useBackupsSection.ts`, `src/renderer/src/components/recovery/useRestoreDialog.ts`
   - Depends on: P11.152
@@ -20899,8 +20926,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/renderer`; `npm run budget`
   - Branch: `feat/enquiries-screen`
   - Commit: `refactor(backup): keep the Backups section out of the first load`
+  - Note: `4d0ae7d`. `src/renderer/src/components/recovery/useRestoreDialog.ts`, `src/renderer/src/components/system/backups/backupQueries.ts`, `src/renderer/src/screens/settings/useBackupsSection.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.154 Take the list from its own file on Home too
+- [x] P11.154 Take the list from its own file on Home too — a8d9e98
   - Why: The task before.
   - Files: `src/renderer/src/screens/home/useQuickActions.ts`, `src/renderer/src/screens/settings/useBackupsSection.ts`
   - Depends on: P11.153
@@ -20908,6 +20936,7 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/renderer`; `npm run budget`
   - Branch: `feat/enquiries-screen`
   - Commit: `refactor(home): take the backup lists from their own file`
+  - Note: `a8d9e98`. `src/renderer/src/screens/home/useQuickActions.ts`, `src/renderer/src/screens/settings/useBackupsSection.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
 - [ ] P11.155 Give files kept encrypted a file of their own
   - Why: `HANDOVER.md`: `documents.ts` is at 788 lines of 800. Held files are kept as documents are, by the same code.

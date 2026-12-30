@@ -10,12 +10,13 @@
  * contract's code, message and field. Screens never touch window.aeterna;
  * where it is absent (the browser preview) the demo backend answers.
  *
- * Files dropped on a screen go through useAddDropped() alone: the bridge
- * reads their paths, and a page never has one (docs/04_TRD.md §5.8).
+ * Files dropped on a screen go through useAddDropped() alone, or, for an
+ * enquiry's folder, useAddDroppedToEnquiry(): the bridge reads their paths,
+ * and a page never has one (docs/04_TRD.md §5.8).
  */
 import { useEffect, useRef } from 'react'
 import { useMutation, useQuery, useQueryClient, type UseMutationResult, type UseQueryOptions, type UseQueryResult } from '@tanstack/react-query'
-import type { AddDroppedRequest, BridgeInfo } from '@shared/ipc/bridge'
+import type { AddDroppedRequest, AddDroppedToEnquiryRequest, BridgeInfo } from '@shared/ipc/bridge'
 import type { Channel, Req, Res } from '@shared/ipc/contract'
 import type { ApiEvents, EventName } from '@shared/ipc/events'
 import { fail, type Result } from '@shared/ipc/result'
@@ -55,13 +56,24 @@ export interface DroppedFiles {
   files: readonly File[]
 }
 
-/** Hands dropped files to the bridge, which reads their paths and has them added; returns what that came to, or throws an ApiCallError. */
-export async function addDropped({ req, files }: DroppedFiles): Promise<Res<'files.addDropped'>> {
-  const bridge = typeof window !== 'undefined' ? window.aeterna : undefined
-  const result = await (bridge?.addDropped?.(req, files) ?? Promise.resolve(UNREACHABLE)).catch(() => UNREACHABLE)
-  if (!result.ok) throw new ApiCallError(result.error, 'files.addDropped')
+/** The same, for an enquiry's folder. */
+export interface DroppedOnEnquiry {
+  req: AddDroppedToEnquiryRequest
+  files: readonly File[]
+}
+
+/** What the bridge made of dropped files, or an ApiCallError: `sent` is undefined where there is no bridge to take them. */
+async function handedOver<C extends Channel>(channel: C, sent: Promise<Result<Res<C>>> | undefined): Promise<Res<C>> {
+  const result = await (sent ?? Promise.resolve(UNREACHABLE)).catch(() => UNREACHABLE)
+  if (!result.ok) throw new ApiCallError(result.error, channel)
   return result.data
 }
+const bridge = (): Window['aeterna'] => (typeof window !== 'undefined' ? window.aeterna : undefined)
+
+/** Hands dropped files to the bridge, which reads their paths and has them added; returns what that came to, or throws an ApiCallError. */
+export const addDropped = ({ req, files }: DroppedFiles): Promise<Res<'files.addDropped'>> => handedOver('files.addDropped', bridge()?.addDropped?.(req, files))
+/** As addDropped(), to an enquiry's folder. */
+export const addDroppedToEnquiry = ({ req, files }: DroppedOnEnquiry): Promise<Res<'enquiryFiles.addDropped'>> => handedOver('enquiryFiles.addDropped', bridge()?.addDroppedToEnquiry?.(req, files))
 
 export function apiQueryKey<C extends Channel>(channel: C, req: Req<C>): readonly [C, Req<C> | null] {
   return [channel, req === undefined ? null : req] as const
@@ -104,6 +116,11 @@ export function useApiMutation<C extends Channel>(channel: C, options: ApiMutati
 /** Adds files dropped on a screen: useApiMutation() for what the bridge alone may send. */
 export function useAddDropped(options: ApiMutationOptions<'files.addDropped', DroppedFiles> = {}): UseMutationResult<Res<'files.addDropped'>, ApiCallError, DroppedFiles> {
   return useSending('files.addDropped', addDropped, options)
+}
+
+/** As useAddDropped(), to an enquiry's folder. */
+export function useAddDroppedToEnquiry(options: ApiMutationOptions<'enquiryFiles.addDropped', DroppedOnEnquiry> = {}): UseMutationResult<Res<'enquiryFiles.addDropped'>, ApiCallError, DroppedOnEnquiry> {
+  return useSending('enquiryFiles.addDropped', addDroppedToEnquiry, options)
 }
 
 /** Listens for a main-process event; returns a function that stops listening. */

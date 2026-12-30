@@ -20,6 +20,7 @@ import {
   FolderOpen,
   Hourglass,
   House,
+  Inbox,
   Info,
   KeyRound,
   Landmark,
@@ -39,6 +40,7 @@ import {
   type LucideIcon
 } from 'lucide-react'
 import type { Role } from '@shared/domain/roles'
+import type { FilesAndMessagesSwitches } from '@shared/files-and-messages'
 
 export const ROUTE_IDS = [
   'home',
@@ -61,6 +63,7 @@ export const ROUTE_IDS = [
   'onboardingGaps',
   'practice',
   'clientFile',
+  'enquiry',
   'import',
   'importCorrections',
   'data',
@@ -89,6 +92,8 @@ export interface RouteDef {
   description: string
   /** The sidebar group, or null for a route with no sidebar entry. */
   group: NavGroupId | null
+  /** The route whose sidebar entry is marked while this one, which has none, is open. */
+  within?: RouteId
   icon: LucideIcon
   minRole: Role
   screen: LazyExoticComponent<ComponentType<ScreenProps>>
@@ -96,6 +101,8 @@ export interface RouteDef {
   requiredParams?: readonly string[]
   /** Only in development builds (`npm run dev`). */
   devOnly?: boolean
+  /** Only while this Phase 11 switch is on (src/shared/files-and-messages.ts); while it is off the route is one nobody can open. */
+  behind?: keyof FilesAndMessagesSwitches
   /** Other words Go to… finds it by. */
   keywords?: readonly string[]
 }
@@ -132,7 +139,19 @@ export const ROUTES: readonly RouteDef[] = [
   { id: 'activity', title: 'Activity', description: 'Today’s changes, Companies House news and notifications', group: null, icon: Activity, minRole: 'staff', screen: screen(() => import('../screens/activity/ActivityScreen')), keywords: ['notifications', 'today'] },
   { id: 'onboardingGaps', title: 'Onboarding gaps', description: 'What each client still needs to provide', group: null, icon: ClipboardList, minRole: 'staff', screen: screen(() => import('../screens/compliance/OnboardingGapsScreen')), keywords: ['missing', 'requirements'] },
   { id: 'practice', title: 'Practice details', description: 'The firm’s own references and renewals', group: null, icon: Building, minRole: 'staff', screen: screen(() => import('../screens/practice/PracticeScreen')), keywords: ['firm', 'references', 'aml supervisor', 'insurance'] },
-  { id: 'clientFile', title: 'Client file', description: 'One client’s record', group: null, icon: FolderOpen, minRole: 'staff', screen: screen(() => import('../screens/clients/ClientFileScreen')), requiredParams: ['clientId'] },
+  { id: 'clientFile', title: 'Client file', description: 'One client’s record', group: null, within: 'clients', icon: FolderOpen, minRole: 'staff', screen: screen(() => import('../screens/clients/ClientFileScreen')), requiredParams: ['clientId'] },
+  {
+    id: 'enquiry',
+    title: 'Enquiry',
+    description: 'Someone who has asked about the practice’s services',
+    group: null,
+    within: 'clients',
+    icon: Inbox,
+    minRole: 'staff',
+    screen: screen(() => import('../screens/enquiries/EnquiryScreen')),
+    requiredParams: ['enquiryId'],
+    behind: 'enquiries'
+  },
   { id: 'import', title: 'Import', description: 'Bring in the master workbook', group: null, icon: FileSpreadsheet, minRole: 'partner', screen: screen(() => import('../screens/import/ImportScreen')), keywords: ['workbook', 'excel', 'spreadsheet'] },
   { id: 'importCorrections', title: 'Import corrections', description: 'What the import held back, to attach, file or discard', group: null, icon: ArchiveRestore, minRole: 'partner', screen: screen(() => import('../screens/import/CorrectionsScreen')), keywords: ['held', 'workbook', 'corrections'] },
   { id: 'data', title: 'Data explorer', description: 'Every register, searchable and sortable', group: null, icon: Database, minRole: 'manager', screen: screen(() => import('../screens/data/DataExplorer')), keywords: ['registers', 'tables'] },

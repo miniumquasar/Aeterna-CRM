@@ -22,6 +22,7 @@ import type { EnquiriesRow } from '../db/schema.generated'
 import { UserFacingError, invalid } from '../ipc/errors'
 import { oneOf, optionalOneOf, optionalText, record, requiredId, requiredText } from '../ipc/input'
 import { enquiryFor } from './access'
+import { intakePeriods } from './settings'
 
 /** The columns a person fills in. */
 type Written = Pick<EnquiriesRow, 'name' | 'type' | 'contact_name' | 'email' | 'phone' | 'company_number' | 'source' | 'source_detail' | 'wants' | 'owner_id'>
@@ -155,6 +156,7 @@ function enquiryOf(db: Db, row: EnquiriesRow): Enquiry {
     status: row.status as EnquiryStatus,
     // The table holds the reason and both days exactly while it is lost.
     lost: row.lost_on === null ? null : { reason: row.lost_reason as LostReason, note: row.lost_note, on: row.lost_on, eraseOn: row.erase_on as string },
+    lostDays: intakePeriods(db).lostDays,
     owner,
     client,
     wonAt: row.won_at,

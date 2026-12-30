@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { FILES_AND_MESSAGES } from '@shared/files-and-messages'
 import { hashToLocation, installHashSync, locationToHash, navigate, recallRoute, rememberRoute, useRouter } from '@renderer/stores/router'
-import { ROUTES, ROUTE_IDS } from '@renderer/navigation/routes'
-import { NAV_GROUPS, navFor } from '@renderer/navigation/nav'
+import { ROUTE_BY_ID, ROUTES, ROUTE_IDS } from '@renderer/navigation/routes'
+import { canOpen, NAV_GROUPS, navFor } from '@renderer/navigation/nav'
 
 beforeEach(() => useRouter.getState().reset())
 
@@ -19,6 +20,19 @@ describe('routes', () => {
     expect(staff).not.toContain('forecast')
     expect(navFor('partner', false).flatMap((g) => g.routes.map((r) => r.id))).toContain('forecast')
     expect(navFor('partner', false).flatMap((g) => g.routes)).not.toContainEqual(expect.objectContaining({ id: 'design' }))
+  })
+
+  it('opens a route that waits for a switch only while that switch is on', () => {
+    const waiting = ROUTES.filter((r) => r.behind).map((r) => r.id)
+    expect(waiting).toEqual(['enquiry'])
+    expect(canOpen(ROUTE_BY_ID.enquiry, 'partner', true)).toBe(false)
+    window.aeterna = { info: { platform: 'win32', versions: {}, switches: { ...FILES_AND_MESSAGES, clientFolders: false, enquiries: true } } } as never
+    try {
+      expect(canOpen(ROUTE_BY_ID.enquiry, 'staff', false)).toBe(true)
+      expect(canOpen(ROUTE_BY_ID.enquiry, null, false)).toBe(false)
+    } finally {
+      delete window.aeterna
+    }
   })
 
   it('keeps the sidebar to sixteen entries at most, for everyone (OD-67)', () => {

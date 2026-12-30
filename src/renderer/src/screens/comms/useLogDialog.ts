@@ -24,6 +24,7 @@ import { toast } from '@renderer/stores/toast'
 import { useApiMutation, useApiQuery } from '@renderer/lib/api'
 import { refusedField } from '@renderer/screens/clients/kit/ui'
 import { COMMS_QUERIES, kindWords, useToday } from './kit'
+import { localInstant, localParts } from './localTime'
 import type { QuickFollowUp } from './useComposeDialog'
 
 export interface LogDialogProps {
@@ -39,22 +40,6 @@ const CHANNEL_OPTIONS: ReadonlyArray<SelectOption<CommChannel>> = COMM_CHANNELS.
 
 /** The fields a refusal may name, each shown under its box. */
 const REFUSED_FIELDS = ['body', 'subject', 'happenedAt', 'durationMinutes', 'withWhom', 'followUpOn']
-
-const pad = (n: number): string => String(n).padStart(2, '0')
-
-/** An instant as a local date and time for the boxes. */
-function split(iso: string): { date: CivilDate; time: string } {
-  const d = new Date(iso)
-  return { date: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`, time: `${pad(d.getHours())}:${pad(d.getMinutes())}` }
-}
-
-/** The boxes' local date and time as an instant (null when the date is missing). */
-function joinLocal(date: CivilDate | null, time: string): string | null {
-  if (!date) return null
-  const t = /^\d{2}:\d{2}$/.test(time) ? time : '12:00'
-  const at = new Date(`${date}T${t}:00`)
-  return Number.isNaN(at.getTime()) ? null : at.toISOString()
-}
 
 /** The dialog's title for a new item, by what it starts as. */
 function newTitle(channel: CommChannel): string {
@@ -133,11 +118,11 @@ export interface LogDialogState {
 export function useLogDialog({ clientId, item, channel: startChannel = 'call', onClose }: LogDialogProps): LogDialogState {
   const today = useToday()
   const timeline = useApiQuery('comms.timeline', { clientId }, { staleTime: 30_000 })
-  const now = useState(() => split(new Date().toISOString()))[0]
+  const now = useState(() => localParts(new Date().toISOString()))[0]
   const [channel, setChannel] = useState<CommChannel>(item?.channel ?? startChannel)
   const [direction, setDirection] = useState<CommDirection>(item?.direction ?? usualDirection(startChannel))
-  const [date, setDate] = useState<CivilDate | null>(item ? split(item.happenedAt).date : now.date)
-  const [time, setTime] = useState(item ? split(item.happenedAt).time : now.time)
+  const [date, setDate] = useState<CivilDate | null>(item ? localParts(item.happenedAt).date : now.date)
+  const [time, setTime] = useState(item ? localParts(item.happenedAt).time : now.time)
   const [duration, setDuration] = useState(item?.durationMinutes ? String(item.durationMinutes) : '')
   const [withWhom, setWithWhom] = useState(item?.withWhom ?? '')
   const [subject, setSubject] = useState(item?.subject ?? '')
@@ -166,7 +151,7 @@ export function useLogDialog({ clientId, item, channel: startChannel = 'call', o
       setErrors({ body: channel === 'note' ? 'Write the note.' : 'Write what was said or agreed.' })
       return
     }
-    const happenedAt = joinLocal(date, time)
+    const happenedAt = localInstant(date, time)
     if (!onlyFollowUp && !happenedAt) {
       setErrors({ happenedAt: 'Say when it happened.' })
       return

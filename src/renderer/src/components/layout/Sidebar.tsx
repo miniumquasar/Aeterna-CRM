@@ -11,7 +11,7 @@ import { ROLE_LABELS, type Actor } from '@shared/domain/roles'
 import { appInfo } from '../../lib/api'
 import { cx } from '../../lib/cx'
 import { navFor, type NavGroup } from '../../navigation/nav'
-import type { NavGroupId } from '../../navigation/routes'
+import { ROUTE_BY_ID, type NavGroupId } from '../../navigation/routes'
 import { navigate, useRoute } from '../../stores/router'
 import { useSignOut } from '../../stores/session'
 import { Avatar, GlassButton, Tooltip } from '../ui'
@@ -47,7 +47,7 @@ export function Sidebar({ actor }: SidebarProps): JSX.Element {
   const groups = navFor(actor.role, import.meta.env.DEV)
   const version = appInfo().versions.app
   const [folded, setFolded] = useState(() => readFolded(actor.id))
-  const activeId = route.id === 'clientFile' ? 'clients' : route.id
+  const activeId = ROUTE_BY_ID[route.id].within ?? route.id
 
   const toggle = (id: NavGroupId): void => {
     setFolded((current) => {

@@ -39,7 +39,7 @@ describe('adding an enquiry', () => {
     const added = saveEnquiry(db, PARTNER, { values: { name: '  Harbour Test Ltd ' } }, NOW)
     expect(added).toEqual({
       id: added.id, name: 'Harbour Test Ltd', type: null, contactName: null, email: null, phone: null, companyNumber: null, companyNumberNote: null, source: 'other', sourceDetail: null, wants: null,
-      status: 'new', lost: null, owner: null, client: null, wonAt: null, addedAt: NOW.toISOString(), updatedAt: NOW.toISOString()
+      status: 'new', lost: null, lostDays: 90, owner: null, client: null, wonAt: null, addedAt: NOW.toISOString(), updatedAt: NOW.toISOString()
     })
     for (const name of [undefined, null, '', '   ']) expect(() => saveEnquiry(db, PARTNER, { values: { name } }, NOW)).toThrow(refusal('name', /name/i))
   })
