@@ -9,12 +9,15 @@
  * on. The handlers arrive task by task (docs/06_Plan.md, block 11C).
  */
 import type { Actor } from '@shared/domain/roles'
+import { registerPersonLinkCheck } from '../auth'
 import { requireEnquiries } from '../files/switch'
+import { countEntriesBy, countOwnedBy } from '../intake/access'
 import { findDuplicates } from '../intake/duplicates'
 import { getEnquiry, saveEnquiry } from '../intake/enquiries'
 import { listEnquiries } from '../intake/list'
 import { setEnquiryStatus } from '../intake/status'
 import { enquiryTimeline, logEntry, removeEntry } from '../intake/timeline'
+import { many } from '../records/comms/common'
 import type { HandlerContext } from './context'
 import { record, requiredId } from './input'
 import { handle } from './registry'
@@ -31,6 +34,10 @@ const enquiryIdOf = (req: unknown): number => requiredId(record(req).id, 'id', '
 const enquiryChanged = (ctx: HandlerContext, enquiryId: number): void => ctx.emit('enquiries.changed', { enquiryId, at: ctx.now().toISOString() })
 
 export function registerIntakeHandlers(): void {
+  // Whoever has enquiries, or wrote on one, is kept whichever way the switch stands: the records are there either way.
+  registerPersonLinkCheck({ id: 'intake.owner', count: countOwnedBy, describe: (n) => many(n, 'enquiry of theirs', 'enquiries of theirs') })
+  registerPersonLinkCheck({ id: 'intake.entries', count: countEntriesBy, describe: (n) => many(n, 'entry they made on an enquiry', 'entries they made on enquiries') })
+
   handle('enquiries.list', (req, ctx) => listEnquiries(ctx.db, caller(ctx), req))
   handle('enquiries.get', (req, ctx) => getEnquiry(ctx.db, caller(ctx), enquiryIdOf(req)))
   handle('enquiries.duplicates', (req, ctx) => findDuplicates(ctx.db, caller(ctx), req))

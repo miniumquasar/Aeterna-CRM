@@ -40,3 +40,13 @@ export function enquiryScopeSql(actor: Actor, alias = 'enquiries'): ScopeSql {
   if (seesAllEnquiries(actor)) return { sql: '1 = 1', params: [] }
   return { sql: `${alias}.owner_id = ?`, params: [actor.id] }
 }
+
+/** How many enquiries are this person's, whatever became of them. With countEntriesBy(), what keeps a person's record (05_Schema.md §7.5). */
+export function countOwnedBy(db: Db, userId: number): number {
+  return Number(db.prepare('SELECT count(*) FROM enquiries WHERE owner_id = ?').pluck().get(userId))
+}
+
+/** How many entries this person made on enquiries' timelines, steps included. */
+export function countEntriesBy(db: Db, userId: number): number {
+  return Number(db.prepare('SELECT count(*) FROM enquiry_entries WHERE author_id = ?').pluck().get(userId))
+}
