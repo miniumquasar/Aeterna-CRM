@@ -3,6 +3,7 @@
  * this file says which groups there are, their names and their order.
  */
 import { roleAtLeast, type Role } from '@shared/domain/roles'
+import { currentSwitches } from '@renderer/lib/switches'
 import { ROUTES, type NavGroupId, type RouteDef } from './routes'
 
 export interface NavGroupDef {
@@ -28,9 +29,9 @@ export interface NavGroup extends NavGroupDef {
   routes: RouteDef[]
 }
 
-/** Whether a person with `role` can open the route in this build. */
+/** Whether a person with `role` can open the route in this build, with the switch it waits for on. */
 export function canOpen(route: RouteDef, role: Role | null | undefined, dev: boolean): boolean {
-  return roleAtLeast(role, route.minRole) && (!route.devOnly || dev)
+  return roleAtLeast(role, route.minRole) && (!route.devOnly || dev) && (!route.behind || currentSwitches()[route.behind])
 }
 
 /** The sidebar for a person: each group with the routes they can open (empty groups left out). */

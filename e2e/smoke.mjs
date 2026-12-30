@@ -80,9 +80,12 @@ mkdirSync(shots, { recursive: true })
 
 const { ROUTES } = await tsImport('../src/renderer/src/navigation/routes.ts', import.meta.url)
 const { hashToLocation } = await tsImport('../src/renderer/src/stores/router.ts', import.meta.url)
+const { currentSwitches } = await tsImport('../src/renderer/src/lib/switches.ts', import.meta.url)
 const { CLIENT_FILE_TABS } = await tsImport('../src/renderer/src/screens/clients/clientFileTabs.ts', import.meta.url)
 const { SETTINGS_SECTIONS } = await tsImport('../src/renderer/src/screens/settings/sections.ts', import.meta.url)
-const routes = ROUTES.filter((/** @type {{ devOnly?: boolean }} */ r) => !r.devOnly)
+// A route that waits for a Phase 11 switch is visited only when the run has it on, as the app shows it.
+const switches = currentSwitches()
+const routes = ROUTES.filter((/** @type {{ devOnly?: boolean, behind?: keyof typeof switches }} */ r) => !r.devOnly && (!r.behind || switches[r.behind]))
 const SAMPLE_PARAMS = { clientId: 1 }
 
 const dataDir = mkdtempSync(join(tmpdir(), 'aeterna-smoke-'))
