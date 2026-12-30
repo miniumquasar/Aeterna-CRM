@@ -27,6 +27,13 @@
  * again on the same data folder (after it has closed itself, say) and gives
  * the new window; flow.page is always the window in use.
  *
+ * A flow that needs more than the screens says so in runFlow's third argument:
+ * `env`, variables for the app it starts and for no other (a switch still off,
+ * say). It answers the system's own dialogs, which no test can click, with
+ * flow.answerDialog(paths): what the next ones are answered with. An installed
+ * copy takes neither, so with AETERNA_SMOKE_EXE such a flow is left out, and
+ * its report says why.
+ *
  * A flow fails on any of these: something flow.sees() or flow.seesNot() waited
  * for didn't come, or any other step timed out or threw (the flow stops there,
  * with failure.png and the app's log kept); a console error or uncaught page
@@ -343,6 +350,7 @@ export function closedDataTouches(dataDir) {
  * @property {(what: string, locator: Locator) => Promise<void>} sees
  * @property {(what: string, locator: Locator) => Promise<void>} seesNot
  * @property {(shot: string) => Promise<void>} shot
+ * @property {(paths: string[]) => Promise<void>} answerDialog
  * @property {() => Promise<Page>} launch
  */
 
@@ -350,11 +358,20 @@ export function closedDataTouches(dataDir) {
  * Runs one flow (see the top of this file). When it failed, the process ends here with exit code 1.
  * @param {string} name
  * @param {(flow: Flow) => Promise<void>} body
+ * @param {{ env?: Record<string, string> }} [needs] what the flow needs of the app it starts beyond the screens
  */
-export async function runFlow(name, body) {
+export async function runFlow(name, body, needs) {
   const results = join(root, 'test-results', 'flows', name)
   rmSync(results, { recursive: true, force: true })
   mkdirSync(results, { recursive: true })
+  if (needs && smokeExe) {
+    const skipped = 'left out: an installed copy takes no switch from outside, and no test can answer its dialogs'
+    writeFileSync(join(results, 'report.json'), JSON.stringify({ flow: name, passed: true, skipped, seconds: 0, steps: [], saw: [], screenshots: [], problems: [] }, null, 2))
+    console.log(`flow ${name}: ${skipped}`)
+    return
+  }
+  // Each flow is a process of its own, so what is set here is this flow's app's alone.
+  Object.assign(process.env, needs?.env)
   const dataDir = mkdtempSync(join(tmpdir(), 'aeterna-flow-'))
   const started = Date.now()
   /** @type {string[]} */ const problems = []
@@ -406,6 +423,16 @@ export async function runFlow(name, body) {
       })
       await /** @type {Page} */ (flow.page).screenshot({ path: join(results, `${shot}.png`) })
       screenshots.push(`${shot}.png`)
+    },
+    /**
+     * What the system's dialogs for opening a file or a folder are answered with from now on, as a person choosing `paths`.
+     * @param {string[]} paths
+     */
+    async answerDialog(paths) {
+      const app = /** @type {import('playwright').ElectronApplication} */ (/** @type {unknown} */ (flow.app))
+      await app.evaluate(({ dialog }, filePaths) => {
+        dialog.showOpenDialog = async () => ({ canceled: false, filePaths })
+      }, paths)
     },
     /**
      * Starts the app on the flow's data folder, closing the copy that is running first if there is one, and gives its window.
