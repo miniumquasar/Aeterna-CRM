@@ -258,6 +258,19 @@ describe('the sidebar', () => {
     expect(screen.getByRole('button', { name: 'About and help, version 1.4.2' }).textContent).toBe('Version 1.4.2')
     expect(screen.getByRole('button', { name: 'Sign out' })).toBeTruthy()
   })
+
+  it('marks Clients while a client’s file or an enquiry is open', () => {
+    window.aeterna = bridge()
+    const marked = (): string | null | undefined => screen.getByRole('navigation', { name: 'Main' }).querySelector('[aria-current]')?.getAttribute('data-nav')
+    act(() => useRouter.getState().navigate('home'))
+    render(withTheme(<Sidebar actor={{ id: 7, username: 'pat', name: 'Pat Partner', role: 'partner' }} />))
+    expect(marked()).toBe('home')
+    act(() => useRouter.getState().navigate('clientFile', { clientId: 42 }))
+    expect(marked()).toBe('clients')
+    act(() => useRouter.getState().navigate('home'))
+    act(() => useRouter.getState().navigate('enquiry', { enquiryId: 7 }))
+    expect(marked()).toBe('clients')
+  })
 })
 
 describe('the menu events', () => {

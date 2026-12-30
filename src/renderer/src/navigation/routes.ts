@@ -92,6 +92,8 @@ export interface RouteDef {
   description: string
   /** The sidebar group, or null for a route with no sidebar entry. */
   group: NavGroupId | null
+  /** The route whose sidebar entry is marked while this one, which has none, is open. */
+  within?: RouteId
   icon: LucideIcon
   minRole: Role
   screen: LazyExoticComponent<ComponentType<ScreenProps>>
@@ -137,12 +139,13 @@ export const ROUTES: readonly RouteDef[] = [
   { id: 'activity', title: 'Activity', description: 'Today’s changes, Companies House news and notifications', group: null, icon: Activity, minRole: 'staff', screen: screen(() => import('../screens/activity/ActivityScreen')), keywords: ['notifications', 'today'] },
   { id: 'onboardingGaps', title: 'Onboarding gaps', description: 'What each client still needs to provide', group: null, icon: ClipboardList, minRole: 'staff', screen: screen(() => import('../screens/compliance/OnboardingGapsScreen')), keywords: ['missing', 'requirements'] },
   { id: 'practice', title: 'Practice details', description: 'The firm’s own references and renewals', group: null, icon: Building, minRole: 'staff', screen: screen(() => import('../screens/practice/PracticeScreen')), keywords: ['firm', 'references', 'aml supervisor', 'insurance'] },
-  { id: 'clientFile', title: 'Client file', description: 'One client’s record', group: null, icon: FolderOpen, minRole: 'staff', screen: screen(() => import('../screens/clients/ClientFileScreen')), requiredParams: ['clientId'] },
+  { id: 'clientFile', title: 'Client file', description: 'One client’s record', group: null, within: 'clients', icon: FolderOpen, minRole: 'staff', screen: screen(() => import('../screens/clients/ClientFileScreen')), requiredParams: ['clientId'] },
   {
     id: 'enquiry',
     title: 'Enquiry',
     description: 'Someone who has asked about the practice’s services',
     group: null,
+    within: 'clients',
     icon: Inbox,
     minRole: 'staff',
     screen: screen(() => import('../screens/enquiries/EnquiryScreen')),
