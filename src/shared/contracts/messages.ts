@@ -10,6 +10,7 @@
  * (src/shared/files-and-messages.ts). The channels arrive task by task
  * (docs/06_Plan.md, block 11C); this file starts with none.
  */
+import type { DocumentCategory } from '../domain/comms'
 import type { CivilDate } from '../domain/dates'
 import type { MessageChannel, SenderRule } from '../domain/messages'
 import type { ChannelTable } from '../ipc/spec'
@@ -93,6 +94,34 @@ export interface AddMessageInput {
 export interface MessageCandidate extends EnquiryMatch {
   /** A person chose this client for the sender before. */
   remembered: boolean
+}
+
+/**
+ * Where one file of a message goes when the message is attached:
+ *
+ *   folder     the *Incoming* folder of the client or the enquiry
+ *   encrypted  the encrypted store under a category: a client's sealed file,
+ *              or kept with the enquiry until that is a client
+ *   none       nowhere: it is deleted
+ */
+export const HELD_FILE_PLACES = ['folder', 'encrypted', 'none'] as const
+export type HeldFilePlace = (typeof HELD_FILE_PLACES)[number]
+
+export interface HeldFileChoice {
+  id: number
+  to: HeldFilePlace
+  /** For `encrypted`. */
+  category?: DocumentCategory | null
+}
+
+/** Attaching a message to a client. */
+export interface FileToClientInput {
+  id: number
+  clientId: number
+  /** One for each file but those that are refused. */
+  files: HeldFileChoice[]
+  /** Offer this client first for the sender's next message. */
+  remember?: boolean
 }
 
 /** What adding one came to. */
