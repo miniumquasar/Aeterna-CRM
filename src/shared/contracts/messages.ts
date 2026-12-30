@@ -88,6 +88,15 @@ export interface AddMessageInput {
   body: string
   /** An instant, never in the future; now where none is given. */
   sentAt?: string | null
+  /** The files that came with it, by the tokens `messages.chooseFiles` gave. */
+  files?: string[]
+}
+
+/** A file a person chose for a message they are adding. A screen has its name and a token, never where it lies. */
+export interface ChosenMessageFile {
+  token: string
+  name: string
+  sizeBytes: number
 }
 
 /** A client or an open enquiry a message may be from. */
