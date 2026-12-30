@@ -18,6 +18,7 @@ import type { ClientFoldersSource } from '../backup/client-folders'
 import type { DataPaths } from '../app/paths'
 import type { Db } from '../db/connection'
 import { locationState, readMarker } from './location'
+import { puttingBack } from './put-back'
 import { filesUnder, MAX_DEPTH, type WalkOptions } from './walk'
 
 /** The most files one backup lists: a limit for the app's memory, far past any practice's client folders. */
@@ -42,6 +43,7 @@ export async function clientFoldersForBackup(db: Db, paths: Pick<DataPaths, 'pcF
     async reachable() {
       const marker = await readMarker(root)
       return marker.state === 'ok' && marker.id === id
-    }
+    },
+    puttingBack: () => puttingBack(root)
   }
 }

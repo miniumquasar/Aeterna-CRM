@@ -95,10 +95,12 @@ export type ClientFoldersSource =
       list(): Promise<{ files: readonly ClientFolderFile[]; unread: number } | null>
       /** Whether the place is still there. */
       reachable(): Promise<boolean>
+      /** What puts a backup's files back there, never over another. */
+      puttingBack(): PutFileBack
     }
 
-/** The place, while this PC can use it, with what puts a backup's files back there, never over another. */
-export type ReadyClientFolders = Extract<ClientFoldersSource, { state: 'ready' }> & { puttingBack(): PutFileBack }
+/** The place, while this PC can use it. */
+export type ReadyClientFolders = Extract<ClientFoldersSource, { state: 'ready' }>
 
 /** What a backup's client folders came to: what its header says, and what its list holds. */
 export interface ClientFoldersKept {

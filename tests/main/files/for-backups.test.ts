@@ -6,12 +6,13 @@
  * switch on holds them, and one made with it off says nothing of them. Real
  * files in scratch folders; every name is made up.
  */
+import { createHash } from 'node:crypto'
 import { mkdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { lstat, readdir } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { setDataPaths } from '@main/app/paths'
-import { setClientFoldersSource, type ClientFoldersSource } from '@main/backup/client-folders'
+import { setClientFoldersSource, type ReadyClientFolders } from '@main/backup/client-folders'
 import { backupKeys } from '@main/backup/crypto'
 import { readBackupHeader, readIndex } from '@main/backup/file'
 import type { Db } from '@main/db/connection'
@@ -55,7 +56,7 @@ async function chosen(db: Db, pcFolder: string): Promise<string> {
 }
 
 describe('clientFoldersForBackup()', () => {
-  const ready = async (walk?: WalkOptions): Promise<Extract<ClientFoldersSource, { state: 'ready' }>> => {
+  const ready = async (walk?: WalkOptions): Promise<ReadyClientFolders> => {
     const { db } = practice()
     const pcFolder = scratch()
     await chosen(db, pcFolder)
@@ -131,6 +132,19 @@ describe('clientFoldersForBackup()', () => {
     const failing = await ready({ lstat: async (path) => (path === root ? lstat(path, { bigint: true }) : Promise.reject(Object.assign(new Error('made up'), { code: 'EIO' }))) })
     put(...Array.from({ length: MOST_FAILURES_IN_A_ROW + 1 }, (_unused, n) => `Letter ${n}.pdf`))
     expect(await failing.list()).toBeNull()
+  })
+
+  it('puts a file back at its place in the client folders', async () => {
+    const source = await ready()
+    const content = 'the return'
+    const file = { rel: `${FOLDER}/Tax/Return 2026.pdf`, size: content.length, sha256: createHash('sha256').update(content).digest('hex'), modifiedAt: null }
+    const write = async (path: string): Promise<'written'> => {
+      writeFileSync(path, content)
+      return 'written'
+    }
+    expect(await source.puttingBack()(file, write)).toBe('put')
+    expect((await source.list())?.files.map((found) => found.rel)).toEqual([file.rel])
+    expect(await source.puttingBack()(file, write)).toBe('already')
   })
 
   it('takes a place that became another practice’s for one that has gone', async () => {
