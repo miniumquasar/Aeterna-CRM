@@ -2,7 +2,9 @@
  * Settings → Backups, drawn: where the backups stand (the last and the next,
  * how many are kept), Back up now, the daily schedule, the backup folder
  * (another drive recommended), every backup with Test, Restore and Delete, a
- * restore waiting for the next start, and the recovery sheet. Visual only
+ * restore waiting for the next start, and the recovery sheet. While the
+ * practice keeps client folders, also what each backup holds of them and
+ * putting them back. Visual only
  * (CLAUDE.md, State Separation; 03_UI_Spec §7.1): everything it shows and
  * does comes from useBackupsSection(). Owned by the backup domain.
  */
@@ -14,6 +16,7 @@ import {
   DatabaseBackup,
   FolderInput,
   FolderOpen,
+  FolderSync,
   HardDrive,
   History,
   RotateCw,
@@ -99,6 +102,10 @@ export function BackupsSectionView({
   testBackup,
   restoreBackup,
   deleteBackup,
+  clientFolders,
+  putFoldersBack,
+  putFoldersBackFromFile,
+  choosingFoldersFile,
   restartToRestore,
   restarting,
   cancelRestore,
@@ -162,6 +169,16 @@ export function BackupsSectionView({
               onClick={openRestoreFile}
             >
               Restore from a file…
+            </GlassButton>
+          )}
+          {putFoldersBackFromFile && (
+            <GlassButton
+              icon={FolderSync}
+              loading={choosingFoldersFile}
+              disabled={busy}
+              onClick={putFoldersBackFromFile}
+            >
+              Put client folders back from a file…
             </GlassButton>
           )}
           <GlassButton
@@ -336,7 +353,9 @@ export function BackupsSectionView({
             busy={busy}
             automaticTime={s.automatic ? s.time : null}
             onTest={testBackup}
+            clientFolders={clientFolders}
             onRestore={restoreBackup}
+            onPutFoldersBack={putFoldersBack ?? undefined}
             onDelete={deleteBackup}
           />
         )}

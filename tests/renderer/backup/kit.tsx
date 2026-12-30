@@ -117,6 +117,7 @@ export function backup(id: number, over: Partial<BackupRecord> = {}): BackupReco
     documents: 1_208,
     documentsBytes: 800_000_000,
     documentsMissing: 0,
+    clientFolders: { state: 'none', files: 0, missing: 0 },
     appVersion: '1.0.0',
     keyFingerprint: FINGERPRINT,
     otherKey: false,

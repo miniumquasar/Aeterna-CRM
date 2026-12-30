@@ -36,7 +36,7 @@ import type { AuditActor } from '@shared/contracts/aml'
 import { AML_CHECK_KINDS, CDD_OUTCOMES, ID_EVIDENCE_TYPES, ISSUE_SEVERITIES, ISSUE_STATUSES, PEP_OUTCOMES, RISK_LEVELS, SANCTIONS_OUTCOMES, VERIFICATION_METHODS } from '@shared/domain/aml'
 import type { SignInKind } from '@shared/contracts/analytics'
 import type { SignInOutcome } from '@shared/contracts/auth'
-import type { BackupKind, RecoverySheetStatus } from '@shared/contracts/backup'
+import { BACKUP_CLIENT_FOLDERS, type BackupKind, type RecoverySheetStatus } from '@shared/contracts/backup'
 import {
   CLIENT_TYPES,
   CONTACT_ROLES,
@@ -112,6 +112,7 @@ const SHARED: Record<string, readonly string[]> = {
   'aml_checks.risk_level': RISK_LEVELS,
   'aml_checks.sanctions_outcome': SANCTIONS_OUTCOMES,
   'aml_checks.verification_method': VERIFICATION_METHODS,
+  'backups.client_folders': BACKUP_CLIENT_FOLDERS,
   'ch_changes.category': CH_CHANGE_CATEGORIES,
   'client_contacts.idv_status': IDV_STATUSES,
   'client_contacts.role': CONTACT_ROLES,

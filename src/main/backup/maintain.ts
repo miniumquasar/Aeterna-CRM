@@ -1,6 +1,6 @@
 /**
- * Keeping a backup folder tidy: a stored document no backup in the folder
- * lists any more is removed. If a backup file there can't be read at all,
+ * Keeping a backup folder tidy: a stored document, or a client folder's
+ * file, that no backup in the folder lists any more is removed. If a backup file there can't be read at all,
  * or one made with this key can't be read with it, nothing is removed (it
  * may need one of them); a document written in the last day is left alone
  * too (another PC may be mid-backup to the same folder).
@@ -13,7 +13,7 @@
 import { rmSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { madeWith, type BackupKeys } from './crypto'
-import { headerIsGenuine, readBackupHeader, readIndex } from './file'
+import { blobsNeeded, headerIsGenuine, readBackupHeader, readIndex } from './file'
 import { backupFilesIn, blobPath, blobsIn } from './store'
 
 const DAY = 24 * 3_600_000
@@ -26,7 +26,7 @@ export interface CleanUp {
 }
 
 /**
- * The stored documents every backup in the folder made with this key lists,
+ * What every backup in the folder made with this key lists as stored there,
  * and whether any backup there was made with another. Throws if a backup
  * can't be read with this key.
  */
@@ -41,8 +41,7 @@ async function referencedBlobs(store: string, keys: BackupKeys, fingerprint: str
       continue
     }
     if (!headerIsGenuine(keys, header)) throw new Error(`${f} can’t be read with this key`)
-    const index = await readIndex(path, keys, header, dataStart)
-    for (const e of index.entries) if (e.blob) referenced.add(e.blob)
+    for (const name of blobsNeeded(await readIndex(path, keys, header, dataStart))) referenced.add(name)
   }
   return { referenced, otherKeys }
 }

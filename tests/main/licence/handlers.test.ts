@@ -229,6 +229,7 @@ const OPEN_WHEN_READ_ONLY: ReadonlyArray<{ row: string; channels: readonly Chann
       'backup.chooseFolder',
       'backup.restore',
       'backup.restoreFile',
+      'backup.restoreClientFolders',
       'backup.cancelRestore',
       'backup.restartToRestore',
       'recovery.savePdf',

@@ -161,6 +161,17 @@ export function ensureFolderRow(db: Db, clientId: number, who: Who, now: Date = 
 }
 
 /**
+ * Forgets that any client's folder was ever made, because the folders are
+ * started again in an empty place: the next pass makes each one anew, under
+ * the name its record has, instead of recording them all as missing. The
+ * files' own records stay, for the files a backup puts back. Runs inside the
+ * caller's transaction.
+ */
+export function forgetFoldersMade(db: Db, by: number, now: Date): void {
+  db.prepare("UPDATE file_folders SET made_at = NULL, seen_at = NULL, missing_since = NULL, updated_at = ?, updated_by = ? WHERE kind = 'client'").run(nowIso(now), by)
+}
+
+/**
  * Makes a folder record for every client that has none, whatever its status:
  * a former client's files are the practice's to keep too. Gives how many
  * were made. One transaction, in the clients' own order, so the same

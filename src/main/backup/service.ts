@@ -19,6 +19,7 @@ import {
   KEEP_AUTOMATIC_BACKUPS,
   type BackupActivity,
   type BackupActivityKind,
+  type BackupClientFolders,
   type BackupFolderView,
   type BackupKind,
   type BackupOverview,
@@ -38,6 +39,7 @@ import type { Db } from '../db/connection'
 import { getSetting, setSetting } from '../db/settings'
 import { UserFacingError } from '../ipc/errors'
 import { licensedFileName } from '../licence/gate'
+import { clientFoldersFor, clientFoldersProblem, heldColumns } from './client-folders'
 import { makeBackup, type BackupMadeFile, type BackupProgress } from './create'
 import { backupKeys, type BackupKeys } from './crypto'
 import type { BackupEnvironment } from './environment'
@@ -159,6 +161,9 @@ interface BackupRow {
   documents: number
   documents_bytes: number
   documents_missing: number
+  client_folders: BackupClientFolders
+  client_files: number
+  client_files_missing: number
   note: string | null
   made_by_name: string | null
   created_at: string
@@ -198,6 +203,7 @@ function toRecord(r: BackupRow, fingerprint: string, folderThere: (folder: strin
     documents: r.documents,
     documentsBytes: r.documents_bytes,
     documentsMissing: r.documents_missing,
+    clientFolders: { state: r.client_folders, files: r.client_files, missing: r.client_files_missing },
     appVersion: r.app_version,
     keyFingerprint: r.key_fingerprint,
     otherKey: r.key_fingerprint !== fingerprint,
@@ -344,6 +350,7 @@ const BUSY: Record<BackupActivityKind, string> = {
   backup: 'A backup is being made',
   test: 'A backup is being tested',
   restore: 'A restore is being prepared',
+  putBack: 'The client folders are being put back',
   tidy: 'Old backups are being tidied away'
 }
 
@@ -407,7 +414,8 @@ export async function backUp(
         databaseKey: env.key,
         appVersion: env.appVersion,
         fileName: (title, ext, at) => licensedFileName(title, ext, firmName(db), at),
-        now: o.now
+        now: o.now,
+        clientFolders: clientFoldersFor(db)
       },
       where.store,
       { kind: o.kind, actor: o.actor, note: o.note, onProgress: (p: BackupProgress) => step(p.stage, p.done, p.total) }
@@ -658,12 +666,12 @@ export async function adoptStrayBackups(db: Db, env: BackupEnvironment, now: Dat
   db.transaction(() => {
     const put = db.prepare(
       `INSERT OR IGNORE INTO backups (file_name, file_path, folder, kind, bytes, key_fingerprint, app_version, schema_version,
-         clients, documents, documents_bytes, documents_missing, note, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+         clients, documents, documents_bytes, documents_missing, client_folders, client_files, client_files_bytes, client_files_missing, note, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
     for (const f of found) {
       const h = f.header
-      put.run(f.name, f.path, f.folder, h.kind, f.bytes, h.keyFingerprint, h.appVersion, h.migration, h.counts.clients, h.documents.stored, h.documents.bytes, h.documents.missing, null, h.createdAt, now.toISOString())
+      put.run(f.name, f.path, f.folder, h.kind, f.bytes, h.keyFingerprint, h.appVersion, h.migration, h.counts.clients, h.documents.stored, h.documents.bytes, h.documents.missing, ...heldColumns(h.clientFolders), null, h.createdAt, now.toISOString())
     }
     recordChange(
       db,
@@ -694,6 +702,6 @@ export function backupProblem(db: Db, env: BackupEnvironment, now: Date): string
   }
   if (!settings.automatic && days >= 7) return `Automatic backups are off, and the last backup was made ${Math.floor(days)} days ago.`
   if (settings.automatic && days >= 3) return `The last backup was made ${Math.floor(days)} days ago.`
-  return null
+  return last ? clientFoldersProblem(last.client_folders) : null
 }
 

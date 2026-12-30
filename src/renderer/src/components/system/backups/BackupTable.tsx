@@ -1,10 +1,11 @@
 /**
  * The backups on this PC, newest first: when each was made and by whom,
  * what it holds, its size, its latest test, and Test, Restore and Delete
- * (the last two for partners). A backup whose file isn't there (a drive
+ * (the last two for partners). While the practice keeps client folders it
+ * also says what each holds of them, and a partner can put them back. A backup whose file isn't there (a drive
  * unplugged) says so and can only be removed from the list.
  */
-import { ArchiveRestore, FlaskConical, Trash2 } from 'lucide-react'
+import { ArchiveRestore, FlaskConical, FolderSync, Trash2 } from 'lucide-react'
 import type { BackupRecord } from '@shared/contracts/backup'
 import { formatDateTime, formatRelative, plural } from '../../../lib/format'
 import { EmptyState, GlassBadge, GlassButton, GlassTable, Tooltip, type Column } from '../../ui'
@@ -16,8 +17,12 @@ export interface BackupTableProps {
   /** A job is running: the actions wait. */
   busy: boolean
   automaticTime: string | null
+  /** Says what each backup holds of the client folders (the `clientFolders` switch). */
+  clientFolders?: boolean
   onTest: (b: BackupRecord) => void
   onRestore: (b: BackupRecord) => void
+  /** Puts a backup's client folders back; left out for a person who can't, and while they are switched off. */
+  onPutFoldersBack?: (b: BackupRecord) => void
   onDelete: (b: BackupRecord) => void
 }
 
@@ -50,7 +55,19 @@ function TestCell({ b }: { b: BackupRecord }): JSX.Element {
   )
 }
 
-export function BackupTable({ rows, canRestore, busy, automaticTime, onTest, onRestore, onDelete }: BackupTableProps): JSX.Element {
+/** What a backup holds of the client folders; nothing for one made without them, by choice or before they were there. */
+function FoldersHeld({ held: { state, files, missing } }: { held: BackupRecord['clientFolders'] }): JSX.Element | null {
+  if (state === 'none') return null
+  if (state !== 'included') return <div className="text-xs text-warning">Client folders: {state === 'no_room' ? 'no room for them' : 'not reached'}</div>
+  return (
+    <>
+      <div className="whitespace-nowrap text-xs text-fg-muted">Client folders: {plural(files, 'file')}</div>
+      {missing > 0 && <div className="text-xs text-warning">{plural(missing, 'file')} in them couldn’t be read</div>}
+    </>
+  )
+}
+
+export function BackupTable({ rows, canRestore, busy, automaticTime, clientFolders = false, onTest, onRestore, onPutFoldersBack, onDelete }: BackupTableProps): JSX.Element {
   const columns: Column<BackupRecord>[] = [
     {
       id: 'made',
@@ -79,16 +96,18 @@ export function BackupTable({ rows, canRestore, busy, automaticTime, onTest, onR
             {plural(b.clients, 'client')} · {plural(b.documents, 'document')}
           </div>
           {b.documentsMissing > 0 && <div className="text-xs text-warning">{plural(b.documentsMissing, 'document')} couldn’t be read</div>}
+          {clientFolders && <FoldersHeld held={b.clientFolders} />}
         </div>
       )
     },
-    { id: 'size', header: 'Size', align: 'end', width: '6.5rem', sortValue: (b) => b.bytes, hideBelow: 'lg', cell: (b) => <span className="whitespace-nowrap tabular-nums text-fg-muted">{formatBytes(b.bytes)}</span> },
+    // With a fourth button in the row, the size gives way below 1,536 px so that every button stays in sight at 1,280.
+    { id: 'size', header: 'Size', align: 'end', width: '6.5rem', sortValue: (b) => b.bytes, hideBelow: onPutFoldersBack ? '2xl' : 'lg', cell: (b) => <span className="whitespace-nowrap tabular-nums text-fg-muted">{formatBytes(b.bytes)}</span> },
     { id: 'test', header: 'Test', width: '11rem', sortValue: (b) => (b.test ? (b.test.ok ? 2 : 1) : 0), cell: (b) => <TestCell b={b} /> },
     {
       id: 'actions',
       header: <span className="sr-only">Actions</span>,
       align: 'end',
-      width: '8rem',
+      width: onPutFoldersBack ? '10.25rem' : '8rem',
       cell: (b) => {
         const when = formatDateTime(b.createdAt)
         return (
@@ -99,6 +118,11 @@ export function BackupTable({ rows, canRestore, busy, automaticTime, onTest, onR
             {canRestore && (
               <Tooltip content="Restore this backup at the next start" describe={false}>
                 <GlassButton size="sm" variant="ghost" iconOnly icon={ArchiveRestore} aria-label={`Restore the backup made ${when}`} disabled={busy || !b.present || b.otherKey} onClick={() => onRestore(b)} />
+              </Tooltip>
+            )}
+            {onPutFoldersBack && b.clientFolders.state === 'included' && (
+              <Tooltip content="Put the client folders back from this backup" describe={false}>
+                <GlassButton size="sm" variant="ghost" iconOnly icon={FolderSync} aria-label={`Put the client folders back from the backup made ${when}`} disabled={busy || !b.present || b.otherKey} onClick={() => onPutFoldersBack(b)} />
               </Tooltip>
             )}
             {canRestore && (

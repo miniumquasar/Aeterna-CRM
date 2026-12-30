@@ -6,7 +6,8 @@
  *             out to a working folder, opened read-only with the key and
  *             integrity-checked, its counts and its audit chain head compared
  *             with the header (the head the header anchors, OD-12), and every
- *             stored document decrypted and checked against its fingerprint
+ *             stored document, and every client-folder file, decrypted and
+ *             checked against its fingerprint
  *   stage     the same work, keeping the results in restore-staging/ inside the
  *             data folder: the database (brought up to this version's schema
  *             there and then, so a backup this version can't take is refused
@@ -53,6 +54,7 @@ import { MIGRATIONS } from '../db/migrations'
 import { keyFingerprint } from '../security/recovery-sheet'
 import { removeWithRetry, renameWithRetry, writeFileAtomic } from '../system/atomic-write'
 import { removeWorkLeftovers } from './create'
+import { checkFolderEntries, folderFileProblems, folderFilesWords, type FolderFilesChecked } from './client-folders'
 import { backupKeys, decryptFile, hashFile, type BackupKeys } from './crypto'
 import { countsIn, migrationsIn, openCopy, opensWithKey, schemaProblem } from './database-copy'
 import { anchoredHeadProblem, auditHeadIn, BackupFileError, extractDatabase, headerIsGenuine, readBackupHeader, readIndex, safeParts, type BackupHeader, type BackupIndex } from './file'
@@ -120,9 +122,11 @@ export interface BackupTest {
   problems: string[]
   counts: BackupHeader['counts'] | null
   documents: { expected: number; checked: number; notInFolder: number; damaged: number; bytes: number }
+  /** The files in the client folders that the backup holds, read back like the documents (client-folders.ts). */
+  clientFiles: FolderFilesChecked
 }
 
-export type RestoreProgress = { stage: 'database' | 'documents'; done: number; total: number }
+export type RestoreProgress = { stage: 'database' | 'documents' | 'clientFolders'; done: number; total: number }
 
 const plural = (n: number, one: string, many = `${one}s`): string => `${n.toLocaleString('en-GB')} ${n === 1 ? one : many}`
 
@@ -134,12 +138,13 @@ export async function testBackup(
 ): Promise<BackupTest> {
   const testedAt = opts.now.toISOString()
   const docs = { expected: 0, checked: 0, notInFolder: 0, damaged: 0, bytes: 0 }
+  let clientFiles: FolderFilesChecked = { expected: 0, checked: 0, notInFolder: 0, damaged: 0 }
   const problems: string[] = []
   let counts: BackupHeader['counts'] | null = null
   mkdirSync(opts.workDir, { recursive: true, mode: 0o700 })
   removeWorkLeftovers(opts.workDir)
   const temp = join(opts.workDir, `test-${process.pid}-${Date.now()}.db`)
-  const done = (summary: string): BackupTest => ({ ok: problems.length === 0, testedAt, summary, problems, counts, documents: docs })
+  const done = (summary: string): BackupTest => ({ ok: problems.length === 0, testedAt, summary, problems, counts, documents: docs, clientFiles })
   try {
     if (!existsSync(path)) {
       problems.push('The backup file isn’t there any more.')
@@ -191,11 +196,14 @@ export async function testBackup(
     opts.onProgress?.({ stage: 'documents', done: stored.length, total: stored.length })
     if (docs.notInFolder) problems.push(`${plural(docs.notInFolder, 'stored document')} ${docs.notInFolder === 1 ? 'is' : 'are'} missing from the documents folder beside the backup.`)
     if (docs.damaged) problems.push(`${plural(docs.damaged, 'stored document')} ${docs.damaged === 1 ? 'is' : 'are'} damaged.`)
+    clientFiles = await checkFolderEntries(keys, store, index.folders, (n, total) => opts.onProgress?.({ stage: 'clientFolders', done: n, total }))
+    problems.push(...folderFileProblems(clientFiles))
     const clients = plural(counts.clients, 'client')
+    const documents = docs.checked === 1 ? 'the 1 stored document was' : `all ${plural(docs.checked, 'stored document')} were`
     return done(
       problems.length
         ? `The database restores (${clients}), but: ${problems.join(' ')}`
-        : `Everything restores: the database opened with the key and passed its integrity check (${clients}), and ${docs.checked === 1 ? 'the 1 stored document was' : `all ${plural(docs.checked, 'stored document')} were`} read back and match.`
+        : `Everything restores: the database opened with the key and passed its integrity check (${clients}), and ${documents} read back and match.${folderFilesWords(clientFiles)}`
     )
   } catch (err) {
     problems.push(err instanceof RestoreError ? err.message : 'The test stopped because the backup couldn’t be read.')
@@ -357,10 +365,19 @@ export async function stageRestore(path: string, databaseKey: string, o: StageOp
       mkdirSync(dirname(out), { recursive: true, mode: 0o700 })
       const fh = await open(out, 'w', 0o600)
       let r: { sha256: string } | null = null
+      // A drive that refuses the write (a full one) stops the restore, which says so: only what the backup gives is damaged.
+      let refused: { by: unknown } | null = null
       try {
-        r = await decryptFile(keys, 'document', blob, async (plain) => {
-          await fh.write(plain)
-        }).catch(() => null)
+        const write = (plain: Buffer): Promise<void> =>
+          fh.write(plain).then(
+            () => undefined,
+            (err: unknown) => {
+              refused = { by: err }
+              throw err
+            }
+          )
+        r = await decryptFile(keys, 'document', blob, write).catch(() => null)
+        if (refused) throw (refused as { by: unknown }).by
         await fh.sync()
       } finally {
         await fh.close()

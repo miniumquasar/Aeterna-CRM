@@ -6,5 +6,6 @@
 import type { Migration } from '../../migrate'
 import { migration0301Backups } from './0301_backups'
 import { migration0302InstantShape } from './0302_instant_shape'
+import { migration0303BackupClientFolders } from './0303_backup_client_folders'
 
-export const backupMigrations: readonly Migration[] = [migration0301Backups, migration0302InstantShape]
+export const backupMigrations: readonly Migration[] = [migration0301Backups, migration0302InstantShape, migration0303BackupClientFolders]

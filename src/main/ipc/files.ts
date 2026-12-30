@@ -53,13 +53,15 @@ import { assertClientAccess, requireRole } from '../access/policy'
 import { thisComputer } from '../app/lease'
 import { registerPersonLinkCheck } from '../auth'
 import { dataPaths } from '../app/paths'
+import { setClientFoldersSource } from '../backup/client-folders'
 import { backupPlatform } from '../backup/platform'
 import type { Db } from '../db/connection'
 import { addFiles, addSealedFiles, MOST_FILES_ADDED, TOO_MANY_FILES, type AddDeps } from '../files/add'
 import { filesNamed, forgetFile, moveFiles, updateFile, type ChangeDeps } from '../files/change'
 import { pastedPictureName, readClipboardForFiling, withPastedPicture } from '../files/clipboard'
 import type { FileScansRow } from '../db/schema.generated'
-import { countClientFiles, countFilesAddedBy, ensureFolderRow, remakeFolder } from '../files/folders'
+import { countClientFiles, countFilesAddedBy, ensureFolderRow, forgetFoldersMade, remakeFolder } from '../files/folders'
+import { clientFoldersForBackup } from '../files/for-backups'
 import { listClientFiles } from '../files/listing'
 import { openClientFolder, openFile, showFile, type OpenDeps } from '../files/open'
 import { checkLocation, locationState, markerFile, newLocationId, practiceLocation, recordPracticeLocation, writeMarker, writePcPath } from '../files/location'
@@ -127,29 +129,44 @@ export const CONFIRM_FOLDER_MS = 30 * 60_000
 
 type ConfirmStep = 'choose' | 'connect'
 
+/** How a PC came to be connected, as the audit log and the app's log say it. */
+const CONNECTED = {
+  connected: { action: 'files.location.connect', summary: 'Connected a PC to the client folders', logged: 'This PC was connected to the client folders.' },
+  adopted: {
+    action: 'files.location.adopt',
+    summary: 'Confirmed a folder that had lost its marker as the practice’s client folders',
+    logged: 'A folder that had lost its marker was confirmed as the client folders, and this PC was connected to it.'
+  },
+  again: {
+    action: 'files.location.startAgain',
+    summary: 'Started the practice’s client folders again in an empty folder',
+    logged: 'The client folders were started again in an empty folder, and this PC was connected to it.'
+  }
+} as const
+
 /** Folders the main process showed in its dialog and is asking about, by token: who chose, in which step, and until when. Kept in memory only. */
-const toConfirm = new Map<string, { folder: string; actorId: number; step: ConfirmStep; until: number }>()
+const toConfirm = new Map<string, { folder: string; actorId: number; step: ConfirmStep; empty: boolean; until: number }>()
 
 /** Forgets every folder waiting on a person's confirmation (for tests). */
 export function forgetFoldersToConfirm(): void {
   toConfirm.clear()
 }
 
-/** A question about the folder, with a token that names it for one further call. */
-function askAbout(folder: string, actor: Actor, step: ConfirmStep, now: Date, message: string): FileLocationToConfirm {
+/** A question about the folder, with a token that names it for one further call. `empty` when the question is about an empty one. */
+function askAbout(folder: string, actor: Actor, step: ConfirmStep, now: Date, message: string, empty = false): FileLocationToConfirm {
   const at = now.getTime()
   for (const [token, entry] of toConfirm) if (entry.until < at) toConfirm.delete(token)
   const token = randomUUID()
-  toConfirm.set(token, { folder, actorId: actor.id, step, until: at + CONFIRM_FOLDER_MS })
+  toConfirm.set(token, { folder, actorId: actor.id, step, empty, until: at + CONFIRM_FOLDER_MS })
   return { confirm: 'own', token, message }
 }
 
-/** The folder a token names: for the person and the step it was given for, in time, and once only. */
-function confirmedFolder(token: string, actor: Actor, step: ConfirmStep, now: Date): string {
+/** The folder a token names, and whether the question was about an empty one: for the person and the step it was given for, in time, and once only. */
+function confirmedFolder(token: string, actor: Actor, step: ConfirmStep, now: Date): { folder: string; empty: boolean } {
   const entry = toConfirm.get(token)
   if (!entry || entry.until < now.getTime() || entry.actorId !== actor.id || entry.step !== step) throw invalid('Choose the folder again.', 'token')
   toConfirm.delete(token)
-  return entry.folder
+  return { folder: entry.folder, empty: entry.empty }
 }
 
 /** What a screen may send when a place is chosen or a PC connected: nothing, or the token of a `confirm` answer. Anything else, a path above all, is refused. */
@@ -300,6 +317,8 @@ export function registerFilesHandlers(): void {
     registerJob(scanJob())
     registerJob(watchJob())
   }
+  // While they are switched on, every backup holds the client folders' files too, and asks where they are as it is made (08 §5.6).
+  setClientFoldersSource(filesSwitches().clientFolders ? (db) => clientFoldersForBackup(db, { pcFolder: placePaths()?.pcFolder }) : null)
 
   // ── The client-folders place ──────────────────────────────────────────────
   handle('fileLocation.get', async (_req, ctx): Promise<FileLocation> => {
@@ -320,7 +339,7 @@ export function registerFilesHandlers(): void {
     if (!paths.pcFolder) throw conflict('This PC has no folder of its own to remember the place in, so a place can’t be chosen from it.')
 
     // A token names a folder this person chose in the dialog and has now confirmed; without one the dialog is shown.
-    const folder = token ? confirmedFolder(token, actor, 'choose', ctx.now()) : await backupPlatform().chooseFolder('Choose where client folders are kept')
+    const folder = token ? confirmedFolder(token, actor, 'choose', ctx.now()).folder : await backupPlatform().chooseFolder('Choose where client folders are kept')
     if (!folder) return null
     // The folder is checked on every call, so one that changed between the question and the answer is caught.
     const checked = await checkLocation(folder, paths, { practiceId: null, confirmedOwn: token !== null })
@@ -374,7 +393,8 @@ export function registerFilesHandlers(): void {
     if (!pcFolder) throw conflict('This PC has no folder of its own to remember the place in, so it can’t be connected.')
 
     // A token names a folder this partner chose in the dialog and has now confirmed; without one the dialog is shown.
-    const folder = token ? confirmedFolder(token, actor, 'connect', ctx.now()) : await backupPlatform().chooseFolder('Choose the folder that holds the practice’s client folders')
+    const confirmed = token ? confirmedFolder(token, actor, 'connect', ctx.now()) : null
+    const folder = confirmed ? confirmed.folder : await backupPlatform().chooseFolder('Choose the folder that holds the practice’s client folders')
     if (!folder) return null
     const checked = await checkLocation(folder, paths, { practiceId: practice.id, confirmedOwn: token !== null })
     if (!checked.ok) {
@@ -393,23 +413,37 @@ export function registerFilesHandlers(): void {
           'A client with no folder there gets a new one, and nothing already there is moved, renamed or deleted. If it is anything else, choose the right folder.'
       )
     }
-    // The place already has folders somewhere, so an empty folder is never it, whatever was confirmed.
-    if (checked.marker === 'none' && checked.empty) {
-      throw conflict('That folder is empty, so it isn’t where the practice’s client folders are. Choose the folder that holds them.')
+    // The place already has folders somewhere, so an empty folder isn't it. When they are lost it can take its place: a partner's word, for a folder asked about as empty and empty still.
+    const again = checked.marker === 'none' && checked.empty
+    if (again && !confirmed?.empty) {
+      if (confirmed || !roleAtLeast(actor.role, 'partner')) {
+        throw conflict('That folder is empty, so it isn’t where the practice’s client folders are. Choose the folder that holds them. If they are lost, a partner can start them again in an empty folder.')
+      }
+      return askAbout(
+        folder,
+        actor,
+        'connect',
+        ctx.now(),
+        'That folder is empty, so it isn’t where the practice’s client folders are. If they still exist, choose the folder that holds them. ' +
+          'If they are lost, AETERNA CRM can start them again here: every client gets a new folder, and a partner can put the files back from a backup in Settings → Backups. ' +
+          'Every other PC must then be connected to this folder too.',
+        true
+      )
     }
+    if (confirmed?.empty && !again && checked.marker === 'none') throw invalid('Choose the folder again.', 'token')
 
     // A folder that lost its marker gets it back first; then the record and this PC's path together. A failure leaves things as they were.
     const adopted = checked.marker === 'none'
+    const how = CONNECTED[again ? 'again' : adopted ? 'adopted' : 'connected']
     const pc = thisComputer().pc
     if (adopted) await writeMarker(checked.path, practice.id)
     try {
       ctx.db.transaction(() => {
+        if (again) forgetFoldersMade(ctx.db, actor.id, ctx.now())
         recordChange(
           ctx.db,
           actor,
-          adopted
-            ? { action: 'files.location.adopt', entity: 'file_location', entityId: practice.id, summary: 'Confirmed a folder that had lost its marker as the practice’s client folders', after: { id: practice.id, pc } }
-            : { action: 'files.location.connect', entity: 'file_location', entityId: practice.id, summary: 'Connected a PC to the client folders', after: { id: practice.id, pc } },
+          { action: how.action, entity: 'file_location', entityId: practice.id, summary: how.summary, after: { id: practice.id, pc } },
           ctx.now()
         )
         writePcPath(pcFolder, practice.id, checked.path, ctx.now())
@@ -418,7 +452,7 @@ export function registerFilesHandlers(): void {
       if (adopted) rmSync(markerFile(checked.path), { force: true })
       throw err
     }
-    ctx.log.info(adopted ? 'A folder that had lost its marker was confirmed as the client folders, and this PC was connected to it.' : 'This PC was connected to the client folders.')
+    ctx.log.info(how.logged)
     return locationFor(ctx.db, actor)
   })
 

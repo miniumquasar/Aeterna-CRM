@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** the integration branch `claude/aeterna-crm-build` at `4bda608`; the app's code is as at `fc64abf` · **Last recorded pass:** 383, on `4bda608` (the full check of `feat/files-drop-paste`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `feat/files-backup`, from the integration branch at `1d8acb4`; the app's code is as at `ec1627c` · **Last recorded pass:** 383, on `4bda608` (the full check of `feat/files-drop-paste`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
@@ -45,8 +45,8 @@
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 139 of 139 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 331 of 339 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A, 9B and 9D now (OD-113), 9G, the Mac app, now (OD-132), the later blocks when the owner says yes; *(13 Dec 2026, OD-144)* 9G's P9.61 to P9.68c were built and ticked on `chore/merge-9g`, which never merges here; 9G's Close, P9.69 and every later Mac task are done in Aeterna-CRM-MAC. *(pass 365, F1)* Was: "9G and every later Mac task are built in Aeterna-CRM-MAC" | 73 of 101 done |
-| 11 | Client files, messages and onboarding (the owner's approval of 25 Dec 2026, OD-146; `08_Client_Files_Messages_Onboarding.md`): block 11A, clear the way; then client folders and tags (11B, filed 25 Dec 2026 by P11.6), enquiries and the review list (11C), email in and out (11D), group reminders by email (11E), the WhatsApp link after its trial (11F), onboarding (11G), proposals and letters (11H) and Microsoft 365 mailboxes (11I), each block filed by its own design task | 151 of 166 done |
-| **All** | | **1747 of 1801 done** |
+| 11 | Client files, messages and onboarding (the owner's approval of 25 Dec 2026, OD-146; `08_Client_Files_Messages_Onboarding.md`): block 11A, clear the way; then client folders and tags (11B, filed 25 Dec 2026 by P11.6), enquiries and the review list (11C), email in and out (11D), group reminders by email (11E), the WhatsApp link after its trial (11F), onboarding (11G), proposals and letters (11H) and Microsoft 365 mailboxes (11I), each block filed by its own design task | 174 of 182 done |
+| **All** | | **1770 of 1817 done** |
 | Build order | The owner's actions A1–A26 and the stage steps S2.1–S7.3 and S11.1 (*Build order*). *(25 Dec 2026, OD-146)* Was: "A1–A20", 16 of 44. *(25 Dec 2026, P11.6)* Was: "A1–A25 and the stage steps S2.1–S7.3", 16 of 49. *(28 Dec 2026, A25)* Was: 16 of 51 | 17 of 51 done |
 
 ---
@@ -277,7 +277,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 521 (516 done) | Stage 5 done | S6.5 |
 | **7. Income Tax live** | HMRC's approval after SDST's answer, the production scope, a release and a reconnect; shadow mode and the pilot | 2 | SDST confirms (A4 a) | S7.3 |
 | **8. Later** | 07's C12: Income Tax filing, the Assist APIs, the Self Assessment account, each after its own design pass (parked list) | — | HMRC availability; owner decisions | — |
-| **11. Phase 11: client files, messages and onboarding** | The owner's approval of 25 Dec 2026 (OD-146; `08_Client_Files_Messages_Onboarding.md`). Block 11A clears the way: the decisions, the unzipper override (OD-134 as changed), what else the audits report, the plan tools, the Close of `fix/key-and-temp-store` and block 11B's design. Then blocks 11B to 11I in 08 §11's order, each filed by its own design task and switched on by its own task. *(25 Dec 2026, P11.6)* Block 11B, client folders and tags, is filed: P11.7 to P11.72, on twelve branches | 166 (151 done) | Now (the owner's approval of 25 Dec 2026, OD-146) | Each block's switch-on task and its Installer pass (A21 to A26). For block 11B: P11.71, after A21 and A26 |
+| **11. Phase 11: client files, messages and onboarding** | The owner's approval of 25 Dec 2026 (OD-146; `08_Client_Files_Messages_Onboarding.md`). Block 11A clears the way: the decisions, the unzipper override (OD-134 as changed), what else the audits report, the plan tools, the Close of `fix/key-and-temp-store` and block 11B's design. Then blocks 11B to 11I in 08 §11's order, each filed by its own design task and switched on by its own task. *(25 Dec 2026, P11.6)* Block 11B, client folders and tags, is filed: P11.7 to P11.72, on twelve branches | 182 (174 done) | Now (the owner's approval of 25 Dec 2026, OD-146) | Each block's switch-on task and its Installer pass (A21 to A26). For block 11B: P11.71, after A21 and A26 |
 
 ### The order in full
 
@@ -300,7 +300,7 @@ Only the code spans are the order; the words around them say what each group is.
   - **6A.** The rest of Phase 3, then Phase 4 (with P1.3b to P1.3g, the secret scan widened and `.gitignore` with it, straight after P4.1), ending in the release candidate: `P3.53–P3.59, P3.62, P3.62a, P3.63, P3.63a, P3.64, P3.64a, P3.66–P3.71a, P3.74–P3.81a, P3.86, P3.86a, P3.82–P3.85a, P3.87–P3.91a, P3.93, P3.93a, P3.95–P3.108a, P3.110, P3.110a, P3.111, P3.111c, P3.112, P3.112a, P3.114, P3.114a, P3.115, P3.115a, P3.115b, P3.117–P3.122b, P3.124, P3.124a, P3.124b, P3.125, P3.125a, P3.127, P3.127a, P3.128, P3.128a, P3.128b, P3.130–P3.140a, P3.142–P3.152a, P3.154, P3.154a, P3.156–P3.170va, P3.172, P3.172aa–P3.172dp, P3.173, P3.173a, P3.173b, P3.173c, P3.173d, P3.173e, P3.174, P4.1, P1.3b, P1.3c, P1.3d, P1.3e, P1.3f, P1.3g, P4.1a, P4.2, P4.2a, P4.17, P4.17a, P4.3–P4.16e, P4.18–P4.25d, P4.27, P4.27a, P4.27b, P4.27c, P4.27d, P4.27e, P4.27f, P4.27g, P4.27h, P4.27i, P4.27j, P4.27ja, P4.26, P4.28–P4.43, P4.32a, P4.31, P4.32`. Then S6.1.
   - **6B.** The evidence pack, which follows 6A's accessibility statement, then HMRC's approval and the pilot: `P8.93, P8.97, P8.100`. S6.2 to S6.4 come between HMRC's approval and the pilot, and S6.5 closes the stage.
 - **Stage 7.** `P8.99, P8.1b`, then S7.1 to S7.3.
-- **Stage 11. Phase 11 (OD-146), taken now.** The owner's approval of 25 Dec 2026. Block 11A first: the records; then the unzipper override, what else the audits report and the plan tools on one branch, merged with the first *Full check* since pass 346; then the Close of the fix branch that has waited on that check since 11 Dec 2026; then block 11B's design: `P11.1, P11.2, P11.2a, P11.2b, P11.2c, P11.3, P11.4, P11.5, P11.6`. Then block 11B, client folders and tags (filed by that design on 25 Dec 2026), branch by branch in the order of its table, each branch merged before the next is cut: `P11.7, P11.8, P11.8a, P11.8aa, P11.8ab, P11.8b, P11.8ba, P11.8bb, P11.8c, P11.8d, P11.9, P11.9a, P11.9b, P11.10, P11.11, P11.12, P11.13, P11.14, P11.14a, P11.15, P11.15a, P11.14b, P11.15b, P11.16, P11.16a, P11.16b, P11.17, P11.17a, P11.18, P11.18a, P11.18b, P11.19, P11.19a, P11.20, P11.21, P11.22, P11.23, P11.24, P11.24a, P11.24b, P11.24c, P11.25, P11.26, P11.27, P11.28, P11.28a, P11.28b, P11.28ba, P11.28c, P11.29, P11.29a, P11.29b, P11.29c, P11.30, P11.30a, P11.31, P11.31a, P11.31b, P11.32, P11.33, P11.34, P11.34a, P11.34b, P11.34c, P11.35, P11.36, P11.36a, P11.37, P11.38, P11.38a, P11.38b, P11.39, P11.39a, P11.40, P11.40a, P11.41, P11.41a, P11.42, P11.42a, P11.43, P11.43a, P11.43c, P11.43b, P11.44, P11.44a, P11.44b, P11.45, P11.45a, P11.46, P11.46a, P11.46b, P11.47, P11.47a, P11.47b, P11.48, P11.48a, P11.49, P11.49a, P11.49b, P11.50, P11.50a, P11.50b, P11.51, P11.51a, P11.51b, P11.51c, P11.51d, P11.52, P11.52a, P11.53, P11.53a, P11.53b, P11.53c, P11.53d, P11.54, P11.54a, P11.54b, P11.55, P11.55a, P11.56, P11.56a, P11.57, P11.57a, P11.58, P11.58a, P11.58b, P11.59, P11.59a, P11.59c, P11.59b, P11.59d, P11.60, P11.60a, P11.61, P11.61d, P11.61a, P11.61e, P11.61f, P11.61b, P11.61c, P11.62, P11.62a, P11.63, P11.63a, P11.63b, P11.64, P11.65, P11.65a, P11.65b, P11.66, P11.66a, P11.67, P11.68, P11.69, P11.70, P11.71, P11.72`. The switch goes on with the last branch but one, after the owner's Installer pass on real PCs (A26); the design of block 11C can be done while that pass is awaited. Each later block's rows join this bullet when its design task files them.
+- **Stage 11. Phase 11 (OD-146), taken now.** The owner's approval of 25 Dec 2026. Block 11A first: the records; then the unzipper override, what else the audits report and the plan tools on one branch, merged with the first *Full check* since pass 346; then the Close of the fix branch that has waited on that check since 11 Dec 2026; then block 11B's design: `P11.1, P11.2, P11.2a, P11.2b, P11.2c, P11.3, P11.4, P11.5, P11.6`. Then block 11B, client folders and tags (filed by that design on 25 Dec 2026), branch by branch in the order of its table, each branch merged before the next is cut: `P11.7, P11.8, P11.8a, P11.8aa, P11.8ab, P11.8b, P11.8ba, P11.8bb, P11.8c, P11.8d, P11.9, P11.9a, P11.9b, P11.10, P11.11, P11.12, P11.13, P11.14, P11.14a, P11.15, P11.15a, P11.14b, P11.15b, P11.16, P11.16a, P11.16b, P11.17, P11.17a, P11.18, P11.18a, P11.18b, P11.19, P11.19a, P11.20, P11.21, P11.22, P11.23, P11.24, P11.24a, P11.24b, P11.24c, P11.25, P11.26, P11.27, P11.28, P11.28a, P11.28b, P11.28ba, P11.28c, P11.29, P11.29a, P11.29b, P11.29c, P11.30, P11.30a, P11.31, P11.31a, P11.31b, P11.32, P11.33, P11.34, P11.34a, P11.34b, P11.34c, P11.35, P11.36, P11.36a, P11.37, P11.38, P11.38a, P11.38b, P11.39, P11.39a, P11.40, P11.40a, P11.41, P11.41a, P11.42, P11.42a, P11.43, P11.43a, P11.43c, P11.43b, P11.44, P11.44a, P11.44b, P11.45, P11.45a, P11.46, P11.46a, P11.46b, P11.47, P11.47a, P11.47b, P11.48, P11.48a, P11.49, P11.49a, P11.49b, P11.50, P11.50a, P11.50b, P11.51, P11.51a, P11.51b, P11.51c, P11.51d, P11.52, P11.52a, P11.53, P11.53a, P11.53b, P11.53c, P11.53d, P11.54, P11.54a, P11.54b, P11.55, P11.55a, P11.56, P11.56a, P11.57, P11.57a, P11.58, P11.58a, P11.58b, P11.59, P11.59a, P11.59c, P11.59b, P11.59d, P11.60, P11.60a, P11.61, P11.61d, P11.61a, P11.61e, P11.61f, P11.61b, P11.61c, P11.62, P11.62a, P11.63c, P11.63d, P11.63, P11.63a, P11.63b, P11.63e, P11.64, P11.64a, P11.64b, P11.64c, P11.65, P11.65c, P11.65d, P11.65e, P11.65f, P11.65a, P11.65l, P11.65g, P11.65h, P11.65i, P11.65b, P11.65j, P11.65k, P11.66, P11.66a, P11.67, P11.68, P11.69, P11.70, P11.71, P11.72`. The switch goes on with the last branch but one, after the owner's Installer pass on real PCs (A26); the design of block 11C can be done while that pass is awaited. Each later block's rows join this bullet when its design task files them.
 
 ### Owner actions and stage steps
 
@@ -18112,7 +18112,7 @@ Stage 1 of 08 §11, filed by P11.6 on 25 Dec 2026. 08 §5 is the plan. `01_PRD.m
 | `feat/files-tab` | P11.49 to P11.56 (13) | The client file's Files tab: the list, the file dialog, the tag picker, filter, sort and group, many at once, sealing, duplicates and missing files, live |
 | `feat/files-screen` | P11.56a, P11.57 to P11.59b with P11.57a, P11.58a, P11.58b, P11.59c and P11.59d (11) | Clients → Files: the search across clients, its tab, and Go to… |
 | `feat/files-drop-paste` | P11.60 to P11.62a, with P11.61d to P11.61f (11) | Paste, and files dropped on the tab through the bridge |
-| `feat/files-backup` | P11.63 to P11.65b (7) | Backups that hold the client folders, their test, and putting the folders back |
+| `feat/files-backup` | P11.63c to P11.65l (23) | Backups that hold the client folders, their test, and putting the folders back |
 | `feat/files-on` | P11.66 to P11.71 (7) | The flow in the built app, the guides, the checks for real PCs, the specifications brought in line, the review, and the switch |
 | `docs/phase-11c-design` | P11.72 (1) | Block 11C's design and rows (documents only) |
 
@@ -19631,73 +19631,247 @@ What only real PCs can show is listed by P11.68 and checked by the owner as A26,
   - Commit: `fix(files): keep the tab's count on one line, and say drop and paste`
   - Note: Done in fc64abf. Looked at in the built app at 1,024 px ("9 files · 657 bytes" on one line, where it had taken five) and 1,280 px (the button's words shown). One wrong edit that takes the button's name away showed a missing check, now added; the old words for no files are refused. `npm run typecheck`, `npm run lint`, `tests/renderer/files` and `tests/repo` pass. Documents: `03_UI_Spec.md` §7.6.
 
-- [ ] P11.63 Put the client folders' files in a backup
-  - Why: 08 §5.6: a backup will also hold the client folders, encrypted inside the backup and kept once per content.
-  - Files: `src/main/backup/file.ts`, `src/main/backup/create.ts`, `tests/main/backup/client-folders.test.ts` (new)
+- [x] P11.63c Let a backup list the client folders’ files, and keep them through the tidy — 426ec3e
+  - Why: Filed on designing this branch (29 Dec 2026). The tidy removes a day after it was stored every file of the documents store that no backup’s list names (`cleanUpStore()`, `src/main/backup/maintain.ts`), and it reads `entries` alone: the files P11.63 stores under `folders` would have gone from every backup but the newest. No row said so.
+  - Files: `src/main/backup/file.ts`, `src/main/backup/maintain.ts`, `tests/main/backup/client-folders.test.ts` (new)
   - Depends on: P11.24
-  - Acceptance: A backup's source can name a client-folders location. Each file under it (walked as stored documents are, without working files, dot files and the marker) is encrypted into the backup folder's store, only if the store doesn't already hold that content, and listed in the sealed index under `folders`, with its path inside the location. The header gains `clientFolders`, `{ state: 'included' | 'unreachable' | 'none', listed, stored, bytes, missing }`, covered by its MAC; a backup made before this has none and restores as before. A file that can't be read is listed as missing and the backup goes on. With no location, or one that can't be reached, the backup is made without the folders and says so in the header. `AETBAK03` stays the format.
+  - Acceptance: The sealed index may hold `folders`, entries like the documents’ with when each file’s content last changed (`modified`); a list that isn’t one is refused as damaged. The header may hold `clientFolders` (P11.63’s shape, with a fourth state, `no_room`). `blobsNeeded()` gives every stored file an index names, in either list, and the tidy goes by it. A backup without them reads as before.
+  - Verify: `npm run gate`; `npm test -- tests/main/backup`
+  - Branch: `feat/files-backup`
+  - Commit: `feat(backup): let a backup list the client folders' files`
+  - Documents in the same commit: `04_TRD.md` §9.6
+  - Note: `426ec3e`. `src/main/backup/file.ts`: `ClientFoldersHeld` in the header under its MAC, `folders` and an entry's `modified` in the sealed index, `blobsNeeded()`; a `folders` that is no list is refused as damaged. `maintain.ts`: the tidy goes by `blobsNeeded()`. `tests/main/backup/client-folders.test.ts` (3 cases): the list read back as written and absent from a backup without it; what counts as needed; the tidy keeping a client-folder file while a backup names it and letting it go when none does. Wrong edits: 4 tried (either list left out of what is needed, a damaged list taken, nothing listed kept), all refused. Checks: typecheck, lint, `tests/main/backup` (73), `tests/repo`. The finding is this row's *Why*: P11.63 as filed would have lost files.
+
+- [x] P11.63d Move the keeping of a file out of `create.ts` — 128c261
+  - Why: P11.63 stores a client-folder file exactly as a stored document is stored. The code that does it is private to `create.ts`. Split from P11.63 under plan rule 2.
+  - Files: `src/main/backup/keep.ts` (new), `src/main/backup/create.ts`
+  - Depends on: P11.63c
+  - Acceptance: `keepFile()`, the fingerprints it goes by, `BackupError` and `plainBackupError()` are in `keep.ts`; `create.ts` calls them and gives out the last two as before. Nothing a backup does changes.
+  - Verify: `npm run gate`; `npm test -- tests/main/backup`
+  - Branch: `feat/files-backup`
+  - Commit: `refactor(backup): move the keeping of a file out of create.ts`
+  - Note: `128c261`. `src/main/backup/keep.ts` (new) holds `keepFile()`, `readFingerprints()`, `rememberFingerprints()`, `BackupError` and `plainBackupError()`, word for word but for their names and for a file being named by its path, its place in the list and what its fingerprint is remembered by; `create.ts` calls them. No test changed: `tests/main/backup` (73) passes as before. Checks: typecheck, lint, `tests/repo`.
+
+- [x] P11.63 Put the client folders' files in a backup — 702072d
+  - Why: 08 §5.6: a backup will also hold the client folders, encrypted inside the backup and kept once per content.
+  - Files: `src/main/backup/client-folders.ts` (new), `src/main/backup/create.ts`, `tests/main/backup/client-folders.test.ts`
+  - Depends on: P11.63d
+  - Acceptance: A backup's source can name a client-folders location. Each file under it (walked as stored documents are, without working files, dot files and the marker) is encrypted into the backup folder's store, only if the store doesn't already hold that content, and listed in the sealed index under `folders`, with its path inside the location. The header gains `clientFolders`, `{ state: 'included' | 'unreachable' | 'none', listed, stored, bytes, missing }`, covered by its MAC; a backup made before this has none and restores as before. A file that can't be read is listed as missing and the backup goes on. With no location, or one that can't be reached, the backup is made without the folders and says so in the header. `AETBAK03` stays the format. *(Amended on building, 29 Dec 2026.)* The files domain walks the folders and hands the list over (P11.64b), since this domain is below it. A backup is also made without them, as `no_room`, when the backup folder’s drive hasn’t room for what is new in them and 2 GiB to spare, and as `unreachable` when a file gives no answer; a backup folder that lies inside the client folders is left out, or each backup would hold those before it.
   - Verify: `npm run gate`; `npm test -- tests/main/backup`
   - Branch: `feat/files-backup`
   - Commit: `feat(backup): put the client folders' files in a backup`
   - Documents in the same commit: `04_TRD.md` §9.6
+  - Note: `702072d`. `src/main/backup/client-folders.ts` (new): `keepClientFolders()`, `forgetGoneFiles()`, `ROOM_LEFT` (2 GiB). `create.ts`: `BackupSource.clientFolders`, asked after the documents; the stage `clientFolders`; the header, the list and the audit entry say what came of it, and say nothing when no source is given. The files domain will walk the folders and hand the list over (P11.64b); here a stand-in does. Behaviour decided on building: when the drive hasn't room for what is new and 2 GiB to spare the backup is made without them (`no_room`); a file that gives no answer in two minutes and a second for each MiB means the place has gone; a backup folder lying inside the client folders is left out, or each backup would hold those before it; a file's fingerprint is remembered under `folders:` and its place, and forgotten when a backup that saw everything no longer finds it. `tests/main/backup/client-folders.test.ts` has 15 cases now. Wrong edits: 40 tried on `client-folders.ts`, `create.ts` and `keep.ts`; eight gaps closed (among them that each of a fingerprint's size and two times is compared by itself), all refused at the end. Checks: typecheck, lint, `tests/main/backup`, `tests/repo`. Docs: 04_TRD §9.6.
 
-- [ ] P11.63a Record what a backup holds of the client folders (backup migration 0303)
+- [x] P11.63a Record what a backup holds of the client folders (backup migration 0303) — 97f4640
   - Why: `CLAUDE.md` (*Schema changes only through migrations*). The Backups list says what each backup holds.
-  - Files: `src/main/db/migrations/0300_backup/0303_backup_client_folders.ts` (new), `src/main/db/migrations/0300_backup/index.ts`, `tests/main/migrate.test.ts`; `src/main/db/schema.generated.ts` (regenerated)
+  - Files: `src/main/db/migrations/0300_backup/0303_backup_client_folders.ts` (new), `src/main/db/migrations/0300_backup/index.ts`; `src/main/db/schema.generated.ts` (regenerated)
   - Depends on: P11.63
-  - Acceptance: Migration `0303_backup_client_folders` adds to `backups`: `client_folders` (`none`, `included` or `unreachable`; default `none`), `client_files`, `client_files_bytes` and `client_files_missing` (each not negative, default 0). Rows already there read `none` and 0. One unit with P11.63b.
+  - Acceptance: Migration `0303_backup_client_folders` adds to `backups`: `client_folders` (`none`, `included`, `unreachable` or `no_room`; default `none`), `client_files`, `client_files_bytes` and `client_files_missing` (each not negative, default 0). Rows already there read `none` and 0. One unit with P11.63b.
   - Verify: `npm run typecheck`, `npm run lint`; the tests run once P11.63b is done
   - Branch: `feat/files-backup`
   - Commit: `feat(backup): record what a backup holds of the client folders`
+  - Note: `97f4640`. `0303_backup_client_folders`: four `ALTER TABLE backups ADD COLUMN`, each with its CHECK and default, in place; `client_folders` also allows `no_room`. `schema.generated.ts` regenerated. One unit with P11.63b, which describes the columns and runs the tests. Checks: typecheck, lint, `tests/main/schema-generated.test.ts` (9).
 
-- [ ] P11.63b Describe the new backup columns
+- [x] P11.63b Describe the new backup columns — 7a43485
   - Why: `05_Schema.md` §4.3 rules 9 and 11; `tests/main/schema-enums.test.ts`. Split from P11.63a under plan rule 2.
   - Files: `src/shared/contracts/import-dictionary.ts`, `src/shared/contracts/backup.ts`, `tests/main/schema-enums.test.ts`; `docs/05_Schema.md` — the document edit is not a code file
   - Depends on: P11.63a
-  - Acceptance: The dictionary labels the four columns. `BACKUP_CLIENT_FOLDERS` is exported from the backup contract and listed under `SHARED`. `05_Schema.md` §4.1's backup row and §6.11.2 gain them. The tests of P11.9a pass.
+  - Acceptance: The dictionary labels the four columns. `BACKUP_CLIENT_FOLDERS` is exported from the backup contract and listed under `SHARED`. `05_Schema.md` §4.1's backup row and §6.11.2 gain them. The tests of P11.9a pass. The contract also gains `ClientFoldersPutBack`, what putting them back comes to (used from P11.65).
   - Verify: `npm run gate`; `npm test -- tests/main/migrate.test.ts tests/main/schema-enums.test.ts tests/main/schema-generated.test.ts tests/main/import/explorer.test.ts tests/docs/schema-doc.test.ts`
   - Branch: `feat/files-backup`
   - Commit: `feat(backup): describe the client-folders columns of backups`
+  - Note: `7a43485`. `BACKUP_CLIENT_FOLDERS` and `ClientFoldersPutBack` in `src/shared/contracts/backup.ts`; the dictionary's labels, and the fingerprints' entry, which now says it holds client-folder files too; `SHARED` in `tests/main/schema-enums.test.ts`; `05_Schema.md` §4.1, §6.11.2 and §6.11.3. Checks: typecheck, lint, `tests/main/migrate.test.ts`, `schema-enums.test.ts`, `schema-generated.test.ts`, `migration-rules.test.ts`, `tests/main/import/explorer.test.ts`, `tests/docs`, `tests/repo`.
 
-- [ ] P11.64 Give every backup the location, and say when it could not be reached
-  - Why: 08 §5.6. The backup domain is below the files domain, so the files domain hands it the location, as other domains hand in their sources (`src/main/app/cross-domain.ts`).
-  - Files: `src/main/backup/service.ts`, `src/main/ipc/files.ts`, `tests/main/backup/client-folders.test.ts`
+- [x] P11.63e Write what a backup holds of the client folders in its row — 90c0f4a
+  - Why: P11.63a’s columns, filled. Split from P11.64 under plan rule 2.
+  - Files: `src/main/backup/create.ts`, `src/main/backup/client-folders.ts`, `tests/main/backup/client-folders.test.ts`
   - Depends on: P11.63b
-  - Acceptance: The backup service takes a source for the client folders, `setClientFoldersSource()`, which `registerFilesHandlers()` sets with the switch on: it answers the location's path when `ready`, `unreachable` when chosen but not reached, or `none`. A manual and a scheduled backup both use it, and the row written to `backups` holds the four columns. A backup made while the location was chosen and not reached is still made, is marked `unreachable`, and raises the notice "The last backup doesn't hold the client folders: their place couldn't be reached." With the switch off nothing is set and backups are exactly today's. `service.ts` stays under 800 lines.
+  - Acceptance: The row a backup writes holds the state, the files, their size and how many couldn’t be read, and `none` and zeros for a backup that says nothing of them.
+  - Verify: `npm run gate`; `npm test -- tests/main/backup`
+  - Branch: `feat/files-backup`
+  - Commit: `feat(backup): write what a backup holds of the client folders in its row`
+  - Documents in the same commit: `04_TRD.md` §9.6
+  - Note: `90c0f4a`. `heldColumns()` in `client-folders.ts` gives the four columns in their order, `none` and zeros for a backup that says nothing of them; `create.ts` writes them. One case: no source, no place, a place not reached, and one with a file gone and three places not looked at. Wrong edits: 3 tried (the state lost, listed for stored, nothing written), all refused once the case held a file that couldn't be read. Checks: typecheck, lint, `tests/main/backup`, `tests/repo`. Docs: 04_TRD §9.6.
+
+- [x] P11.64 Give every backup the location, and say when it could not be reached — aeb8db7
+  - Why: 08 §5.6. The backup domain is below the files domain, so the files domain hands it the location, as other domains hand in their sources (`src/main/app/cross-domain.ts`).
+  - Files: `src/main/backup/service.ts`, `src/main/backup/client-folders.ts`, `tests/main/backup/client-folders.test.ts`
+  - Depends on: P11.63e
+  - Acceptance: The backup service takes a source for the client folders, `setClientFoldersSource()`, which `registerFilesHandlers()` sets with the switch on: it answers the location's path when `ready`, `unreachable` when chosen but not reached, or `none`. A manual and a scheduled backup both use it, and the row written to `backups` holds the four columns. A backup made while the location was chosen and not reached is still made, is marked `unreachable`, and raises the notice "The last backup doesn't hold the client folders: their place couldn't be reached." With the switch off nothing is set and backups are exactly today's. `service.ts` stays under 800 lines. *(Amended on building, 29 Dec 2026.)* The files domain's side is P11.64b; a backup found in the folder and listed again has its columns from its header; and the notice has words for `no_room` too.
   - Verify: `npm run gate`; `npm test -- tests/main/backup tests/repo/size-ratchet.test.ts`
   - Branch: `feat/files-backup`
   - Commit: `feat(backup): give every backup the client-folders location`
   - Documents in the same commit: `02_AppFlow.md` §12 (Backups)
+  - Note: `aeb8db7`. `setClientFoldersSource()`, `clientFoldersFor()` and `clientFoldersProblem()` in `client-folders.ts`; `service.ts` (704 lines) hands the source to each backup, gives a backup found in the folder its columns from its header, and adds the notice to `backupProblem()`. Whatever goes wrong in finding the place, the database is still backed up and the backup says it hasn't got them. With no source set nothing changes. Four cases through the registry and the daily job. Wrong edits: 7 tried, all refused. Checks: typecheck, lint, `tests/main/backup`, `tests/repo`. Docs: 04_TRD §9.6, 02_AppFlow (the status banner).
 
-- [ ] P11.65 Test a backup's client-folder files, and put them back
-  - Why: 08 §5.6: a restore puts the folders back. A restore replaces the database at the next start; the folders are plain files outside the app's data, so they are put back by an action of their own, into the place this PC is connected to.
-  - Files: `src/main/backup/client-folders.ts` (new), `src/main/backup/restore.ts`, `tests/main/backup/client-folders.test.ts`
+- [x] P11.64a Let a walk start above a client’s folder and go as deep — fccf446
+  - Why: The backup walks from the place’s top, one level above a client’s folder, so MAX_DEPTH (12) would leave out the deepest folder the scan indexes. Split from P11.64b under plan rule 2.
+  - Files: `src/main/files/walk.ts`, `tests/main/files/walk.test.ts`
   - Depends on: P11.64
-  - Acceptance: `client-folders.ts` holds `checkFolderEntries()` and `restoreClientFolders()`. *Test this backup* also decrypts every listed client-folder file and checks its fingerprint, reporting how many are missing from the store or damaged, as it does for stored documents; `restore.ts` only calls it and stays under 800 lines. `restoreClientFolders(backup, keys, target, onProgress)` writes each listed file under `target` at its path: a file already there with the same content is left; a different file already there keeps its name and the restored one gets a number; nothing is deleted or overwritten. A path that would leave `target` is refused (`safeParts`). It answers how many were put back, were already there, were missing and were damaged.
+  - Acceptance: `walkFolder()` and `filesUnder()` take `maxDepth` in place of MAX_DEPTH, and count what lies deeper as before.
+  - Verify: `npm run gate`; `npm test -- tests/main/files/walk.test.ts`
+  - Branch: `feat/files-backup`
+  - Commit: `feat(files): let a walk say how deep it goes`
+  - Note: `fccf446`. `WalkOptions.maxDepth` in place of MAX_DEPTH in `src/main/files/walk.ts`; one case. Checks: typecheck, lint, `tests/main/files/walk.test.ts`, `tests/repo`.
+
+- [x] P11.64b Hand the backup domain the client folders’ place and files — a351742
+  - Why: 08 §5.6; P11.64’s other side.
+  - Files: `src/main/files/for-backups.ts` (new), `src/main/ipc/files.ts`, `tests/main/files/for-backups.test.ts` (new)
+  - Depends on: P11.64a
+  - Acceptance: `clientFoldersForBackup()` answers `none` while no place is chosen, `unreachable` while this PC can’t use it, and otherwise its path, every file the scan would index from the top down (loose files and folders that are no client’s among them, the marker not), how much couldn’t be looked at, and whether the place is still there. `registerFilesHandlers()` hands it over with the switch on, and takes it away with the switch off.
+  - Verify: `npm run gate`; `npm test -- tests/main/files/for-backups.test.ts tests/main/backup`
+  - Branch: `feat/files-backup`
+  - Commit: `feat(files): hand backups the client folders`
+  - Documents in the same commit: `04_TRD.md` §9.19
+  - Note: `a351742`. `src/main/files/for-backups.ts` (new), `clientFoldersForBackup()`, handed over by `registerFilesHandlers()` with the switch on and taken away with it off. `tests/main/files/for-backups.test.ts` (new, 10 cases): no place, a place this PC can't use in four ways, the files and their dates as the scan has them, the disk's own spelling, what is counted as not looked at, more files than one backup lists, the place going before and during the walk; and through the registry with the switch on, on a PC not connected, and off after a copy that had it on. Wrong edits: 14 tried, all refused. Checks: typecheck, lint, `tests/main/backup`, `tests/repo`. Docs: 04_TRD §9.19.
+
+- [x] P11.64c Let a partner start lost client folders again in an empty folder — f1a4a01
+  - Why: Found on building this branch: the case the backup is for couldn’t be put right. When the drive that held the client folders is lost, *Choose* is refused because the practice has a place, and *Connect this PC* refuses an empty folder to everyone, so there was nowhere to put the files back. 08 §5.6 says a restore puts the folders back.
+  - Files: `src/main/ipc/files.ts`, `src/main/files/folders.ts`, `tests/main/files/connect-location.test.ts`
+  - Depends on: P11.64b
+  - Acceptance: A partner who connects an empty folder is asked, in words that say to choose the folder that holds them if they still exist, and what starting again there does; the token is good only for a folder asked about as empty and empty still. On the partner’s word the folder is marked with the practice’s id, this PC is connected, it is audited as `files.location.startAgain`, and every client’s folder is recorded as not made yet, so that the next pass makes each one; the files’ own records stay. A manager is refused, in words that say a partner can.
+  - Verify: `npm run gate`; `npm test -- tests/main/files/connect-location.test.ts tests/main/files/choose-location.test.ts`
+  - Branch: `feat/files-backup`
+  - Commit: `feat(files): let a partner start lost client folders again`
+  - Documents in the same commit: `04_TRD.md` §9.19, `02_AppFlow.md` §12.2
+  - Note: `f1a4a01`. `src/main/ipc/files.ts`: `fileLocation.connect` asks a partner about an empty folder, with a token that remembers the question was about an empty one; `CONNECTED` holds what each way of connecting is called in the audit log and the app's log. `folders.ts`: `forgetFoldersMade()`. The practice's id stays the same, so a partner who was wrong can connect the old folder again. This changes what P11.15a pinned ("never taken when it is empty, by anyone"), which was this plan's rule and not the owner's; he is told. `tests/main/files/connect-location.test.ts` (5 new cases and one changed). Wrong edits: 8 tried, all refused once an adopted folder was shown to keep its record. Checks: typecheck, lint, the two location tests, `tests/repo`. Docs: 04_TRD §9.19, 02_AppFlow §12.2. The words are shown by the section's own question (P11.16), whose title and button fit; no renderer file changed.
+
+- [x] P11.65 Test a backup's client-folder files, and put them back — 2f633d5
+  - Why: 08 §5.6: a restore puts the folders back. A restore replaces the database at the next start; the folders are plain files outside the app's data, so they are put back by an action of their own, into the place this PC is connected to.
+  - Files: `src/main/backup/client-folders.ts`, `src/main/backup/restore.ts`, `tests/main/backup/client-folders.test.ts`
+  - Depends on: P11.64c
+  - Acceptance: `client-folders.ts` holds `checkFolderEntries()` and `restoreClientFolders()`. *Test this backup* also decrypts every listed client-folder file and checks its fingerprint, reporting how many are missing from the store or damaged, as it does for stored documents; `restore.ts` only calls it and stays under 800 lines. `restoreClientFolders(backup, keys, target, onProgress)` writes each listed file under `target` at its path: a file already there with the same content is left; a different file already there keeps its name and the restored one gets a number; nothing is deleted or overwritten. A path that would leave `target` is refused (`safeParts`). It answers how many were put back, were already there, were missing and were damaged. *(Amended on building, 29 Dec 2026.)* The files domain puts each file in its place (P11.65c), which this row only calls; it also answers how many the place wouldn’t take, and stops, saying so, when the place goes or its drive is full.
   - Verify: `npm run gate`; `npm test -- tests/main/backup tests/repo/size-ratchet.test.ts`
   - Branch: `feat/files-backup`
   - Commit: `feat(backup): test and put back a backup's client-folder files`
   - Documents in the same commit: `04_TRD.md` §9.6
+  - Note: `2f633d5`. `client-folders.ts`: `checkFolderEntries()` (a content several files share is read once), `restoreClientFolders()`, `putClientFoldersBack()`, the words for what a test found, and the types the files domain answers with; `restore.ts` (789 lines) only calls them. Only what the backup folder gives is called missing or damaged: a disk that refuses the write is told apart. Eleven cases more. Wrong edits: 18 tried; one changes nothing a test can see (reading a shared content again each time costs only time), the rest refused. Checks: typecheck, lint, `tests/main/backup`, `tests/repo`. Docs: 04_TRD §9.6.
 
-- [ ] P11.65a The channel `backup.restoreClientFolders`
+- [x] P11.65c Put a file back at its place in the client folders — 0732fec
+  - Why: P11.65’s other side: what is written in the client folders is the files domain’s (`place.ts`). Split from P11.65 under plan rule 2.
+  - Files: `src/main/files/put-back.ts` (new), `tests/main/files/put-back.test.ts` (new)
+  - Depends on: P11.65
+  - Acceptance: As P11.65 says of each file. The folders on the way are made; a file or a link with a folder’s name is never followed or replaced. A place outside, or a name the scan passes over, is refused. A file put back has the date its content last changed. One put back under a number is found again by its content, so putting a backup back twice adds nothing. A name from a Mac that Windows can’t hold is put back with `_` for what it refuses.
+  - Verify: `npm run gate`; `npm test -- tests/main/files/put-back.test.ts`
+  - Branch: `feat/files-backup`
+  - Commit: `feat(files): put a file back at its place in the client folders`
+  - Documents in the same commit: `04_TRD.md` §9.19
+  - Note: `0732fec`. `src/main/files/put-back.ts` (new, built on `place.ts`) and `tests/main/files/put-back.test.ts` (new, 14 cases, real files). Found by its test: a time given to the system in seconds came back a millisecond early, which would have had every file read again at the next scan; it is now given a hundredth of a millisecond late. Wrong edits: 27 tried; six gaps closed; three change nothing a test can see here (a size compared before the content, a folder listed again, the flush to disk). Checks: typecheck, lint, `tests/repo`. Docs: 04_TRD §9.19.
+
+- [x] P11.65d Hand the backup domain what puts files back — acfc6ed
+  - Why: Joins P11.65 and P11.65c.
+  - Files: `src/main/backup/client-folders.ts`, `src/main/files/for-backups.ts`, `tests/main/files/for-backups.test.ts`
+  - Depends on: P11.65c
+  - Acceptance: The place P11.64b hands over also gives what puts files back there.
+  - Verify: `npm run gate`; `npm test -- tests/main/files/for-backups.test.ts tests/main/backup`
+  - Branch: `feat/files-backup`
+  - Commit: `feat(files): hand backups what puts files back`
+  - Note: `acfc6ed`. `ClientFoldersSource`'s ready state holds `puttingBack()`, and `clientFoldersForBackup()` gives it. One case. Checks: typecheck, lint, `tests/main/files/for-backups.test.ts`, `tests/main/backup`, `tests/repo`.
+
+- [x] P11.65e Count the client folders’ files in the job’s progress — d2a3349
+  - Why: The progress bar has words for each stage of a job and none for `clientFolders`, which a backup (P11.63) and its test (P11.65) now have.
+  - Files: `src/shared/ipc/events.ts`, `src/renderer/src/components/system/backups/BackupProgress.tsx`, `tests/renderer/backup/put-back-words.test.tsx` (new)
+  - Depends on: P11.65d
+  - Acceptance: A backup says "Storing client-folder files: 5 of 1,240" and a test "Reading back every client-folder file: 5 of 1,240". The progress event carries the contract’s own type, so that P11.65f’s new job needs no second list.
+  - Verify: `npm run gate`; `npm test -- tests/renderer/backup`
+  - Branch: `feat/files-backup`
+  - Commit: `feat(backup): count the client folders' files in the progress`
+  - Note: `d2a3349`. `BackupProgress.tsx`: words for the stage `clientFolders`, counted like `documents`; `src/shared/ipc/events.ts`: `backup.progressed` carries `BackupActivity`. `tests/renderer/backup/put-back-words.test.tsx` (new). Checks: typecheck, lint, `tests/renderer/backup`, `tests/repo`.
+
+- [x] P11.65f Give putting the client folders back its own job — 7c58ad6
+  - Why: P11.65a runs it as a backup job, one at a time with the others; "Preparing a restore" would be wrong. Split from P11.65a under plan rule 2.
+  - Files: `src/shared/contracts/backup.ts`, `src/main/backup/service.ts`, `src/renderer/src/components/system/backups/BackupProgress.tsx`
+  - Depends on: P11.65e
+  - Acceptance: The kind `putBack`: "Putting the client folders back" on the bar, "Putting files back: 5 of 1,240" beneath it, and "The client folders are being put back right now. Try again when it has finished." to anyone who starts another job. P11.65h and P11.65i test the words.
+  - Verify: `npm run gate`; `npm test -- tests/renderer/backup tests/main/backup`
+  - Branch: `feat/files-backup`
+  - Commit: `feat(backup): give putting the client folders back its own job`
+  - Documents in the same commit: `02_AppFlow.md` §13.3
+  - Note: `7c58ad6`. `BackupActivityKind` gains `putBack`; `BUSY` in `service.ts`; the title and the stages in `BackupProgress.tsx`. Its words are tested in P11.65h and P11.65i. Checks: typecheck, lint, `tests/renderer/backup`, `tests/main/backup`, `tests/repo`. Docs: 02_AppFlow §13.3.
+
+- [x] P11.65a The channel `backup.restoreClientFolders` — 838a4ed
   - Why: Restoring is a partner's action, as every restore is (`01_PRD.md` §3.2).
   - Files: `src/shared/contracts/backup.ts`, `src/main/ipc/backup.ts`, `tests/main/access-matrix.test.ts`
-  - Depends on: P11.65
-  - Acceptance: `backup.restoreClientFolders` (write, partners, password just entered again as a restore asks) takes the token of a backup file chosen in the main process's dialog, never a path, and puts its client-folder files back into the location this PC is connected to (`ready`), with progress on `backup.progressed`. It is refused while no location is `ready`, with "Choose or connect the client folders' place first (Settings → Client folders)." Audited with the counts. Classified *no client data*, as the other whole-database channels are. `ipc/backup.ts` stays under 800 lines.
+  - Depends on: P11.65f
+  - Acceptance: `backup.restoreClientFolders` (write, partners, password just entered again as a restore asks) takes a backup in the list by its id, or the token of a backup file chosen in the main process's dialog, never a path, and puts its client-folder files back into the location this PC is connected to (`ready`), with progress on `backup.progressed`. It is refused while no location is `ready`, with "Choose or connect the client folders' place first (Settings → Client folders)." Audited with the counts. Classified *no client data*, as the other whole-database channels are. `ipc/backup.ts` stays under 800 lines.
   - Verify: `npm run gate`; `npm test -- tests/main/access-matrix.test.ts tests/main/malformed-input.test.ts tests/main/backup`
   - Branch: `feat/files-backup`
   - Commit: `feat(backup): add the channel that puts client folders back`
   - Documents in the same commit: `02_AppFlow.md` §13.3
+  - Note: `838a4ed`. The contract, the handler (`src/main/ipc/backup.ts`) and the access matrix (*no client data*). It takes an id or a token, never a path; refuses another key's backup, one without client folders, and a place that isn't ready, each in words; runs as the job `putBack`; and is audited with its counts and no path. `backup.chooseFile` also says how many client-folder files the chosen backup holds. Covered by P11.65h, one task later; until then the contract, access and malformed-input tests hold it. Checks: typecheck, lint, those three, `tests/repo`. Docs: 02_AppFlow §6.4, §7, §13.3. One unit with P11.65l, as a migration and its description are (OD-76's way): `01_PRD.md` §6.3 names the backups' channels as `backup.*`, so the pinned table asks for a new one the moment it exists; the hook's tests ran with P11.65l's two files in the tree.
 
-- [ ] P11.65b Settings → Backups: what a backup holds, and Put the client folders back
+- [x] P11.65l Keep putting the client folders back open while the app is read-only — 3b64bb9
+  - Why: `01_PRD.md` §6.3 keeps backups and restores (`backup.*`) open when the licence has lapsed, so that a practice can always get its own records back; P1.55 pins the list by name (`tests/main/licence/handlers.test.ts`). Split from P11.65a under plan rule 2.
+  - Files: `src/shared/contracts/backup.ts`, `tests/main/licence/handlers.test.ts`
+  - Depends on: P11.65a
+  - Acceptance: `backup.restoreClientFolders` is flagged `allowWhenReadOnly` and pinned in the policy table's row for backups.
+  - Verify: `npm run gate`; `npm test -- tests/main/licence/handlers.test.ts`
+  - Branch: `feat/files-backup`
+  - Commit: `feat(backup): let client folders be put back while read-only`
+  - Note: `3b64bb9`. The flag on `backup.restoreClientFolders`, and its name in the pinned table (`tests/main/licence/handlers.test.ts`, the row for backups, which `01_PRD.md` §6.3 gives as `backup.*`). Checks: typecheck, lint, that test, `tests/contract.test.ts`, `tests/repo`.
+
+- [x] P11.65g Give the list what each backup holds of the client folders — 057afda
+  - Why: P11.65b shows it. Split from P11.65b under plan rule 2.
+  - Files: `src/shared/contracts/backup.ts`, `src/main/backup/service.ts`, `tests/renderer/backup/kit.tsx`
+  - Depends on: P11.65l
+  - Acceptance: `backup.list` gives each backup’s state, how many client-folder files it holds and how many couldn’t be read, from its row. P11.65h tests it.
+  - Verify: `npm run gate`; `npm test -- tests/main/backup tests/renderer/backup`
+  - Branch: `feat/files-backup`
+  - Commit: `feat(backup): give the list what each backup holds of the client folders`
+  - Note: `057afda`. `BackupRecord.clientFolders`, from the row's columns. Tested in P11.65h. Checks: typecheck, lint, `tests/renderer/backup`, `tests/main/backup`, `tests/repo`.
+
+- [x] P11.65h Cover putting the client folders back through the registry — 2eeed06
+  - Why: P11.65a’s test. Split from it under plan rule 2.
+  - Files: `tests/main/backup/put-back-channel.test.ts` (new)
+  - Depends on: P11.65g
+  - Acceptance: Through the real registry and real files: from the list and from a chosen file; partners alone, with the password confirmed; each refusal in its own words (another key, a changed header, a backup without them, a file gone, no place ready, the switch off); the job’s progress; the audit entry with its counts and no path; and a second time changing nothing.
+  - Verify: `npm run gate`; `npm test -- tests/main/backup`
+  - Branch: `feat/files-backup`
+  - Commit: `test(backup): cover putting the client folders back`
+  - Note: `2eeed06`. `tests/main/backup/put-back-channel.test.ts` (new, 8 cases). Wrong edits to the handler and to the opening of the backup: 10 tried, all refused. Checks: typecheck, lint, `tests/repo`.
+
+- [x] P11.65i Say in the list of backups what each holds of the client folders — f1ad23f
+  - Why: P11.65b’s visual parts. Split from it under plan rule 2.
+  - Files: `src/renderer/src/components/system/backups/BackupTable.tsx`, `src/renderer/src/components/system/backups/putBackWords.ts` (new), `tests/renderer/backup/put-back-words.test.tsx`
+  - Depends on: P11.65h
+  - Acceptance: With the switch on, *Holds* says "Client folders: 1,240 files", "Client folders: not reached" or "Client folders: no room for them", and nothing for a backup made without them; a row can have a button that puts them back, for a backup that holds them, is there and was made with this key. `putBackWords()` says what putting them back came to: how many, which got a number, which aren’t back and why, and what to do when it stopped.
+  - Verify: `npm run gate`; `npm test -- tests/renderer/backup`
+  - Branch: `feat/files-backup`
+  - Commit: `feat(backup): say what each backup holds of the client folders`
+  - Documents in the same commit: `02_AppFlow.md` §13.3, `03_UI_Spec.md` §7
+  - Note: `f1ad23f`. `BackupTable.tsx` (`clientFolders`, `onPutFoldersBack`), `putBackWords.ts` (new), `tests/renderer/backup/put-back-words.test.tsx`. The position is *Holds* and the row's actions; the way a second line is written there (text-xs, warning for what is missing) and the icon buttons with their hints are the table's own, copied from the documents' line and from Restore. With the fourth button the list needs 638 px where the section has 598 at 1,280, so the size gives way below 1,536 px (measured in the built app; without the button nothing changes). Wrong edits: 18 tried, two gaps closed, all refused. Checks: typecheck, lint, `tests/renderer/backup`, `tests/shared/duplicate-messages.test.ts`, `tests/repo`. Docs: 02_AppFlow §13.3, 03_UI_Spec.
+
+- [x] P11.65b Settings → Backups: what a backup holds, and Put the client folders back — a523662
   - Why: 08 §5.6. The person must be able to see whether a backup holds the folders, and to put them back after a restore.
-  - Files: `src/renderer/src/screens/settings/useBackupsSection.ts`, `src/renderer/src/screens/settings/BackupsSectionView.tsx`, `tests/renderer/backup/screens.test.tsx`
-  - Depends on: P11.65a, P11.16a
-  - Acceptance: With the switch on, each backup in the list says "Client folders: 1,240 files" or "Client folders: not reached", and nothing for a backup made before. After a restore, and at any time from a backup's row, **Put the client folders back…** (partners) says where they will go and that nothing there is overwritten, asks for the password, shows the progress and then the counts. With the switch off the section is exactly today's.
+  - Files: `src/renderer/src/screens/settings/useBackupsSection.ts`, `src/renderer/src/screens/settings/BackupsSectionView.tsx`, `tests/renderer/backup/client-folders.test.tsx` (new)
+  - Depends on: P11.65i, P11.16a
+  - Acceptance: With the switch on, each backup in the list says "Client folders: 1,240 files" or "Client folders: not reached", and nothing for a backup made before. After a restore, and at any time from a backup's row, **Put the client folders back…** (partners) says where they will go and that nothing there is overwritten, asks for the password, shows the progress and then the counts. With the switch off the section is exactly today's. *(Amended on building, 29 Dec 2026.)* Also from a backup file anywhere (**Put client folders back from a file…**), since a backup restored on a new PC from a USB drive isn’t in the list; with no place ready on this PC the button leads to Settings → Client folders; and the files are looked for at once afterwards.
   - Verify: `npm run gate`; `npm test -- tests/renderer/backup`; when a screen changed, `npx electron-vite build` and `AETERNA_CLIENT_FOLDERS=1 npm run smoke`, with a look at the new screenshots
   - Branch: `feat/files-backup`
   - Commit: `feat(backup): show and put back a backup's client folders`
   - Documents in the same commit: `02_AppFlow.md` §12 (Backups), §13.3
+  - Note: `a523662`. `useBackupsSection.ts` and `BackupsSectionView.tsx`, `tests/renderer/backup/client-folders.test.tsx` (new, 9 cases). It asks with the app's own question, naming the place, then for the password, and says what came of it in a notice, for longer when something is missing; with no place ready on this PC the button leads to Settings → Client folders; afterwards the files are looked for at once (`files.scanNow`). With the switch off nothing is asked and nothing shows. **Back up now** also says how many client-folder files it holds, or, as a warning, that it was made without them and why. Wrong edits: 17 tried, two gaps closed, all refused. Tried in the built app with the switch on, against the real main process and real files, each screenshot looked at: a backup with the folders, its test, the list at 1,280 and 1,024 px; the place deleted, the next backup without the folders and the banner on Home; the way to Settings → Client folders; the folders started again in an empty folder; the files put back with their content and dates (`2026-03-04T05:06:07.123Z` as it was), a loose file among them; and the client’s Files tab listing them. ui-consistency: no separate checker could be started, so the author checked its own work against the section's own Restore and Delete. Checks: typecheck, lint, `tests/renderer/backup`, `tests/shared/duplicate-messages.test.ts`, `tests/repo`; the smoke test, on and off, at the branch's *Full check*. Docs: 02_AppFlow §12, §13.3.
+
+- [x] P11.65j Say the drive is full, not that a document is damaged, when preparing a restore — 00805d4
+  - Why: Found on building P11.65: `stageRestore()` takes any failure while it writes a document for a damaged one, so on a full drive the restore was prepared without it, with "1 stored document is damaged and can’t be put back". The words for a full drive are there and were never reached from here.
+  - Files: `src/main/backup/restore.ts`, `tests/main/backup/restore-full-drive.test.ts` (new)
+  - Depends on: P11.65b
+  - Acceptance: A write the drive refuses while a document is prepared stops the restore with the drive’s own words (`ENOSPC`: "There isn’t enough space on this PC’s drive to prepare the restore. Free some space and try again."), and nothing is left waiting. Only what the backup itself gives is called damaged.
+  - Verify: `npm run gate`; `npm test -- tests/main/backup`
+  - Branch: `feat/files-backup`
+  - Commit: `fix(backup): tell a full drive from a damaged document`
+  - Note: `00805d4`. `stageRestore()` keeps a refused write apart from what the backup gives (`src/main/backup/restore.ts`, 798 lines). `tests/main/backup/restore-full-drive.test.ts` (new, 2 cases: `ENOSPC` and `EIO`); with the fix taken out both fail, the restore being prepared without the document. Checks: typecheck, lint, `tests/main/backup`, `tests/repo`.
+
+- [x] P11.65k Say in the backup folder’s README that it holds the client folders’ files — ec1627c
+  - Why: The README says the `documents` folder holds the stored documents alone, and is written again only when it names another key.
+  - Files: `src/main/backup/store.ts`, `tests/main/backup/store-notes.test.ts` (new)
+  - Depends on: P11.65j
+  - Acceptance: It names both, and is written again whenever it would say something else.
+  - Verify: `npm run gate`; `npm test -- tests/main/backup`
+  - Branch: `feat/files-backup`
+  - Commit: `feat(backup): say in the README that client-folder files are there`
+  - Note: `ec1627c`. `readme()` and `ensureStore()` in `src/main/backup/store.ts`; `tests/main/backup/store-notes.test.ts` (new). Checks: typecheck, lint, `tests/main/backup`, `tests/repo`.
 
 - [ ] P11.66 Drive client folders end to end in the built app
   - Why: `CLAUDE.md` (*Verification gates, exactly*): `npm run smoke` when a screen changed. The flows drive the built app on a new data folder (`e2e/flows/`).

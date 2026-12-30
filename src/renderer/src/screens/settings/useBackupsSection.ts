@@ -13,6 +13,13 @@
  *    toast; delete and restore ask first, and restore asks for the password
  *    again (withReauth).
  *
+ * While the practice keeps client folders (the `clientFolders` switch), a
+ * partner can also put a backup's client folders back, from the list or from
+ * a file: `fileLocation.get` says where they go, `backup.chooseFile` and
+ * `backup.restoreClientFolders` do it (asking first, and for the password
+ * again), and `files.scanNow` then has the files listed without waiting for
+ * the next scan.
+ *
  * Every mutation that changes what the section shows invalidates through
  * BACKUP_QUERIES.
  *
@@ -25,13 +32,16 @@ import type {
   BackupActivity,
   BackupOverview,
   BackupRecord,
+  RestoreClientFoldersInput,
 } from "@shared/contracts/backup";
 import type { Channel } from "@shared/ipc/contract";
 import {
   ReauthCancelled,
   withReauth,
 } from "@renderer/components/session/reauth";
+import { putBackWords } from "@renderer/components/system/backups/putBackWords";
 import { useConfirm } from "@renderer/stores/confirm";
+import { navigate } from "@renderer/stores/router";
 import { toast } from "@renderer/stores/toast";
 import {
   errorMessage,
@@ -41,6 +51,7 @@ import {
   type ApiCallError,
 } from "@renderer/lib/api";
 import { formatDateTime, plural } from "@renderer/lib/format";
+import { currentSwitches } from "@renderer/lib/switches";
 
 /** What a backup change makes stale: the overview, the list, and the database status banner's backup line. */
 export const BACKUP_QUERIES: readonly Channel[] = [
@@ -48,6 +59,16 @@ export const BACKUP_QUERIES: readonly Channel[] = [
   "backup.list",
   "system.databaseStatus",
 ];
+
+/** Why a backup just made hasn't got the client folders, by what it says it holds. */
+const NOT_HELD: Partial<
+  Record<BackupRecord["clientFolders"]["state"], string>
+> = {
+  unreachable:
+    "The drive or the share they are on didn’t answer. Everything else is in it.",
+  no_room:
+    "The backup folder’s drive hasn’t room for them. Everything else is in it.",
+};
 
 /** 'Today at 12:30', 'Tomorrow at 12:30', or the date and time. */
 export function whenNext(iso: string, nowMs: number): string {
@@ -99,6 +120,13 @@ export interface BackupsSectionReady {
   restoreBackup: (b: BackupRecord) => void;
   /** Asks, then deletes a listed backup (or takes a missing one off the list). */
   deleteBackup: (b: BackupRecord) => void;
+  /** The `clientFolders` switch: the list says what each backup holds of them. */
+  clientFolders: boolean;
+  /** Asks, then puts a listed backup's client folders back; null for a person who can't, and while they are switched off. */
+  putFoldersBack: ((b: BackupRecord) => void) | null;
+  /** The same from a backup file anywhere, chosen first. */
+  putFoldersBackFromFile: (() => void) | null;
+  choosingFoldersFile: boolean;
   restartToRestore: () => void;
   restarting: boolean;
   cancelRestore: () => void;
@@ -123,6 +151,7 @@ export type BackupsSectionState =
 export function useBackupsSection(): BackupsSectionState {
   const queryClient = useQueryClient();
   const confirm = useConfirm();
+  const clientFolders = currentSwitches().clientFolders;
   const status = useApiQuery("backup.status", undefined, { staleTime: 10_000 });
   const list = useApiQuery("backup.list", undefined, { staleTime: 10_000 });
   const [progress, setProgress] = useState<BackupActivity | null>(null);
@@ -139,12 +168,24 @@ export function useBackupsSection(): BackupsSectionState {
     toast.error(title, { description: errorMessage(err) });
   const create = useApiMutation("backup.create", {
     invalidates: BACKUP_QUERIES,
-    onSuccess: (r) =>
+    onSuccess: (r) => {
+      const { clients, documents, clientFolders: held } = r.backup;
+      const lacks = clientFolders ? NOT_HELD[held.state] : undefined;
+      if (lacks) {
+        toast.warning("Backup made, without the client folders", {
+          description: [lacks, r.fellBack].filter(Boolean).join(" "),
+          durationMs: 12_000,
+        });
+        return;
+      }
+      const holds =
+        clientFolders && held.state === "included"
+          ? `${plural(clients, "client")}, ${plural(documents, "document")} and ${plural(held.files, "client-folder file")}`
+          : `${plural(clients, "client")} and ${plural(documents, "document")}`;
       toast.success("Backup made", {
-        description:
-          r.fellBack ??
-          `${plural(r.backup.clients, "client")} and ${plural(r.backup.documents, "document")}, checked as it was written.`,
-      }),
+        description: r.fellBack ?? `${holds}, checked as it was written.`,
+      });
+    },
     onError: failed("No backup was made"),
   });
   const test = useApiMutation("backup.test", {
@@ -185,6 +226,18 @@ export function useBackupsSection(): BackupsSectionState {
   const restore = useApiMutation("backup.restore", {
     invalidates: BACKUP_QUERIES,
   });
+  const place = useApiQuery("fileLocation.get", undefined, {
+    staleTime: 10_000,
+    enabled: clientFolders,
+  });
+  const chooseFile = useApiMutation("backup.chooseFile", {
+    onError: failed("That backup can’t be used"),
+  });
+  const putBack = useApiMutation("backup.restoreClientFolders", {
+    invalidates: BACKUP_QUERIES,
+  });
+  // The files are listed at the next scan whatever comes of this one, so a refusal (one is running already) needs no word.
+  const scan = useApiMutation("files.scanNow");
   const cancelRestore = useApiMutation("backup.cancelRestore", {
     invalidates: BACKUP_QUERIES,
     onSuccess: () =>
@@ -257,6 +310,60 @@ export function useBackupsSection(): BackupsSectionState {
     if (ok) remove.mutate({ id: b.id });
   };
 
+  const putBackFrom = async (
+    backup: RestoreClientFoldersInput,
+    made: string | null,
+    files: number,
+  ): Promise<void> => {
+    const where = place.data ?? (await place.refetch()).data;
+    if (where?.state !== "ready") {
+      const open = await confirm({
+        title: "The client folders aren’t ready on this PC",
+        body: "Choose their place, or connect this PC to it, in Settings → Client folders. Then put them back from here.",
+        confirmLabel: "Open Client folders",
+      });
+      if (open) navigate("settings", { section: "clientFolders" });
+      return;
+    }
+    const what = `The backup made ${formatDateTime(made)} holds ${plural(files, "file")} from the client folders. They go back into ${where.path ?? "the client folders’ place"}.`;
+    const ok = await confirm({
+      title: "Put the client folders back?",
+      body: `${what}\n\nNothing there is overwritten, moved or deleted. A file that is there with the same content is left as it is, and where a different file has the name, the one put back gets a number.`,
+      confirmLabel: "Put them back",
+    });
+    if (!ok) return;
+    try {
+      const result = await withReauth(() => putBack.mutateAsync(backup), {
+        action: "put client folders back",
+      });
+      const { tone, title, description } = putBackWords(result);
+      toast[tone](title, { description, ...(tone === "success" ? {} : { durationMs: 12_000 }) });
+      if (result.putBack > 0) scan.mutate(undefined);
+    } catch (err) {
+      if (!(err instanceof ReauthCancelled))
+        toast.error("The client folders weren’t put back", {
+          description: errorMessage(err),
+        });
+    }
+  };
+
+  const putBackFromFile = async (): Promise<void> => {
+    const chosen = await chooseFile.mutateAsync(undefined).catch(() => null);
+    if (!chosen) return;
+    const { createdAt, clientFiles, ownKey } = chosen.summary;
+    if (clientFiles === 0 || !ownKey) {
+      toast.error("Choose another backup", {
+        description:
+          clientFiles === 0
+            ? "That one holds no files from the client folders."
+            : "That one was made with another key. Only a backup made with this PC’s key can put them back.",
+      });
+      return;
+    }
+    await putBackFrom({ token: chosen.token }, createdAt, clientFiles);
+  };
+  const canPutBack = clientFolders && o.canRestore;
+
   return {
     state: "ready",
     overview: o,
@@ -264,7 +371,12 @@ export function useBackupsSection(): BackupsSectionState {
     listError: list.isError ? list.error : null,
     retryList: () => void list.refetch(),
     activity,
-    busy: !!activity || create.isPending || test.isPending || restore.isPending,
+    busy:
+      !!activity ||
+      create.isPending ||
+      test.isPending ||
+      restore.isPending ||
+      putBack.isPending,
     lastTone: lastAge !== null && lastAge < 2 ? "success" : "warning",
     nextWords: s.automatic && o.nextDue ? whenNext(o.nextDue, now) : "Off",
     backUpNow: () => create.mutate(undefined),
@@ -280,6 +392,13 @@ export function useBackupsSection(): BackupsSectionState {
     testBackup: (b) => test.mutate({ id: b.id }),
     restoreBackup: (b) => void restoreListed(b),
     deleteBackup: (b) => void deleteListed(b),
+    clientFolders,
+    putFoldersBack: canPutBack
+      ? (b) =>
+          void putBackFrom({ id: b.id }, b.createdAt, b.clientFolders.files)
+      : null,
+    putFoldersBackFromFile: canPutBack ? () => void putBackFromFile() : null,
+    choosingFoldersFile: chooseFile.isPending,
     restartToRestore: () => restart.mutate(undefined),
     restarting: restart.isPending,
     cancelRestore: () => cancelRestore.mutate(undefined),

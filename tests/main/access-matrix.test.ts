@@ -147,6 +147,7 @@ const ACCESS = {
   'backup.restore': 'no client data',
   'backup.chooseFile': 'public',
   'backup.restoreFile': 'public',
+  'backup.restoreClientFolders': 'no client data',
   'backup.cancelRestore': 'no client data',
   'backup.restartToRestore': 'public',
   'recovery.status': 'no client data',

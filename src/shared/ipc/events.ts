@@ -5,6 +5,7 @@
  * below: the `ApiEvents` interface and the `EVENT_NAMES` table (the compiler
  * checks the two agree). Name events '<area>.<pastTense>' in camelCase.
  */
+import type { BackupActivity } from '../contracts/backup'
 
 export interface ApiEvents {
   // ── system (backup domain) ────────────────────────────────────────────────
@@ -37,8 +38,8 @@ export interface ApiEvents {
   // ── end menu ──────────────────────────────────────────────────────────────
 
   // ── backup ────────────────────────────────────────────────────────────────
-  /** A backup, test, restore or tidy moved on (null when it ended): Settings → Backups shows its progress. */
-  'backup.progressed': { activity: 'backup' | 'test' | 'restore' | 'tidy'; stage: string; done: number; total: number } | null
+  /** A backup, a test, a restore, a putting back or a tidy moved on (null when it ended): Settings → Backups shows its progress. */
+  'backup.progressed': BackupActivity | null
   /** Backups were made, tested, deleted or restored, or the settings changed: screens re-read them. */
   'backup.changed': { at: string }
   /** The recovery sheet was saved or printed, or the key changed: the prompt re-reads. */

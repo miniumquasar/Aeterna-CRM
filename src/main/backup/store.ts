@@ -3,8 +3,9 @@
  *
  *   README.txt                                       what the folder is and how to restore
  *   AETERNA CRM backup - <firm> - 2026-10-20 12.30.aeterna   one file per backup
- *   documents/3f/3f9a…                               each stored document, encrypted, kept
- *                                                    once and shared by every backup here
+ *   documents/3f/3f9a…                               each stored document, and each file in the
+ *                                                    client folders, encrypted, kept once and
+ *                                                    shared by every backup here
  *
  * Keep the folder together: a backup file finds its documents beside it. A
  * folder somewhere other than the app's own (another drive, a NAS) gets a
@@ -63,8 +64,9 @@ export function readme(fingerprint: string): string {
     'key instead: the app names its fingerprint when you choose the file.',
     '',
     `Keep this folder together. Each .${BACKUP_EXTENSION} file holds the practice`,
-    'database and the list of stored documents; the documents themselves are in',
-    'the "documents" folder beside them, each kept once and shared by every backup.',
+    'database and the lists of stored documents and of files in the client folders;',
+    'the files themselves are in the "documents" folder beside them, each kept once',
+    'and shared by every backup.',
     'Copy the whole folder, never a backup file on its own.',
     '',
     'Everything here is encrypted. Without the key it can’t be read.',
@@ -78,7 +80,7 @@ export function readme(fingerprint: string): string {
   ].join('\r\n')
 }
 
-/** Creates the folder, its documents folder and its README (written again when it names another key, after a restore changed it). */
+/** Creates the folder, its documents folder and its README (written again when it says something else: another key, after a restore changed it, or an earlier version's words). */
 export function ensureStore(store: string, fingerprint: string): void {
   mkdirSync(join(store, DOCUMENTS), { recursive: true, mode: 0o700 })
   const notes = join(store, README)
@@ -88,7 +90,8 @@ export function ensureStore(store: string, fingerprint: string): void {
   } catch {
     current = null
   }
-  if (current === null || !current.includes(`fingerprint ${fingerprint}.`)) writeFileSync(notes, readme(fingerprint), { mode: 0o644 })
+  const now = readme(fingerprint)
+  if (current !== now) writeFileSync(notes, now, { mode: 0o644 })
 }
 
 /** Backup files in the folder, by name. */

@@ -3,7 +3,8 @@
  *
  *   AETBAK03 (8 bytes) · header length (4 bytes, big-endian) · header (JSON)
  *   · the database (as it was on disk: already encrypted with the key)
- *   · the list of stored documents (encrypted, see crypto.ts)
+ *   · the list of stored documents, and of the client folders' files
+ *     (encrypted, see crypto.ts)
  *
  * The header can be read without the key — when a backup was made, by which
  * version, how many clients and documents, and the fingerprint of the key it
@@ -19,6 +20,8 @@
  *
  * The documents themselves are not in this file: they are kept once each, in
  * the "documents" folder beside it (store.ts), shared by every backup there.
+ * So are the client folders' files (08 §5.6), when the practice keeps client
+ * folders: the header says whether the backup holds them.
  */
 import { createHash } from 'node:crypto'
 import { open, type FileHandle } from 'node:fs/promises'
@@ -53,7 +56,27 @@ export interface BackupHeader {
    * restore without the check.
    */
   auditHead?: AuditAnchor | null
+  /**
+   * What the backup holds of the client folders (block 11B, 08 §5.6). Not in
+   * a backup made before them, nor in one made while they are switched off.
+   */
+  clientFolders?: ClientFoldersHeld
   mac: string
+}
+
+/**
+ * What a backup holds of the client folders' files. `included`: every file
+ * that could be read, `missing` counting those that couldn't. `unreachable`:
+ * their place couldn't be reached, so the backup was made without them.
+ * `no_room`: the backup folder's drive hadn't room for them, so again
+ * without them. `none`: the practice has chosen no place for them.
+ */
+export interface ClientFoldersHeld {
+  state: 'none' | 'included' | 'unreachable' | 'no_room'
+  listed: number
+  stored: number
+  bytes: number
+  missing: number
 }
 
 /** The newest audit entry's id and hash, as app_meta.audit_head holds them. */
@@ -94,11 +117,13 @@ export function anchoredHeadProblem(header: BackupHeader, head: AuditAnchor | nu
 }
 
 export interface IndexEntry {
-  /** Where the file sits inside the documents folder, with forward slashes ('CL0001/letter.pdf'). */
+  /** Where the file sits inside the documents folder, or inside the client folders' place, with forward slashes ('CL0001/letter.pdf'). */
   rel: string
   size?: number
   sha256?: string
   blob?: string
+  /** For a file in the client folders: when its content last changed, as an instant, so that one put back has its own date. */
+  modified?: string
   /** Why the file isn't in the backup. */
   missing?: 'unreadable'
 }
@@ -106,6 +131,13 @@ export interface IndexEntry {
 export interface BackupIndex {
   version: 1
   entries: IndexEntry[]
+  /** The client folders' files, by their place inside the folder they are kept in; absent when the backup holds none. */
+  folders?: IndexEntry[]
+}
+
+/** The names of every file in the backup folder a list needs: the documents' and the client folders'. */
+export function blobsNeeded(index: BackupIndex): string[] {
+  return [...index.entries, ...(index.folders ?? [])].flatMap((e) => (e.blob ? [e.blob] : []))
 }
 
 export class BackupFileError extends Error {
@@ -279,7 +311,7 @@ export async function readIndex(path: string, keys: BackupKeys, header: BackupHe
       if (err instanceof BackupCryptoError) throw new BackupFileError('The list of documents in this backup can’t be opened with this key.')
       throw new BackupFileError('The list of documents in this backup is damaged.')
     }
-    if (index?.version !== 1 || !Array.isArray(index.entries)) throw new BackupFileError('The list of documents in this backup is damaged.')
+    if (index?.version !== 1 || !Array.isArray(index.entries) || (index.folders !== undefined && !Array.isArray(index.folders))) throw new BackupFileError('The list of documents in this backup is damaged.')
     return index
   } finally {
     await fh.close()

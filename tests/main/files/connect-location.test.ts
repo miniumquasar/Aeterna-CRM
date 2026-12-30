@@ -19,12 +19,13 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { dataPathsFor, setDataPaths } from '@main/app/paths'
 import { electronPlatform, setBackupPlatform } from '@main/backup/platform'
 import type { Db } from '@main/db/connection'
+import { makeFolders } from '@main/files/folders'
 import { MARKER_FILE, markerFile, pcLocationsFile, practiceLocation, readPcPath, recordPracticeLocation, writeMarker, writePcPath } from '@main/files/location'
 import { setFilesSwitches } from '@main/files/switch'
 import { CONFIRM_FOLDER_MS, forgetFoldersToConfirm } from '@main/ipc/files'
 import type { FileLocationToConfirm } from '@shared/contracts/files'
 import type { Role } from '@shared/domain/roles'
-import { createTestDb } from '../../helpers/db'
+import { addClient, createTestDb } from '../../helpers/db'
 import { createTestIpc, type TestIpc } from '../../helpers/ipc'
 
 const OURS = 'a'.repeat(32)
@@ -219,7 +220,7 @@ describe('fileLocation.connect', () => {
       if (!answer || !('confirm' in answer)) throw new Error('The folder was not asked about.')
       return answer
     }
-    const EMPTY = 'That folder is empty, so it isn’t where the practice’s client folders are. Choose the folder that holds them.'
+    const EMPTY = 'That folder is empty, so it isn’t where the practice’s client folders are. Choose the folder that holds them. If they are lost, a partner can start them again in an empty folder.'
     beforeEach(() => rmSync(markerFile(place)))
 
     it('is refused to a manager, in words that say a partner can confirm it, and nothing is written', async () => {
@@ -298,10 +299,10 @@ describe('fileLocation.connect', () => {
       expect(audits().map((a) => a.action)).toEqual(['files.location.connect'])
     })
 
-    it('is never taken when it is empty, by anyone, with or without a token', async () => {
+    it('is not a manager’s when it is empty, nor a partner’s who was asked about what it held', async () => {
       const { token } = await ask()
       rmSync(join(place, CLIENT_FOLDER), { recursive: true })
-      for (const role of ['manager', 'partner'] as const) expect(await refusal(role, 'fileLocation.connect')).toMatchObject({ code: 'conflict', message: EMPTY })
+      expect(await refusal('manager', 'fileLocation.connect')).toMatchObject({ code: 'conflict', message: EMPTY })
       expect(await refusal('partner', 'fileLocation.connect', { token })).toMatchObject({ code: 'conflict', message: EMPTY })
       expect(readdirSync(place)).toEqual([])
       expect(existsSync(pcLocationsFile(pcFolder))).toBe(false)
@@ -342,6 +343,81 @@ describe('fileLocation.connect', () => {
       expect(refused.code).toBe('conflict')
       expect(refused.message).toMatch(/newer version of AETERNA CRM/)
       expect(readdirSync(place)).toEqual([CLIENT_FOLDER])
+      expect(audits()).toEqual([])
+    })
+  })
+
+  describe('an empty folder, when the client folders are lost', () => {
+    const AT = '2026-12-01T09:00:00.000Z'
+    let folderId: number
+    beforeEach(() => {
+      rmSync(place, { recursive: true })
+      mkdirSync(place)
+      const clientId = addClient(db, { code: 'CL0042', name: 'Harbour Bakery Ltd' })
+      folderId = Number(db.prepare("INSERT INTO file_folders (kind, client_id, folder_name, made_at, seen_at, missing_since) VALUES ('client', ?, ?, ?, ?, ?)").run(clientId, CLIENT_FOLDER, AT, AT, AT).lastInsertRowid)
+      db.prepare("INSERT INTO client_files (folder_id, rel_path, file_name, size_bytes, state, missing_since) VALUES (?, 'Tax/Return.pdf', 'Return.pdf', 5, 'missing', ?)").run(folderId, AT)
+    })
+    const ask = async (): Promise<FileLocationToConfirm> => (await as('partner').ok('fileLocation.connect', undefined)) as FileLocationToConfirm
+    const folderRow = (): unknown => db.prepare('SELECT folder_name, made_at, seen_at, missing_since FROM file_folders WHERE id = ?').get(folderId)
+    const LOST = { folder_name: CLIENT_FOLDER, made_at: AT, seen_at: AT, missing_since: AT }
+
+    it('is asked about, in words that say what starting again there does, and nothing is written', async () => {
+      const { confirm, token, message } = await ask()
+      expect(confirm).toBe('own')
+      expect(token).toMatch(/^[0-9a-f-]{36}$/)
+      expect(message).toBe(
+        'That folder is empty, so it isn’t where the practice’s client folders are. If they still exist, choose the folder that holds them. ' +
+          'If they are lost, AETERNA CRM can start them again here: every client gets a new folder, and a partner can put the files back from a backup in Settings → Backups. ' +
+          'Every other PC must then be connected to this folder too.'
+      )
+      expect(readdirSync(place)).toEqual([])
+      expect(existsSync(pcLocationsFile(pcFolder))).toBe(false)
+      expect(folderRow()).toEqual(LOST)
+      expect(audits()).toEqual([])
+    })
+
+    it('becomes the place on a partner’s word: marked, connected, audited, and every client’s folder is made anew by the next pass', async () => {
+      const { token } = await ask()
+      expect(await as('partner').ok('fileLocation.connect', { token })).toMatchObject({ state: 'ready', path: place })
+      expect(asked).toBe(1)
+      expect(markerOf(place)).toEqual({ version: 1, id: OURS })
+      expect(practiceLocation(db)).toMatchObject({ id: OURS })
+      expect(folderRow()).toEqual({ folder_name: CLIENT_FOLDER, made_at: null, seen_at: null, missing_since: null })
+      expect(audits()).toHaveLength(1)
+      expect(audits()[0]).toMatchObject({ action: 'files.location.startAgain', entity: 'file_location', entity_id: OURS, summary: 'Started the practice’s client folders again in an empty folder' })
+      expect(JSON.parse(audits()[0]?.after_json ?? 'null')).toEqual({ id: OURS, pc: hostname() || 'this PC' })
+      expect(ipc.log.lines.join('\n')).toContain('The client folders were started again in an empty folder')
+      for (const secret of [scratch, 'made-up place', 'this-pc']) expect(everythingWritten()).not.toContain(secret)
+      await makeFolders(db, place, new Date())
+      expect(readdirSync(place).sort()).toEqual([MARKER_FILE, CLIENT_FOLDER])
+      expect(folderRow()).toMatchObject({ missing_since: null, made_at: expect.any(String) })
+      // The record of a file that was there is kept, for the file a backup puts back.
+      expect(db.prepare('SELECT state FROM client_files').pluck().all()).toEqual(['missing'])
+    })
+
+    it('is not taken on that word once something is in it', async () => {
+      const { token } = await ask()
+      mkdirSync(join(place, 'Somebody’s holiday photos'))
+      expect(await refusal('partner', 'fileLocation.connect', { token })).toMatchObject({ code: 'invalid', field: 'token', message: 'Choose the folder again.' })
+      expect(existsSync(markerFile(place))).toBe(false)
+      expect(folderRow()).toEqual(LOST)
+    })
+
+    it('is simply connected when the practice’s marker is there by the time the answer comes', async () => {
+      const { token } = await ask()
+      await writeMarker(place, OURS)
+      expect(await as('partner').ok('fileLocation.connect', { token })).toMatchObject({ state: 'ready' })
+      expect(audits().map((a) => a.action)).toEqual(['files.location.connect'])
+      expect(folderRow()).toEqual(LOST)
+    })
+
+    it('leaves the folders’ records and the marker as they were when this PC’s path can’t be written', async () => {
+      const { token } = await ask()
+      writeFileSync(join(scratch, 'not a folder'), '')
+      setDataPaths(dataPathsFor(dataRoot, undefined, { pcFolder: join(scratch, 'not a folder', 'pc') }))
+      expect(await as('partner').call('fileLocation.connect', { token })).toMatchObject({ ok: false })
+      expect(existsSync(markerFile(place))).toBe(false)
+      expect(folderRow()).toEqual(LOST)
       expect(audits()).toEqual([])
     })
   })

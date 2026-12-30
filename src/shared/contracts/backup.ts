@@ -25,6 +25,10 @@ export type * from '../domain/recovery'
 
 export type BackupKind = 'automatic' | 'manual'
 
+/** What a backup holds of the client folders: every file in them that could be read; nothing, because their place couldn't be reached or there was no room for them; or nothing, because there are none. */
+export const BACKUP_CLIENT_FOLDERS = ['none', 'included', 'unreachable', 'no_room'] as const
+export type BackupClientFolders = (typeof BACKUP_CLIENT_FOLDERS)[number]
+
 /** How many automatic backups are kept (the newest). Manual ones stay until deleted. */
 export const KEEP_AUTOMATIC_BACKUPS = 14
 /** The time of day automatic backups are made, unless a partner or manager changes it. */
@@ -56,6 +60,8 @@ export interface BackupRecord {
   documentsBytes: number
   /** Documents that couldn't be read when the backup was made. */
   documentsMissing: number
+  /** What it holds of the client folders, and how many of their files; `missing` couldn't be read when it was made. */
+  clientFolders: { state: BackupClientFolders; files: number; missing: number }
   appVersion: string
   keyFingerprint: string
   /** Made with a key other than this PC's (restoring it needs that key's recovery sheet). */
@@ -65,12 +71,12 @@ export interface BackupRecord {
   test: BackupTestResult | null
 }
 
-export type BackupActivityKind = 'backup' | 'test' | 'restore' | 'tidy'
+export type BackupActivityKind = 'backup' | 'test' | 'restore' | 'putBack' | 'tidy'
 
 /** The job running now, for a progress bar. */
 export interface BackupActivity {
   activity: BackupActivityKind
-  /** database, documents, writing, checking, tidying */
+  /** database, documents, clientFolders, writing, checking, tidying */
   stage: string
   done: number
   total: number
@@ -169,6 +175,8 @@ export interface BackupFileSummary {
   documents: number
   /** Stored documents found in the folder beside the file. */
   documentsInFolder: number
+  /** Files in the client folders that it holds. */
+  clientFiles: number
   bytes: number
   /** This PC's own key opens it, so no key needs typing. */
   ownKey: boolean
@@ -180,10 +188,32 @@ export interface ChosenBackupFile {
   summary: BackupFileSummary
 }
 
+/** A backup in the list by its id, or a file just chosen by its token. */
+export type RestoreClientFoldersInput = BackupIdInput | { token: string }
+
 export interface RestoreFileInput {
   token: string
   /** The key as typed from the recovery sheet; left out when this PC's own key opens the backup. */
   recoveryKey?: string | null
+}
+
+/** What putting a backup's client folders back came to, in files. */
+export interface ClientFoldersPutBack {
+  /** The files the backup holds. */
+  expected: number
+  /** Put back, those under a numbered name among them. */
+  putBack: number
+  /** Put back under a numbered name, because a different file has theirs. */
+  numbered: number
+  /** There already, with the same content. */
+  alreadyThere: number
+  /** Not in the documents folder beside the backup. */
+  notInFolder: number
+  damaged: number
+  /** Not taken by the place: a name it can't have, or a file or a link in the way. */
+  refused: number
+  /** Why it stopped before the end: the place went, or its drive is full. */
+  stopped: 'gone' | 'full' | null
 }
 
 export interface RestorePrepared {
@@ -261,6 +291,11 @@ export interface BackupContract {
   /** A backup file from anywhere (a USB drive, a new PC): partners, or anyone while nobody can sign in yet. */
   'backup.chooseFile': ChannelSpec<void, ChosenBackupFile | null>
   'backup.restoreFile': ChannelSpec<RestoreFileInput, RestorePrepared>
+  /**
+   * Partners, with their password confirmed: puts the client-folder files a backup holds back into the client folders this PC is
+   * connected to. Nothing there is overwritten, moved or deleted. The backup is one in the list, or a file from backup.chooseFile.
+   */
+  'backup.restoreClientFolders': ChannelSpec<RestoreClientFoldersInput, ClientFoldersPutBack>
   'backup.cancelRestore': ChannelSpec<void, BackupOverview>
   /** Restarts AETERNA CRM so a prepared restore is swapped in. */
   'backup.restartToRestore': ChannelSpec<void, { restarting: true }>
@@ -290,6 +325,7 @@ export const backupChannels = {
   'backup.restore': { kind: 'write', allowWhenReadOnly: true },
   'backup.chooseFile': { kind: 'read', auth: 'public' },
   'backup.restoreFile': { kind: 'write', auth: 'public', allowWhenReadOnly: true },
+  'backup.restoreClientFolders': { kind: 'write', allowWhenReadOnly: true },
   'backup.cancelRestore': { kind: 'write', allowWhenReadOnly: true },
   'backup.restartToRestore': { kind: 'write', auth: 'public', allowWhenReadOnly: true, audited: false },
 

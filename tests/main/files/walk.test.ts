@@ -278,6 +278,15 @@ describe('the walk never leaves the folder', () => {
     expect(report).toEqual({ ...CLEAN, folders: MAX_DEPTH + 1, files: 1, tooDeep: 2 })
   })
 
+  it('reads as many levels as it is told, for a walk that starts higher up', async () => {
+    put('1/2/3/Found.pdf', '1/2/3/4/Left out.pdf')
+
+    const { files, report } = await filesUnder(folder, { maxDepth: 3 })
+
+    expect(files.map((file) => file.relPath)).toEqual(['1/2/3/Found.pdf'])
+    expect(report).toEqual({ ...CLEAN, folders: 4, files: 1, tooDeep: 1 })
+  })
+
   it('stops, and says so, at more files than one walk gives', async () => {
     put('a.txt', 'b.txt', 'c.txt', 'Sub/d.txt')
 
