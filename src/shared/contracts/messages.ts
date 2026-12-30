@@ -13,6 +13,7 @@
 import type { CivilDate } from '../domain/dates'
 import type { MessageChannel, SenderRule } from '../domain/messages'
 import type { ChannelTable } from '../ipc/spec'
+import type { EnquiryMatch } from './intake'
 
 /** How many messages one page of the review list holds. */
 export const HELD_PAGE_SIZE = 50
@@ -86,6 +87,12 @@ export interface AddMessageInput {
   body: string
   /** An instant, never in the future; now where none is given. */
   sentAt?: string | null
+}
+
+/** A client or an open enquiry a message may be from. */
+export interface MessageCandidate extends EnquiryMatch {
+  /** A person chose this client for the sender before. */
+  remembered: boolean
 }
 
 /** What adding one came to. */
