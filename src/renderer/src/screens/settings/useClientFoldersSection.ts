@@ -142,8 +142,13 @@ export function useClientFoldersSection(): ClientFoldersSectionState {
   const [problem, setProblem] = useState<string | null>(null)
   const choose = useApiMutation('fileLocation.choose', { invalidates: FILE_LOCATION_QUERIES })
   const connect = useApiMutation('fileLocation.connect', { invalidates: FILE_LOCATION_QUERIES })
-  const open = useApiMutation('fileLocation.open', { onError: (err) => setProblem(errorMessage(err)) })
-  const scan = useApiMutation('files.scanNow', { invalidates: FILE_LOCATION_QUERIES, onSuccess: sayScanEnded, onError: (err) => setProblem(errorMessage(err)) })
+  /** A step on a place that was ready: a refusal can mean it has gone since, so where it stands is read again beside the reason. */
+  const refused = (err: unknown): void => {
+    setProblem(errorMessage(err))
+    void location.refetch()
+  }
+  const open = useApiMutation('fileLocation.open', { onError: refused })
+  const scan = useApiMutation('files.scanNow', { invalidates: FILE_LOCATION_QUERIES, onSuccess: sayScanEnded, onError: refused })
   const scanning = useIsMutating({ mutationKey: ['files.scanNow'] }) > 0
   useApiEvent('files.changed', () => void location.refetch())
 

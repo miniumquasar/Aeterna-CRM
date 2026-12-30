@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** the integration branch `claude/aeterna-crm-build` at `16d5105`; the app's code is as at `ec1627c` · **Last recorded pass:** 384, on `16d5105` (the full check of `feat/files-backup`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `feat/files-on`, from the integration branch at `47da038`; the app's code is as at `11875c1` · **Last recorded pass:** 384, on `16d5105` (the full check of `feat/files-backup`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
@@ -45,8 +45,8 @@
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 139 of 139 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 331 of 339 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A, 9B and 9D now (OD-113), 9G, the Mac app, now (OD-132), the later blocks when the owner says yes; *(13 Dec 2026, OD-144)* 9G's P9.61 to P9.68c were built and ticked on `chore/merge-9g`, which never merges here; 9G's Close, P9.69 and every later Mac task are done in Aeterna-CRM-MAC. *(pass 365, F1)* Was: "9G and every later Mac task are built in Aeterna-CRM-MAC" | 73 of 101 done |
-| 11 | Client files, messages and onboarding (the owner's approval of 25 Dec 2026, OD-146; `08_Client_Files_Messages_Onboarding.md`): block 11A, clear the way; then client folders and tags (11B, filed 25 Dec 2026 by P11.6), enquiries and the review list (11C), email in and out (11D), group reminders by email (11E), the WhatsApp link after its trial (11F), onboarding (11G), proposals and letters (11H) and Microsoft 365 mailboxes (11I), each block filed by its own design task | 174 of 182 done |
-| **All** | | **1770 of 1817 done** |
+| 11 | Client files, messages and onboarding (the owner's approval of 25 Dec 2026, OD-146; `08_Client_Files_Messages_Onboarding.md`): block 11A, clear the way; then client folders and tags (11B, filed 25 Dec 2026 by P11.6), enquiries and the review list (11C), email in and out (11D), group reminders by email (11E), the WhatsApp link after its trial (11F), onboarding (11G), proposals and letters (11H) and Microsoft 365 mailboxes (11I), each block filed by its own design task | 187 of 191 done |
+| **All** | | **1783 of 1826 done** |
 | Build order | The owner's actions A1–A26 and the stage steps S2.1–S7.3 and S11.1 (*Build order*). *(25 Dec 2026, OD-146)* Was: "A1–A20", 16 of 44. *(25 Dec 2026, P11.6)* Was: "A1–A25 and the stage steps S2.1–S7.3", 16 of 49. *(28 Dec 2026, A25)* Was: 16 of 51 | 17 of 51 done |
 
 ---
@@ -277,7 +277,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 521 (516 done) | Stage 5 done | S6.5 |
 | **7. Income Tax live** | HMRC's approval after SDST's answer, the production scope, a release and a reconnect; shadow mode and the pilot | 2 | SDST confirms (A4 a) | S7.3 |
 | **8. Later** | 07's C12: Income Tax filing, the Assist APIs, the Self Assessment account, each after its own design pass (parked list) | — | HMRC availability; owner decisions | — |
-| **11. Phase 11: client files, messages and onboarding** | The owner's approval of 25 Dec 2026 (OD-146; `08_Client_Files_Messages_Onboarding.md`). Block 11A clears the way: the decisions, the unzipper override (OD-134 as changed), what else the audits report, the plan tools, the Close of `fix/key-and-temp-store` and block 11B's design. Then blocks 11B to 11I in 08 §11's order, each filed by its own design task and switched on by its own task. *(25 Dec 2026, P11.6)* Block 11B, client folders and tags, is filed: P11.7 to P11.72, on twelve branches | 182 (174 done) | Now (the owner's approval of 25 Dec 2026, OD-146) | Each block's switch-on task and its Installer pass (A21 to A26). For block 11B: P11.71, after A21 and A26 |
+| **11. Phase 11: client files, messages and onboarding** | The owner's approval of 25 Dec 2026 (OD-146; `08_Client_Files_Messages_Onboarding.md`). Block 11A clears the way: the decisions, the unzipper override (OD-134 as changed), what else the audits report, the plan tools, the Close of `fix/key-and-temp-store` and block 11B's design. Then blocks 11B to 11I in 08 §11's order, each filed by its own design task and switched on by its own task. *(25 Dec 2026, P11.6)* Block 11B, client folders and tags, is filed: P11.7 to P11.72, on twelve branches | 191 (187 done) | Now (the owner's approval of 25 Dec 2026, OD-146) | Each block's switch-on task and its Installer pass (A21 to A26). For block 11B: P11.71, after A21 and A26 |
 
 ### The order in full
 
@@ -300,7 +300,7 @@ Only the code spans are the order; the words around them say what each group is.
   - **6A.** The rest of Phase 3, then Phase 4 (with P1.3b to P1.3g, the secret scan widened and `.gitignore` with it, straight after P4.1), ending in the release candidate: `P3.53–P3.59, P3.62, P3.62a, P3.63, P3.63a, P3.64, P3.64a, P3.66–P3.71a, P3.74–P3.81a, P3.86, P3.86a, P3.82–P3.85a, P3.87–P3.91a, P3.93, P3.93a, P3.95–P3.108a, P3.110, P3.110a, P3.111, P3.111c, P3.112, P3.112a, P3.114, P3.114a, P3.115, P3.115a, P3.115b, P3.117–P3.122b, P3.124, P3.124a, P3.124b, P3.125, P3.125a, P3.127, P3.127a, P3.128, P3.128a, P3.128b, P3.130–P3.140a, P3.142–P3.152a, P3.154, P3.154a, P3.156–P3.170va, P3.172, P3.172aa–P3.172dp, P3.173, P3.173a, P3.173b, P3.173c, P3.173d, P3.173e, P3.174, P4.1, P1.3b, P1.3c, P1.3d, P1.3e, P1.3f, P1.3g, P4.1a, P4.2, P4.2a, P4.17, P4.17a, P4.3–P4.16e, P4.18–P4.25d, P4.27, P4.27a, P4.27b, P4.27c, P4.27d, P4.27e, P4.27f, P4.27g, P4.27h, P4.27i, P4.27j, P4.27ja, P4.26, P4.28–P4.43, P4.32a, P4.31, P4.32`. Then S6.1.
   - **6B.** The evidence pack, which follows 6A's accessibility statement, then HMRC's approval and the pilot: `P8.93, P8.97, P8.100`. S6.2 to S6.4 come between HMRC's approval and the pilot, and S6.5 closes the stage.
 - **Stage 7.** `P8.99, P8.1b`, then S7.1 to S7.3.
-- **Stage 11. Phase 11 (OD-146), taken now.** The owner's approval of 25 Dec 2026. Block 11A first: the records; then the unzipper override, what else the audits report and the plan tools on one branch, merged with the first *Full check* since pass 346; then the Close of the fix branch that has waited on that check since 11 Dec 2026; then block 11B's design: `P11.1, P11.2, P11.2a, P11.2b, P11.2c, P11.3, P11.4, P11.5, P11.6`. Then block 11B, client folders and tags (filed by that design on 25 Dec 2026), branch by branch in the order of its table, each branch merged before the next is cut: `P11.7, P11.8, P11.8a, P11.8aa, P11.8ab, P11.8b, P11.8ba, P11.8bb, P11.8c, P11.8d, P11.9, P11.9a, P11.9b, P11.10, P11.11, P11.12, P11.13, P11.14, P11.14a, P11.15, P11.15a, P11.14b, P11.15b, P11.16, P11.16a, P11.16b, P11.17, P11.17a, P11.18, P11.18a, P11.18b, P11.19, P11.19a, P11.20, P11.21, P11.22, P11.23, P11.24, P11.24a, P11.24b, P11.24c, P11.25, P11.26, P11.27, P11.28, P11.28a, P11.28b, P11.28ba, P11.28c, P11.29, P11.29a, P11.29b, P11.29c, P11.30, P11.30a, P11.31, P11.31a, P11.31b, P11.32, P11.33, P11.34, P11.34a, P11.34b, P11.34c, P11.35, P11.36, P11.36a, P11.37, P11.38, P11.38a, P11.38b, P11.39, P11.39a, P11.40, P11.40a, P11.41, P11.41a, P11.42, P11.42a, P11.43, P11.43a, P11.43c, P11.43b, P11.44, P11.44a, P11.44b, P11.45, P11.45a, P11.46, P11.46a, P11.46b, P11.47, P11.47a, P11.47b, P11.48, P11.48a, P11.49, P11.49a, P11.49b, P11.50, P11.50a, P11.50b, P11.51, P11.51a, P11.51b, P11.51c, P11.51d, P11.52, P11.52a, P11.53, P11.53a, P11.53b, P11.53c, P11.53d, P11.54, P11.54a, P11.54b, P11.55, P11.55a, P11.56, P11.56a, P11.57, P11.57a, P11.58, P11.58a, P11.58b, P11.59, P11.59a, P11.59c, P11.59b, P11.59d, P11.60, P11.60a, P11.61, P11.61d, P11.61a, P11.61e, P11.61f, P11.61b, P11.61c, P11.62, P11.62a, P11.63c, P11.63d, P11.63, P11.63a, P11.63b, P11.63e, P11.64, P11.64a, P11.64b, P11.64c, P11.65, P11.65c, P11.65d, P11.65e, P11.65f, P11.65a, P11.65l, P11.65g, P11.65h, P11.65i, P11.65b, P11.65j, P11.65k, P11.66, P11.66a, P11.67, P11.68, P11.69, P11.70, P11.71, P11.72`. The switch goes on with the last branch but one, after the owner's Installer pass on real PCs (A26); the design of block 11C can be done while that pass is awaited. Each later block's rows join this bullet when its design task files them.
+- **Stage 11. Phase 11 (OD-146), taken now.** The owner's approval of 25 Dec 2026. Block 11A first: the records; then the unzipper override, what else the audits report and the plan tools on one branch, merged with the first *Full check* since pass 346; then the Close of the fix branch that has waited on that check since 11 Dec 2026; then block 11B's design: `P11.1, P11.2, P11.2a, P11.2b, P11.2c, P11.3, P11.4, P11.5, P11.6`. Then block 11B, client folders and tags (filed by that design on 25 Dec 2026), branch by branch in the order of its table, each branch merged before the next is cut: `P11.7, P11.8, P11.8a, P11.8aa, P11.8ab, P11.8b, P11.8ba, P11.8bb, P11.8c, P11.8d, P11.9, P11.9a, P11.9b, P11.10, P11.11, P11.12, P11.13, P11.14, P11.14a, P11.15, P11.15a, P11.14b, P11.15b, P11.16, P11.16a, P11.16b, P11.17, P11.17a, P11.18, P11.18a, P11.18b, P11.19, P11.19a, P11.20, P11.21, P11.22, P11.23, P11.24, P11.24a, P11.24b, P11.24c, P11.25, P11.26, P11.27, P11.28, P11.28a, P11.28b, P11.28ba, P11.28c, P11.29, P11.29a, P11.29b, P11.29c, P11.30, P11.30a, P11.31, P11.31a, P11.31b, P11.32, P11.33, P11.34, P11.34a, P11.34b, P11.34c, P11.35, P11.36, P11.36a, P11.37, P11.38, P11.38a, P11.38b, P11.39, P11.39a, P11.40, P11.40a, P11.41, P11.41a, P11.42, P11.42a, P11.43, P11.43a, P11.43c, P11.43b, P11.44, P11.44a, P11.44b, P11.45, P11.45a, P11.46, P11.46a, P11.46b, P11.47, P11.47a, P11.47b, P11.48, P11.48a, P11.49, P11.49a, P11.49b, P11.50, P11.50a, P11.50b, P11.51, P11.51a, P11.51b, P11.51c, P11.51d, P11.52, P11.52a, P11.53, P11.53a, P11.53b, P11.53c, P11.53d, P11.54, P11.54a, P11.54b, P11.55, P11.55a, P11.56, P11.56a, P11.57, P11.57a, P11.58, P11.58a, P11.58b, P11.59, P11.59a, P11.59c, P11.59b, P11.59d, P11.60, P11.60a, P11.61, P11.61d, P11.61a, P11.61e, P11.61f, P11.61b, P11.61c, P11.62, P11.62a, P11.63c, P11.63d, P11.63, P11.63a, P11.63b, P11.63e, P11.64, P11.64a, P11.64b, P11.64c, P11.65, P11.65c, P11.65d, P11.65e, P11.65f, P11.65a, P11.65l, P11.65g, P11.65h, P11.65i, P11.65b, P11.65j, P11.65k, P11.66b, P11.66, P11.66a, P11.67, P11.68, P11.69, P11.70, P11.70a, P11.70b, P11.70c, P11.70d, P11.70e, P11.70f, P11.71, P11.71a, P11.71b, P11.72`. The switch goes on with the last branch but one, after the owner's Installer pass on real PCs (A26); the design of block 11C can be done while that pass is awaited. Each later block's rows join this bullet when its design task files them.
 
 ### Owner actions and stage steps
 
@@ -18113,7 +18113,8 @@ Stage 1 of 08 §11, filed by P11.6 on 25 Dec 2026. 08 §5 is the plan. `01_PRD.m
 | `feat/files-screen` | P11.56a, P11.57 to P11.59b with P11.57a, P11.58a, P11.58b, P11.59c and P11.59d (11) | Clients → Files: the search across clients, its tab, and Go to… |
 | `feat/files-drop-paste` | P11.60 to P11.62a, with P11.61d to P11.61f (11) | Paste, and files dropped on the tab through the bridge |
 | `feat/files-backup` | P11.63c to P11.65l (23) | Backups that hold the client folders, their test, and putting the folders back |
-| `feat/files-on` | P11.66 to P11.71 (7) | The flow in the built app, the guides, the checks for real PCs, the specifications brought in line, the review, and the switch |
+| `feat/files-on` | P11.66b to P11.70f (13) | The flow in the built app, the guides, the checks for real PCs, the specifications brought in line, the review and what it found |
+| `feat/files-switch` | P11.71 to P11.71b (3) | The switch, with the words that change with it. It waits for A21 and A26, so it has a branch of its own (30 Dec 2026) and the branches after it don’t wait with it |
 | `docs/phase-11c-design` | P11.72 (1) | Block 11C's design and rows (documents only) |
 
 What every task of the block keeps to:
@@ -19873,7 +19874,17 @@ What only real PCs can show is listed by P11.68 and checked by the owner as A26,
   - Commit: `feat(backup): say in the README that client-folder files are there`
   - Note: `ec1627c`. `readme()` and `ensureStore()` in `src/main/backup/store.ts`; `tests/main/backup/store-notes.test.ts` (new). Checks: typecheck, lint, `tests/main/backup`, `tests/repo`.
 
-- [ ] P11.66 Drive client folders end to end in the built app
+- [x] P11.66b Say at once that the client folders have gone, when a step on them is refused — 19f47b5
+  - Why: Found while driving P11.66’s flow (30 Dec 2026): with the place deleted, **Scan now** and **Open the folder** in Settings → Client folders were refused in words, but the section went on saying *Ready* until it was next read, so **Connect this PC…** wasn’t offered.
+  - Files: `src/renderer/src/screens/settings/useClientFoldersSection.ts`, `tests/renderer/files/client-folders-section.test.tsx`
+  - Depends on: P11.65k
+  - Acceptance: A refused scan or a refused opening reads where the place stands again, beside the reason, so the section says the place can’t be reached and offers its steps. Nothing else is read again.
+  - Verify: `npm run gate`; `npm test -- tests/renderer/files`
+  - Branch: `feat/files-on`
+  - Commit: `fix(files): read the place again when a step on it is refused`
+  - Note: `19f47b5`. src/renderer/src/screens/settings/useClientFoldersSection.ts: `refused()` keeps the reason and reads `fileLocation.get` again; Scan now and Open the folder call it. tests/renderer/files/client-folders-section.test.tsx: the place goes, each of the two is refused, and the section says it can't be reached with Connect this PC offered. Two wrong edits tried (either left without the reading), both refused. The author checked its own page: no separate checker agent can be started in this session.
+
+- [x] P11.66 Drive client folders end to end in the built app — 3d8c28a
   - Why: `CLAUDE.md` (*Verification gates, exactly*): `npm run smoke` when a screen changed. The flows drive the built app on a new data folder (`e2e/flows/`).
   - Files: `e2e/flows/client-files.mjs` (new), `e2e/launch.mjs`
   - Depends on: P11.65b, P11.62, P11.59a
@@ -19882,8 +19893,9 @@ What only real PCs can show is listed by P11.68 and checked by the owner as A26,
   - Branch: `feat/files-on`
   - Commit: `test(files): drive client folders end to end in the built app`
   - Documents in the same commit: `04_TRD.md` §12 (the flows)
+  - Note: `3d8c28a`. e2e/flows/client-files.mjs (new): 25 things seen on screen and each step's files looked at on the disk, 33 seconds here, ten screenshots, no console error, no figure still counting. e2e/launch.mjs: `runFlow()`'s third argument (`env`) and `flow.answerDialog()`; `launchApp(dataDir)` is as it was, which tests/main/release/packaging.test.ts pins. It found P11.66b's fault. Not checked: Windows and a Mac (A26); the four other flows run with it at the Full check.
 
-- [ ] P11.66a Put the files domain's audit entries into words
+- [x] P11.66a Put the files domain's audit entries into words — 7bbc9fa
   - Why: Found at pass 373, on looking at the audit log in the built app. The log names each entry's action in words (`actionWords()`, `src/shared/domain/aml.ts`): 'Clients · changed', 'Deadlines · marked filed'. An area or a verb it has no words for is read from its key, so the files domain's entries read 'Files · location choose', 'Files · folder record' and 'Files · folders make'. Nobody sees them while the switch is off; they must read properly before it is on.
   - Files: `src/shared/domain/aml.ts`, `tests/shared/aml/words.test.ts`
   - Depends on: P11.66
@@ -19891,8 +19903,9 @@ What only real PCs can show is listed by P11.68 and checked by the owner as A26,
   - Verify: `npm run gate`; `npm test -- tests/shared/aml`
   - Branch: `feat/files-on`
   - Commit: `feat(files): put the files domain's audit entries into words`
+  - Note: `7bbc9fa`. src/shared/domain/aml.ts: `AREA_WORDS` has 'Client files'; `VERB_WORDS` has the twenty actions the domain writes, the longer ones by what follows the area ('location.startagain'), with 'restoreclientfolders' and the documents store's 'generate', which had none; `FIELD_WORDS` has the record kinds and the fields that read badly. No action is written under `fileTags.`: a tag's are `files.tag.save` and `files.tag.remove`. tests/shared/aml/words.test.ts reads every `action: 'files.…'` under src/main/files/ and in src/main/ipc/files.ts. Four wrong edits tried, all refused.
 
-- [ ] P11.67 Write client folders into the guides
+- [x] P11.67 Write client folders into the guides — 1495db5
   - Why: `01_PRD.md` §4.15 (release documents). A person must be told, before choosing a place, that the folders hold plain files (08 §5.6).
   - Files: `docs/USER-GUIDE.md`, `docs/ADMIN-GUIDE.md` — documentation only
   - Depends on: P11.66
@@ -19900,8 +19913,9 @@ What only real PCs can show is listed by P11.68 and checked by the owner as A26,
   - Verify: `node scripts/secret-scan.mjs --all`
   - Branch: `feat/files-on`
   - Commit: `docs(files): write client folders into the guides`
+  - Note: `1495db5`. Documents only: docs/USER-GUIDE.md §8a, docs/ADMIN-GUIDE.md §3b (and §3, §5, §10) and tools/licence-generator/README.md. Each statement was read against the code or the screen's own words. Both sections open by saying that client folders are being finished behind a switch; P11.71a takes that line out.
 
-- [ ] P11.68 List stage 1's checks for a real Windows PC and a real Mac
+- [x] P11.68 List stage 1's checks for a real Windows PC and a real Mac — 122d58f
   - Why: 08 §12.4: the build sessions run on Linux; each stage ends with a short list of checks for real PCs.
   - Files: `docs/RELEASING.md`, `docs/A11-WINDOWS-TEST.md` — documentation only
   - Depends on: P11.66
@@ -19909,8 +19923,9 @@ What only real PCs can show is listed by P11.68 and checked by the owner as A26,
   - Verify: `node scripts/secret-scan.mjs --all`
   - Branch: `feat/files-on`
   - Commit: `docs(files): list stage 1's checks for real PCs`
+  - Note: `122d58f`. Documents only: docs/RELEASING.md §3c and docs/A11-WINDOWS-TEST.md. The list holds what the block's own notes said was not checked (the file IDs of NTFS, APFS and a share, Word's and Excel's way of saving, a file held open, the clipboard, long paths, links, an alias, a drive pulled out, a deduplicated file) and the two new to the plan since: starting again in an empty folder, and a file put back beside a different one.
 
-- [ ] P11.69 Bring the specifications in line with stage 1 as built
+- [x] P11.69 Bring the specifications in line with stage 1 as built — de195e8
   - Why: `CLAUDE.md` (the documents are read before every task); 08 §12.1. The numbered documents carry stage 1 as *target* from P11.6; before the switch goes on they must say what the code does.
   - Files: `docs/01_PRD.md`, `docs/02_AppFlow.md`, `docs/03_UI_Spec.md`, `docs/04_TRD.md`, `docs/05_Schema.md`, `docs/DOMAINS.md`, `docs/08_Client_Files_Messages_Onboarding.md` — documentation only
   - Depends on: P11.68
@@ -19918,8 +19933,9 @@ What only real PCs can show is listed by P11.68 and checked by the owner as A26,
   - Verify: `npm test -- tests/docs`; `node scripts/secret-scan.mjs --all`
   - Branch: `feat/files-on`
   - Commit: `docs(files): bring the specifications in line with stage 1 as built`
+  - Note: `de195e8`. Documents only: 01_PRD.md §4.16; 02_AppFlow.md §11.4, §11.17, §12.2 and §13.12; 03_UI_Spec.md §7.6; 04_TRD.md §4.2 and §9.19; 05_Schema.md §8's five rows; DOMAINS.md; 08 §5.9 (new). Where the design and the code differed, the document now says what the code does: a sealed file is opened and renamed through the files domain's own channels, the bar of ticked files is under the table, the drop area is the whole tab, a tag's actions are audited under `files.tag`. What §11.17 promised and nothing had built (a stored document's category and its deletion) is P11.70a's. tests/docs passes.
 
-- [ ] P11.70 Review stage 1 before it is switched on
+- [x] P11.70 Review stage 1 before it is switched on — 87ce577
   - Why: `CLAUDE.md` (*Review & retrospective gate*), paused until the app is built (OD-64) with one review then; a stage that changes where client files are kept is reviewed before its switch, as each Mac lane was before its merge (passes 348 to 364).
   - Files: `docs/PASSES.md`, `docs/06_Plan.md` — documentation only
   - Depends on: P11.69
@@ -19927,17 +19943,101 @@ What only real PCs can show is listed by P11.68 and checked by the owner as A26,
   - Verify: `git diff --stat <last-pass-commit> HEAD -- . ':!docs/PASSES.md'` before recording
   - Branch: `feat/files-on`
   - Commit: `docs(passes): record the review of stage 1`
+  - Note: `87ce577`. Pass 385 in `docs/PASSES.md`. Six findings: P11.70a to P11.70f here, P11.71a and P11.71b with the switch. Done by the session that built the block; no separate reviewer could be started.
+
+- [x] P11.70a Keep the Documents tab’s two other actions on a sealed file: its category, and a partner’s Delete — 8942ff9
+  - Why: P11.70’s first finding. With the switch on the Files tab takes the Documents tab’s place, and nothing in the app could then change what a stored document is filed under, or delete one: `02_AppFlow.md` §11.17 gives the tab `documents.update` and `documents.delete` for a sealed file, and no task had built them. A practice must be able to erase an identity document it should not hold without first putting a plain copy of it in a folder.
+  - Files: `src/renderer/src/screens/files/useFileDialog.ts`, `src/renderer/src/screens/files/FileDialogView.tsx`, `tests/renderer/files/file-dialog.test.tsx`
+  - Depends on: P11.70
+  - Acceptance: A sealed file’s dialog has *Stored under*, with the category it has, and saving sends a changed one to `documents.update` after the name and note. Someone the store lets delete it (a partner) has **Delete the file** at the dialog’s left, as the other forms have their Remove; the app asks first, saying that the record and the tags go too and that it can’t be undone. A file in a folder, or a missing one, has neither.
+  - Verify: `npm run gate`; `npm test -- tests/renderer/files`; `npm run smoke` with the switch on
+  - Branch: `feat/files-on`
+  - Commit: `feat(files): change a sealed file's category, and let a partner delete it`
+  - Documents in the same commit: `02_AppFlow.md` §13.12, `03_UI_Spec.md` §7.6, `USER-GUIDE.md` §8a
+  - Note: `8942ff9`. useFileDialog.ts reads the client's stored documents for a sealed file only, sends a changed category to `documents.update` after the name and the note, and deletes with `documents.delete` once the person has said so; who may is the store's own answer (`can.delete`). FileDialogView.tsx: the `Select`, and the form dialog's own Remove, worded **Delete the file**. tests/renderer/files/file-dialog.test.tsx: seven cases. Nine wrong edits tried; one (the category changed alone) was not refused, and a case was added. The author checked its own page.
+
+- [x] P11.70b Show what is done with files among the documents in Activity — 045b69f
+  - Why: P11.70’s second finding: the Activity screen sorts an entry by its record kind and its area (`kindOf()`), and knew neither for the files domain, so every file added, sealed or moved stood under *Other*.
+  - Files: `src/main/records/insights/activity.ts`, `tests/main/insights/activity.test.ts`
+  - Depends on: P11.70a
+  - Acceptance: Entries of the area `files` are documents; choosing or connecting the place is a setting.
+  - Verify: `npm run gate`; `npm test -- tests/main/insights`
+  - Branch: `feat/files-on`
+  - Commit: `fix(files): show what is done with files among the documents in Activity`
+  - Note: `045b69f`. src/main/records/insights/activity.ts: the area `files`, and the record kind `file_location`. tests/main/insights/activity.test.ts. Two wrong edits tried, both refused.
+
+- [x] P11.70c Settle what the app was stopped in the middle of: the rules, and the walk that tells of it — b6c032e
+  - Why: P11.70’s third finding, noted in `HANDOVER.md` since the seventh branch: a power cut while a file is being sealed leaves the person’s own file in its folder under a working name every scan passes over, so it reads as missing; one while a file is added or unsealed leaves an unfinished copy, which may be of an identity document. Nothing said so and nothing put it right. Split in three under plan rule 2.
+  - Files: `src/main/files/leftovers.ts` (new), `src/main/files/walk.ts`, `tests/main/files/leftovers.test.ts` (new)
+  - Depends on: P11.70b
+  - Acceptance: A file put aside for sealing has a working name of its own kind (`asideName()`). `settleLeftovers()` takes the working files a scan saw. One seen by two scans at least half an hour apart, so that nobody is working on it, is settled: a file put aside is given its name back, or the first numbered one that is free, and an unfinished copy is removed. Only the app’s own names are touched, never a link or a folder, and one that can’t be settled is tried again. The walk tells of the unfinished files it passes over.
+  - Verify: `npm run gate`; `npm test -- tests/main/files`
+  - Branch: `feat/files-on`
+  - Commit: `feat(files): settle what the app was stopped in the middle of`
+  - Documents in the same commit: `04_TRD.md` §9.19
+  - Note: `b6c032e`. src/main/files/leftovers.ts (new): `asideName()`, `settleLeftovers()`; src/main/files/walk.ts: `unfinished`. tests/main/files/leftovers.test.ts (new, 9 tests): real files, with a stand-in for one a program holds. Eight wrong edits tried, all refused. Not checked: Windows, a Mac, a share; a real power cut.
+
+- [x] P11.70d Put a file aside under a name that says what it is — ee6fa12
+  - Why: P11.70c needs to tell the person’s own file from a copy.
+  - Files: `src/main/files/seal.ts`, `tests/main/files/seal.test.ts`
+  - Depends on: P11.70c
+  - Acceptance: Sealing puts the file aside under `asideName()`; nothing else of sealing changes.
+  - Verify: `npm run gate`; `npm test -- tests/main/files`
+  - Branch: `feat/files-on`
+  - Commit: `refactor(files): put a file aside under a name that says what it is`
+  - Note: `ee6fa12`. src/main/files/seal.ts calls `asideName()`; tests/main/files/seal.test.ts holds the new name. Before P11.70e, since an old name would be taken there for a copy; no released copy has ever sealed a file.
+
+- [x] P11.70e Settle leftovers in each scan of every folder — c29e282
+  - Why: P11.70c’s caller.
+  - Files: `src/main/files/scan.ts`, `src/main/ipc/files-jobs.ts`, `tests/main/files/scan-leftovers.test.ts` (new)
+  - Depends on: P11.70d
+  - Acceptance: A scan of every client’s folder hands over the unfinished files its walk told of, and the scan after one that gave a name back finds the file’s record, with its tags. A scan of the folders that changed settles nothing. The log says how many, and names none.
+  - Verify: `npm run gate`; `npm test -- tests/main/files`
+  - Branch: `feat/files-on`
+  - Commit: `feat(files): settle leftovers in each scan of every folder`
+  - Documents in the same commit: `04_TRD.md` §9.19
+  - Note: `c29e282`. src/main/files/scan.ts (the outcome's `tidied`, there only when something was settled) and src/main/ipc/files-jobs.ts (its line in the log); tests/main/files/scan-leftovers.test.ts (new, 2 tests): a sealing stopped half-way, from the file gone to its record back. Four wrong edits tried, all refused.
+
+- [x] P11.70f Write no plain copy again of a file sealed since the backup — 11875c1
+  - Why: P11.70’s fourth finding: a backup made before a file was sealed holds it as the plain file it was, and putting the client folders back would have written it in the open again beside its sealed record.
+  - Files: `src/main/files/put-back.ts`, `src/main/files/for-backups.ts`, `tests/main/files/for-backups.test.ts`
+  - Depends on: P11.70e
+  - Acceptance: A file whose client has one of the same content sealed is counted as already there, and nothing is written. Another client’s file of the same content, and every other file, goes back as before.
+  - Verify: `npm run gate`; `npm test -- tests/main/files tests/main/backup`
+  - Branch: `feat/files-on`
+  - Commit: `fix(files): write no plain copy again of a file sealed since the backup`
+  - Documents in the same commit: `04_TRD.md` §9.6
+  - Note: `11875c1`. src/main/files/put-back.ts (`isSealed`) and src/main/files/for-backups.ts (`sealedIn()`, by the client's folder and the content's fingerprint); tests/main/files/for-backups.test.ts. Five wrong edits tried: one, a condition no case could tell, was redundant and is gone; the others were refused. A document stored before the switch has no fingerprint in the index until it is sealed or unsealed there, but it was never a plain file in a folder, so no backup holds it as one.
 
 - [ ] P11.71 Switch client folders on
   - Why: OD-146 (2); 08 §12.1 step 4: a last task switches the stage on after a smoke run and an Installer pass. OD-147 changes OD-13 from this task: everyday files are plain files in each client's folder, and identity documents and sealed files stay encrypted.
   - Files: `src/shared/files-and-messages.ts` (`clientFolders: true`), `e2e/smoke.mjs` (Clients → Files), `tests/shared/files/switches.test.ts`
-  - Depends on: P11.70, A21, A26
+  - Depends on: P11.70f, A21, A26
   - Acceptance: `clientFolders` is true, and the file's comment names every call that reads it. The smoke test, without the variable now, visits the client file's Files tab and Settings → Client folders through the registries and counts 14 settings sections; `smoke.mjs` gains the visit to Clients → Files, in Day and Night, with no node in violation. Every existing test passes with the switch on. Then the **Installer pass on a real Windows PC and a real Mac** (the owner's, A26; `RELEASING.md` §3c) before the branch merges. With it, GAP-29 closes and `01_PRD.md` §7's reworded rule is current.
   - Verify: `npm run gate`; the full `npm test`; `npx electron-vite build`; `npm run smoke -- --flows`; then the **Installer pass** (the owner's action, A26) before the merge
-  - Branch: `feat/files-on`
+  - Branch: `feat/files-switch`
   - Commit: `feat(files): switch client folders on`
   - Documents in the same commit: `01_PRD.md` §4.16, §7 and §10 (GAP-29), `02_AppFlow.md`, `03_UI_Spec.md`, `04_TRD.md`, `05_Schema.md` (*target* to *current* where the switch was the last step), `HANDOVER.md`, `08_Client_Files_Messages_Onboarding.md` §11
   - Risk: medium: the first plain client files. Guard: the review (P11.70), the flow (P11.66) and the Installer pass on real PCs (A26).
+
+- [ ] P11.71a Say Files, not Documents, in the app’s own guide and the two hints that name the tab
+  - Why: P11.70’s fifth finding: with the switch on, the tab is called Files, and only a sealed file can be a VAT return’s approval (its record names a stored document). About’s guide, the VAT return’s hint and the permission dialog’s example still say Documents. They change with the switch, so that each copy’s words are true.
+  - Files: `src/renderer/src/screens/about/guides.ts`, `src/renderer/src/screens/hmrc/vat/VatReturnView.tsx`, `src/renderer/src/screens/practice/ConsentDialogView.tsx`
+  - Depends on: P11.71
+  - Acceptance: The guide’s client-file page names the Files tab and says what sealing is, and its backups page says a backup holds the client folders. The approval’s hint says the email or signed copy must be a sealed file. The permission dialog’s example says Files. The guides’ note that client folders are not yet offered goes.
+  - Verify: `npm run gate`; `npm test -- tests/renderer`; `npm run smoke`
+  - Branch: `feat/files-switch`
+  - Commit: `docs(files): say Files where the app's own words said Documents`
+  - Documents in the same commit: `USER-GUIDE.md`, `ADMIN-GUIDE.md`
+
+- [ ] P11.71b Say in the privacy notice and the terms that client folders hold plain files
+  - Why: P11.70’s sixth finding: both say the firm’s data is kept in an encrypted database with the documents beside it, which stops being the whole of it when the switch goes on.
+  - Files: `docs/legal/PRIVACY-NOTICE.md`, `docs/legal/EULA.md` — documentation only
+  - Depends on: P11.71a
+  - Acceptance: The notice’s section on where data is kept says that a firm that uses client folders keeps its clients’ files as ordinary files in the place it chooses, protected by that place’s own encryption and permissions and not by the software, that identity documents and sealed files stay encrypted, and that nothing goes to Bitopi. The terms make the firm responsible for who can open that place. Marked **[REVIEW]** for the solicitor like the rest, and A6 is told that both change.
+  - Verify: `node scripts/secret-scan.mjs --all`
+  - Branch: `feat/files-switch`
+  - Commit: `docs(legal): say that client folders hold plain files`
 
 - [ ] P11.72 Design block 11C, enquiries and the review list, and file its rows
   - Why: OD-151, OD-154; 08 §6, §11: each block is filed by its own design task, and a block's last task files the next.

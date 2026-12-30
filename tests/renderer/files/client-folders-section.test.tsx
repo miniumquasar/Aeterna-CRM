@@ -460,6 +460,25 @@ describe('Settings → Client folders: Scan now', () => {
     await waitFor(() => expect(tones[0]).toHaveBeenCalledWith('The scan finished', { description: '7 added, 3 changed, 2 moved, 1 missing, 4 found again.' }))
   })
 
+  it.each([
+    [SCAN, 'files.scanNow'],
+    ['Open the folder', 'fileLocation.open']
+  ])('reads where the place stands again when %s is refused, so one that has gone doesn’t still say Ready', async (name, channel) => {
+    let gone = false
+    installBridge({
+      'fileLocation.get': () => ok(location(gone ? 'unreachable' : 'ready')),
+      [channel]: () => {
+        gone = true
+        return refuse('conflict', 'A made-up refusal.')
+      }
+    })
+    renderWithApp(<ClientFoldersSection />)
+    expect((await screen.findByTestId('client-folders-state')).textContent).toBe('Ready')
+    await userEvent.setup().click(screen.getByRole('button', { name }))
+    await waitFor(() => expect(screen.getByTestId('client-folders-state').textContent).toBe('Can’t be reached'))
+    expect(screen.getByRole('alert').textContent).toBe('A made-up refusal.')
+  })
+
   it('stays open while AETERNA CRM is read-only', async () => {
     const bridge = installBridge({
       'licence.status': () => ok(licenceStatus({ state: 'expired', readOnly: true, validUntil: '2026-10-01', graceEndsOn: '2026-10-04', daysRemaining: 0, periodDays: 0, licensedTo: 'Alder & Birch LLP' })),

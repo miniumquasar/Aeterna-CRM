@@ -20,7 +20,7 @@ For the partner or manager who looks after the practice's installation: people a
 
 ## 3. Backups and the recovery sheet — Settings → Backups
 
-A backup is a verified copy of the encrypted database and every stored document. One is made automatically each day at the chosen time (and at the next start if that was missed), and the newest 14 are kept. No automatic backup is made while nobody can sign in (a new installation, or after a damaged database was set aside and an empty one started), so the backups already in the folder stay ready to restore; and while the newest backup holds no clients, older ones that do are kept as well. *Back up now* makes one at any time.
+A backup is a verified copy of the encrypted database and every stored document, and of the client folders once the practice has them (§3b). One is made automatically each day at the chosen time (and at the next start if that was missed), and the newest 14 are kept. No automatic backup is made while nobody can sign in (a new installation, or after a damaged database was set aside and an empty one started), so the backups already in the folder stay ready to restore; and while the newest backup holds no clients, older ones that do are kept as well. *Back up now* makes one at any time.
 
 - **Where:** choose a backup folder on another drive, a NAS, a USB drive or a cloud folder, one for each PC (§3a). A folder in the app's own data folder is lost with the computer. Home and Security say when the last backup was made and whether the folder can be reached.
 - **The recovery sheet** holds the encryption key. Without it, a backup can't be opened on another computer, and if the key file beside the database is lost the database can't be opened at all. The key file is protected by your Windows account on this computer, so it doesn't work when the data folder is copied to another computer or opened from another Windows account, or after the Windows account is rebuilt: the app then asks for the recovery sheet. Save it as a PDF or print it from Settings → Backups or Security, seal it, and keep it locked away apart from the computer. The sheet asks for your password again.
@@ -49,6 +49,38 @@ A backup is a verified copy of the encrypted database and every stored document.
 
 If the folder was moved into OneDrive by OneDrive's own *Back up folders* (Desktop, Documents, Pictures), that is not a link and does not affect the app's data folder, which is under `AppData`.
 
+## 3b. Client folders — Settings → Client folders (a partner chooses the place; managers and partners connect a PC)
+
+*Being finished behind a switch and not yet offered in the released app; this section describes it as it will work.*
+
+Each client gets a folder of ordinary files, named by code and name (*ABC001 Example Trading Ltd*), in one place the practice chooses. The app lists the files, tags them and backs them up. Everyday use is in [USER-GUIDE.md](USER-GUIDE.md) §8a.
+
+**Before choosing the place, know what it costs.** These are plain files: **anyone who can open the folder can read them, with or without AETERNA CRM**, and the app's roles don't apply there. Staff see only their own clients in the app, but in File Explorer they see whatever the folder's own permissions allow. So:
+
+- choose a disk that is encrypted: BitLocker on Windows, FileVault on a Mac;
+- give the folder, or the share, to the practice's people only;
+- keep what must not sit in the open sealed. Identity documents always are; anyone with the client can seal any other file, and a manager or a partner unseals one.
+
+**Choosing the place** (once, a partner): **Choose where client folders are kept…**, and pick an empty folder on this PC, on an external drive or on a network share. A folder kept by a sync program (OneDrive, iCloud Drive, Dropbox, Google Drive, Box) is refused, because it would copy clients' files off the PC. So is the app's own data folder.
+
+If the practice already keeps client folders, you can choose that folder: the app shows a question first. A folder whose name starts with a client's code is taken as that client's; every other client gets a new one; nothing already there is moved, renamed or deleted. So that a client's present folder is used rather than a second one made beside it, put the client's code at the start of its name first.
+
+**The folders.** A new client's folder is made with eleven sub-folders: Accounts, Tax returns, VAT, Payroll, Companies House, Engagement and letters, Correspondence, Bank and finance, General, Other and Incoming (kept for what will arrive by email and WhatsApp). Rename a client's folder if you like, but keep the code at the start: it is how the app knows the folder. Add, rename or remove sub-folders freely. A small file at the top of the place, `.aeterna-client-folders.json`, says whose client folders these are: leave it there.
+
+**Another PC.** The place is chosen once for the practice, and each PC is told where it is on that PC: a manager or a partner opens Settings → Client folders there, chooses **Connect this PC…** and picks the same folder. The drive letter may differ from PC to PC.
+
+**A network share.** It works, with two limits. Shares don't reliably tell a PC when a file changes, so a change made from another PC may show only at the next hourly check, or when someone presses **Scan now**. And while the share is off, the tab still lists the files but can't open or add any; nothing is marked missing because of it.
+
+**The check of the folders.** The app looks through the folders when it opens, every hour, soon after a change on a local disk, and when anyone presses **Scan now**. It notes what was added, changed, moved or is missing. It never moves, renames or changes a file by itself, and never deletes one. A first look at many files is done in parts, so that it doesn't slow the PC; the section says what the last one found.
+
+**Moving the folders.** Close AETERNA CRM on every PC and move the whole folder with File Explorer or Finder (the small file at its top goes with it). Move it, don't copy it: while the old folder is still there, a PC goes on using it. Then start the app on each PC and use **Connect this PC…** to pick the new place. The records, the tags and the notes stay.
+
+**Backups.** Every backup made while the folders can be reached holds them too, encrypted, with each content kept once. The list of backups says what each one holds. When the place can't be reached, or the backup folder's drive has no room for them (2 GB is always left free), the backup is still made without them, and the list, a notice and the banner say so. The first backup with the client folders can take a while and needs about as much room as they do.
+
+**Putting the folders back** (a partner, with the password entered again). Restoring a backup brings back the database; the client folders are put back by a step of their own: in Settings → Backups, **Put the client folders back** on the backup's row, or on a backup chosen from a file. It works on any PC that is connected to the place, and also while the app is read-only. A file that is still there is left alone; a missing one is written back with its date; and where a different file has the name, the one from the backup gets a number (*Letter (2).pdf*). Nothing is ever written over.
+
+**If the folders are lost** (a failed drive, a deleted folder): choose **Connect this PC…** and pick an empty folder. A partner is asked whether to start the client folders again there. Then put them back from the newest backup that holds them, and connect every other PC to the new folder.
+
 ## 4. The vault — Settings → Vault (partners); a client's References tab and Practice details (partners and managers)
 
 The vault holds clients' government sign-ins and codes (HMRC, Companies House and the rest), sealed with a passphrase the app never stores. A partner sets it up once in Settings → Vault, with its one chance to print the passphrase sheet; seal that sheet apart from the recovery sheet. Only a partner changes the passphrase, prints its sheet, switches storing government sign-ins on or off, and records permission for several clients at once. Partners and managers open the vault with the passphrase, store, reveal and remove logins, and record or withdraw a client's permission, on the client's References tab (the practice's own logins on Practice details); staff don't see stored logins. The vault locks itself after 15 minutes without use, and whenever the person using it signs out or is signed out, so the next person to sign in always finds it locked. Changing the passphrase reseals every entry at once. A lost passphrase means the stored sign-ins are gone — the clients' own services issue new ones; nothing else in the practice is affected.
@@ -61,7 +93,8 @@ Everyone sees the licence; a partner or a manager enters the key or chooses the 
 - From 30 days before the end a banner and a daily notification remind you. After the end there are 3 days of grace, then the app is read-only until a key is entered: everything can still be viewed, and only these keep working:
   - signing in and out, accepting an invitation, and Settings → Your sign-in (your password and when you are signed out);
   - Settings → People (invitations included), Firm details, Appearance and Notifications, and working through your notifications;
-  - Settings → Backups: backing up, restoring and the recovery sheet;
+  - Settings → Backups: backing up, restoring, putting the client folders back and the recovery sheet;
+  - the check of the client folders (§3b): at the start, every hour, after a change in a folder, and **Scan now**;
   - Settings → Licence: entering a key or choosing the trial;
   - the exports and prints: the audit log CSV, the risk CSV, the practice report, an invoice's print and PDF, the import report, and Settings → HMRC's API log as CSV;
   - showing an NI number, a Companies House authentication code, an ID document number, an agent authorisation code or a stored login; opening the vault, changing its passphrase, and withdrawing a client's permission.
@@ -143,8 +176,9 @@ Data issues (a reference that fails its check, an import finding, an AML check o
 
 1. Make a backup on the old computer onto a drive you can carry (or into the old PC's backup folder in a cloud folder), and have the recovery sheet to hand. Restore into the new computer's own data folder, never into a synced folder, and give the new computer its own backup folder: one backup folder per PC.
 2. Install AETERNA CRM on the new computer and choose *Restore from a backup* on the setup wizard's first screen. Point it at the backup and type the key from the sheet.
-3. Enter the licence key (and paste its HMRC block in Settings → HMRC), the Companies House key (if the backup is older than the key) and the email provider's details if any. HMRC's sign-in is kept on each PC, so a partner connects to HMRC again on the new one ([HMRC.md](HMRC.md) §2).
-4. Once the new computer is working, uninstall from the old one and tick *Also remove my data*.
+3. If the practice has client folders (§3b), use **Connect this PC…** in Settings → Client folders to pick the folder that holds them. If they were on the old computer's own disk, copy the whole folder across first, or start them again in an empty folder and put them back from the backup.
+4. Enter the licence key (and paste its HMRC block in Settings → HMRC), the Companies House key (if the backup is older than the key) and the email provider's details if any. HMRC's sign-in is kept on each PC, so a partner connects to HMRC again on the new one ([HMRC.md](HMRC.md) §2).
+5. Once the new computer is working, uninstall from the old one and tick *Also remove my data*. That doesn't touch the client folders: remove them from the old computer's disk yourself.
 
 ## 10a. The practice's data in a shared network folder, one PC at a time
 

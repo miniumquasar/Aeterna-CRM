@@ -17,9 +17,11 @@ import { backupKeys } from '@main/backup/crypto'
 import { readBackupHeader, readIndex } from '@main/backup/file'
 import type { Db } from '@main/db/connection'
 import { clientFoldersForBackup } from '@main/files/for-backups'
+import { fileIndex } from '@main/files/index-store'
 import { MARKER_FILE, newLocationId, recordPracticeLocation, writeMarker, writePcPath } from '@main/files/location'
 import { setFilesSwitches } from '@main/files/switch'
 import { MAX_DEPTH, MOST_FAILURES_IN_A_ROW, type WalkOptions } from '@main/files/walk'
+import { addClient } from '../../helpers/db'
 import { cleanUp, KEY, kit, practice, scratch, type Kit } from '../backup/helpers'
 
 const FOLDER = 'CL0001 Made Up Trading Ltd'
@@ -145,6 +147,37 @@ describe('clientFoldersForBackup()', () => {
     expect(await source.puttingBack()(file, write)).toBe('put')
     expect((await source.list())?.files.map((found) => found.rel)).toEqual([file.rel])
     expect(await source.puttingBack()(file, write)).toBe('already')
+  })
+
+  it('writes no plain copy again of a file its client has had sealed since the backup (P11.70f)', async () => {
+    const { db } = practice()
+    const pcFolder = scratch()
+    await chosen(db, pcFolder)
+    const passport = createHash('sha256').update('passport').digest('hex')
+    const folderOf = (name: string): number => {
+      const client = addClient(db, { code: name.slice(0, 6), name: name.slice(7) })
+      return Number(db.prepare('INSERT INTO file_folders (client_id, kind, folder_name, created_at, updated_at) VALUES (?, ?, ?, ?, ?)').run(client, 'client', name, NOW.toISOString(), NOW.toISOString()).lastInsertRowid)
+    }
+    const index = fileIndex(db)
+    const document = (folderId: number): number => {
+      const made = NOW.toISOString()
+      const stored = `INSERT INTO documents (client_id, file_name, rel_path, category, size_bytes, created_at, updated_at)
+        SELECT client_id, 'Passport.pdf', 'x/' || id, 'identity', 8, ?, ? FROM file_folders WHERE id = ?`
+      return Number(db.prepare(stored).run(made, made, folderId).lastInsertRowid)
+    }
+    const [sealed, plain] = [folderOf('CL0041 Alder & Finch Ltd'), folderOf('CL0042 Birchwood Dental LLP')]
+    index.insertSealed(sealed, { documentId: document(sealed), fileName: 'Passport.pdf', size: 8, sha256: passport, note: null, addedBy: null, addedAt: NOW.toISOString() }, 'app', NOW)
+    index.insertFound({ folderId: plain, relPath: 'General/Passport.pdf' }, { size: 8, modifiedAt: null, fileId: null }, passport, NOW)
+    const source = await clientFoldersForBackup(db, { pcFolder })
+    if (source.state !== 'ready') throw new Error(source.state)
+    const putBack = source.puttingBack()
+    const back = (rel: string, sha256 = passport): Promise<string> => putBack({ rel, size: 8, sha256, modifiedAt: null }, async (path) => (writeFileSync(path, 'passport'), 'written'))
+    // The client that had it sealed, however its folder's name is written; not another client that has it plain, nor another file, nor one that lies in no client's folder.
+    expect(await back('cl0041 ALDER & Finch Ltd/General/Passport.pdf')).toBe('already')
+    expect(await back('CL0042 Birchwood Dental LLP/General/Passport.pdf')).toBe('put')
+    expect(await back('CL0041 Alder & Finch Ltd/General/Letter.pdf', 'a'.repeat(64))).toBe('put')
+    expect(await back('Passport.pdf')).toBe('put')
+    expect((await source.list())?.files.map((found) => found.rel).sort()).toEqual(['CL0041 Alder & Finch Ltd/General/Letter.pdf', 'CL0042 Birchwood Dental LLP/General/Passport.pdf', 'Passport.pdf'])
   })
 
   it('takes a place that became another practice’s for one that has gone', async () => {

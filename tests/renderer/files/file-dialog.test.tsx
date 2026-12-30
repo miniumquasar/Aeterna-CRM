@@ -4,8 +4,8 @@
  * against a stand-in API: a rename, a note, a move within the client, a
  * rename with a move, a taken name refused beside its field, a file that
  * stayed where it was, a move to another client with that client's own
- * folders, a missing file and a sealed one, the keyboard, and the list read
- * again. Made-up clients, folders and files only.
+ * folders, a missing file and a sealed one (its category, and a partner's
+ * Delete: P11.70a), the keyboard, and the list read again. Made-up clients, folders and files only.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, screen, waitFor, within } from '@testing-library/react'
@@ -215,12 +215,105 @@ describe('the file dialog', () => {
     expect(callsTo(bridge, 'files.update')).toEqual([{ id: 4, values: { note: 'Asked the client for another copy' } }])
   })
 
-  it('offers a sealed file its name and its note, and no folder: it lies in none', async () => {
-    const { dialog } = await openOn({ fileName: 'Passport.jpg', extension: 'jpg', state: 'sealed', subFolder: null, folder: '', documentId: 90 })
-    expect(within(dialog).getByRole('textbox', { name: /File name/ })).toBeTruthy()
-    expect(within(dialog).getByText(/A sealed file is kept encrypted in the app/)).toBeTruthy()
-    expect(within(dialog).queryByRole('combobox')).toBeNull()
-    expect(within(dialog).queryByRole('checkbox')).toBeNull()
+  describe('a sealed file', () => {
+    const PASSPORT: Partial<ClientFile> = { fileName: 'Passport.jpg', extension: 'jpg', state: 'sealed', subFolder: null, folder: '', documentId: 90 }
+    /** The client's stored documents: another one first, and the passport as this person may act on it. */
+    const stored = (canDelete: boolean): Record<string, Answer> => ({
+      'documents.list': () => ok({ documents: [{ id: 12, fileName: 'Lease.pdf', category: 'general', can: { change: true, delete: true } }, { id: 90, fileName: 'Passport.jpg', category: 'identity', can: { change: true, delete: canDelete } }] })
+    })
+    const under = (dialog: HTMLElement): Promise<HTMLSelectElement> => within(dialog).findByRole('combobox', { name: 'Stored under' }) as Promise<HTMLSelectElement>
+
+    it('offers its name, its note and what it is stored under, and no folder: it lies in none', async () => {
+      const { bridge, dialog } = await openOn(PASSPORT, stored(false))
+      expect(within(dialog).getByRole('textbox', { name: /File name/ })).toBeTruthy()
+      expect(within(dialog).getByText(/A sealed file is kept encrypted in the app/)).toBeTruthy()
+      expect((await under(dialog)).selectedOptions[0].textContent).toBe('Identity (AML)')
+      expect(callsTo(bridge, 'documents.list')).toEqual([{ clientId: CLIENT }])
+      expect(within(dialog).getAllByRole('combobox')).toHaveLength(1)
+      expect(within(dialog).queryByRole('checkbox')).toBeNull()
+      // Only someone the store lets delete it is offered that.
+      expect(within(dialog).queryByRole('button', { name: 'Delete the file' })).toBeNull()
+    })
+
+    it('changes what it is stored under, by the stored document, after its name', async () => {
+      const success = vi.spyOn(toast, 'success')
+      const order: string[] = []
+      const { bridge, user, dialog } = await openOn(PASSPORT, {
+        ...stored(false),
+        'files.update': () => (order.push('files.update'), ok({ id: 4, fileName: 'Letter.jpg', note: null })),
+        'documents.update': () => (order.push('documents.update'), ok({}))
+      })
+      await user.selectOptions(await under(dialog), 'Correspondence')
+      const name = within(dialog).getByRole('textbox', { name: /File name/ })
+      await user.clear(name)
+      await user.type(name, 'Letter.jpg')
+      await user.click(within(dialog).getByRole('button', { name: 'Save' }))
+      await gone()
+      expect(order).toEqual(['files.update', 'documents.update'])
+      expect(callsTo(bridge, 'documents.update')).toEqual([{ id: 90, values: { category: 'correspondence' } }])
+      expect(success).toHaveBeenCalledWith('File saved', { description: 'Letter.jpg' })
+    })
+
+    it('changes that alone, and says a refusal beside it', async () => {
+      const NO = 'The category isn’t one of the choices.'
+      const refused = await openOn(PASSPORT, { ...stored(false), 'documents.update': () => refuse('invalid', NO, 'category') })
+      await refused.user.selectOptions(await under(refused.dialog), 'VAT')
+      await refused.user.click(within(refused.dialog).getByRole('button', { name: 'Save' }))
+      expect(await within(refused.dialog).findByText(NO)).toBeTruthy()
+      expect((await under(refused.dialog)).getAttribute('aria-invalid')).toBe('true')
+      cleanup()
+
+      const { bridge, user, dialog } = await openOn(PASSPORT, { ...stored(false), 'documents.update': () => ok({}) })
+      await user.selectOptions(await under(dialog), 'VAT')
+      await user.click(within(dialog).getByRole('button', { name: 'Save' }))
+      await gone()
+      expect(callsTo(bridge, 'files.update')).toEqual([])
+      expect(callsTo(bridge, 'documents.update')).toEqual([{ id: 90, values: { category: 'vat' } }])
+    })
+
+    it('sends nothing to the store when what it is stored under is as it was', async () => {
+      const { bridge, user, dialog } = await openOn(PASSPORT, stored(true))
+      const category = await under(dialog)
+      await user.selectOptions(category, 'General')
+      await user.selectOptions(category, 'Identity (AML)')
+      await user.click(within(dialog).getByRole('button', { name: 'Save' }))
+      await gone()
+      expect(callsTo(bridge, 'documents.update')).toEqual([])
+      expect(callsTo(bridge, 'files.update')).toEqual([])
+    })
+
+    it('is deleted by a partner once they have said so, and the list is read again', async () => {
+      const success = vi.spyOn(toast, 'success')
+      const { bridge, user, dialog } = await openOn(PASSPORT, { ...stored(true), 'documents.delete': () => ok(undefined) })
+      await user.click(await within(dialog).findByRole('button', { name: 'Delete the file' }))
+      const asked = await screen.findByRole('alertdialog', { name: 'Delete “Passport.jpg”?' })
+      expect(asked.textContent).toContain('This can’t be undone')
+      await user.click(within(asked).getByRole('button', { name: 'Cancel' }))
+      expect(callsTo(bridge, 'documents.delete')).toEqual([])
+      expect(screen.getByRole('dialog', { name: 'File' })).toBeTruthy()
+      const lists = callsTo(bridge, 'files.list').length
+      await user.click(within(dialog).getByRole('button', { name: 'Delete the file' }))
+      await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Delete it' }))
+      await gone()
+      expect(callsTo(bridge, 'documents.delete')).toEqual([{ id: 90 }])
+      expect(success).toHaveBeenCalledWith('File deleted', { description: 'Passport.jpg' })
+      await waitFor(() => expect(callsTo(bridge, 'files.list').length).toBeGreaterThan(lists))
+    })
+
+    it('stays, with the reason, when the store won’t delete it', async () => {
+      const KEPT = 'Another record keeps this document.'
+      const { user, dialog } = await openOn(PASSPORT, { ...stored(true), 'documents.delete': () => refuse('conflict', KEPT) })
+      await user.click(await within(dialog).findByRole('button', { name: 'Delete the file' }))
+      await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Delete it' }))
+      expect(await within(dialog).findByText(KEPT)).toBeTruthy()
+    })
+  })
+
+  it('offers no Delete for a file in a folder, and asks nothing of the store', async () => {
+    const { bridge, dialog } = await openOn({})
+    expect(within(dialog).queryByRole('button', { name: 'Delete the file' })).toBeNull()
+    expect(within(dialog).queryByRole('combobox', { name: 'Stored under' })).toBeNull()
+    expect(callsTo(bridge, 'documents.list')).toEqual([])
   })
 
   it('asks for a name before it saves', async () => {

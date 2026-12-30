@@ -1,7 +1,8 @@
 /**
  * The file dialog, drawn: the file's name, its note and the folder it is
  * in, with Move to another client for a file that is in the folder; a
- * missing file has only its note, and a sealed one its name and its note.
+ * missing file has only its note, and a sealed one its name, its note and
+ * what it is stored under, with a partner's Delete.
  * Visual only (CLAUDE.md, State Separation; 03_UI_Spec §7.1): everything it
  * shows and does comes from useFileDialog(). Owned by the files domain.
  */
@@ -17,7 +18,7 @@ export function FileDialogView(p: FileDialogViewProps): JSX.Element {
   const here = file.folder || 'the top of the folder'
   const options = [...(p.toAnother ? [] : [{ value: STAYS, label: `Where it is: ${here}` }]), ...p.folders.filter((name) => p.toAnother || name !== file.folder).map((name) => ({ value: name, label: name }))]
   return (
-    <FormDialog open onClose={p.onClose} title="File" description={file.fileName} saveLabel="Save" saving={p.saving} onSave={p.save} problem={p.problem} what="change files">
+    <FormDialog open onClose={p.onClose} title="File" description={file.fileName} saveLabel="Save" saving={p.saving} onSave={p.save} problem={p.problem} onRemove={p.remove} removeLabel="Delete the file" removing={p.removing} what="change files">
       {can.rename ? (
         <Field
           label="File name"
@@ -35,6 +36,11 @@ export function FileDialogView(p: FileDialogViewProps): JSX.Element {
       <Field label="Note" optional error={errors.note ?? null}>
         <TextArea value={p.note} rows={3} maxLength={2000} onChange={(e) => p.setNote(e.target.value)} data-autofocus={can.rename ? undefined : true} />
       </Field>
+      {p.category !== null && (
+        <Field label="Stored under" hint="The category the sealed document is filed under in the app." error={errors.category ?? null}>
+          <Select value={p.category} options={p.categories} onChange={p.setCategory} />
+        </Field>
+      )}
       {can.move && (
         <>
           <Checkbox checked={p.toAnother} onChange={p.setToAnother} label="Move to another client" description="For a file that was put in the wrong client’s folder. Both clients’ histories record the move." />

@@ -162,6 +162,57 @@ Each Windows version gets its own *Installer* row in `docs/PASSES.md` (P4.31): t
 
 Afterwards, uninstall with *Also remove my data* ticked in every account used, delete the backup folder and any saved sheets, shred the printed ones, and take the Companies House keys out of anywhere they were pasted.
 
+## 3c. Stage 1 on real PCs: client folders and tags
+
+The owner's *Installer* pass for client folders (A26 in `06_Plan.md`; 08 §12.4), on a real Windows PC and on his Mac, before the switch goes on for everyone (P11.71). The build sessions run on Linux, where every check below is a test on a stand-in at best: what NTFS, APFS and a network share do, what File Explorer and Finder put on the clipboard, and what Word and Excel do to a file as they save it can only be seen on the real thing. (§3b, the Mac checklist, is in the Mac app's own repository.)
+
+### Before you start
+
+- **The build.** A test installer from the branch that turns the switch on (`feat/files-on`): `npm run dist:win:linux` for Windows, and the Mac app's own build for the Mac (`RELEASING.md` §2 in its repository; it signs ad hoc, so a session runs it only with the owner's yes). Check its SHA-256 first. An installed copy ignores `AETERNA_CLIENT_FOLDERS`, so an ordinary build shows none of this.
+- **Made-up clients and files only**, unless the owner chooses his own: a test firm, three clients (*TST001 Harbour Test Ltd*, *TST002 Meadow Test Ltd*, *TST003 Orchard Test Ltd*) and a dozen files: two Word documents, two workbooks, three PDFs, two pictures, a text file, an email saved as `.eml` or `.msg`, and one file whose name has an accent (*Café receipts.pdf*).
+- **A folder on the PC's own disk** for the first run of the list. For items 13 to 15 also: a network share both computers can reach, an external drive or USB stick, and a second PC (or a second Windows account on the same one, with its own copy of the app).
+- Write **pass**, **fail** or **not run** for each item, with the words on the screen for a fail. Items marked *Windows* or *Mac* are for that one only; the rest are for both.
+
+### The checklist
+
+1. **Choosing the place.** Settings → Client folders → **Choose where client folders are kept…**. Pick a folder inside OneDrive (on a Mac: iCloud Drive); then a folder that has something in it; then an empty folder on the PC's own disk.
+   *Pass if:* the first is refused and the message names the sync program; the second asks a question first, and **Cancel** changes nothing; the third says "Client folders now have a place" and the badge says **Ready**. Each client then has a folder there, named by code and name, with eleven sub-folders.
+2. **Opening from the app.** On a client's **Files** tab: **Open the folder**; add a PDF, a Word document and a picture with **Add files…**; open each from its row; press **Show in its folder** on one.
+   *Pass if:* File Explorer or Finder opens at the client's folder, and at the chosen file with that file marked; each file opens in its own program, not as a read-only copy.
+3. **A change shows by itself.** With the Files tab open, save a file into the client's *VAT* folder with File Explorer or Finder. Don't press anything.
+   *Pass if:* it is listed within about ten seconds, with *Found in the folder*.
+   *Record:* roughly how many seconds.
+4. **Renaming and moving outside the app.** Tag two files. In File Explorer or Finder rename one, and move the other to another sub-folder. Press **Scan now**.
+   *Pass if:* both keep their tags and notes, under the new name and in the new folder; nothing is listed as missing; the scan's words say *moved*, not *added*.
+5. **Saving over a file.** Open a tagged Word document and a tagged workbook from the app, change them, save, close, and press **Scan now**.
+   *Pass if:* each is still one row, with its tags, a new size or date, and no second row or missing one (Word and Excel save by putting a new file in the old one's place).
+6. **A file held open.** Leave a workbook open in Excel, and press **Scan now**; then try to rename it, and to seal it, from the app.
+   *Pass if:* the scan finishes and the file isn't listed as missing; no file named `~$…` is listed. Where the system refuses the rename or the sealing, the app says so in words and the file is as it was. On a Mac both may simply work.
+7. **Dropping.** Drag three files from File Explorer or Finder onto the tab; then one onto a row of a file in another folder; then a folder.
+   *Pass if:* a frame says where they will go; the three are added to the folder chosen in the list; the one goes to the row's folder; the folder is refused with a reason; the files dragged are still where they were.
+8. **Pasting.** Copy one file in File Explorer or Finder, click the Files tab and press Ctrl V (⌘V). Take a screenshot to the clipboard (Win+Shift+S; ⌃⇧⌘4) and paste that. Copy two files and paste. Copy a line of text and paste.
+   *Pass if:* the file is added under its own name; the picture is added, named by the date and time; text gives *Nothing to paste*. With two files copied, one is added and the message names it: Windows tells the app of one only, which is why the button says to paste one at a time.
+   *Record:* what happened with the two files, on each computer.
+9. **Sealing.** Seal a PDF; look in its folder; open it from the app; close it. Then **Unseal** it (a manager or a partner) into *General*.
+   *Pass if:* the plain file is gone from the folder (and isn't in the Recycle Bin or Trash); it opens as a read-only copy; unsealing puts it back with the same content and its tags.
+10. **Long and awkward names.** In File Explorer or Finder make folders inside a client's folder until the whole path is over 260 characters, and save a file at the bottom. Add a client whose name ends in a full stop (*Quay Test Co.*). In the app, rename a file to `CON.pdf`. Make a file named with an accent on the Mac, and look at it from the Windows PC.
+    *Pass if:* the long one is listed and opens (if File Explorer itself can't make it, say so); the new client gets a folder, and it opens; the app refuses `CON.pdf` with a reason; the accented name is listed once and opens on both.
+11. **Links are left alone.** *Windows:* in a client's folder make a shortcut to a file, and a junction to a folder elsewhere (`mklink /J "<client's folder>\Elsewhere" "C:\Users\Public"`). *Mac:* make an alias of a PDF, and rename it so it ends in `.pdf`. Press **Scan now**.
+    *Pass if:* neither the shortcut nor anything under the junction is listed; the alias may be listed, and pressing it shows it in its folder instead of opening it. Remove the junction with `rmdir`, never by deleting it in File Explorer.
+12. **An external drive, pulled out.** Start again with a place on the external drive (a second test practice is easiest). With files listed, unplug it, wait a minute, press **Try again**; plug it in and press **Try again**.
+    *Pass if:* the app says the client folders can't be reached and goes on listing the files; **none is marked missing**; back in, everything is as it was, with no scan problem.
+13. **A network share.** Choose a place on the share from one computer, then **Connect this PC…** on the other and pick the same folder. Repeat items 3 (then press **Scan now**), 4, 5 and 6. Then press **Scan now** on each computer in turn, twice.
+    *Pass if:* both list the same files; tags survive the rename and the move; the second scan on each says *Nothing new, changed, moved or missing*. On a Windows Server share with Data Deduplication on, a file it has deduplicated is still listed.
+    *Record:* the kind of share (a NAS and its make, Windows, a Mac).
+14. **Backup and putting back, on a second PC.** Back up into a folder both can reach. On the second PC restore it (the setup wizard's *Restore from a backup*, with the recovery sheet), sign in, and connect that PC to an empty folder (**Connect this PC…**, then yes to starting the client folders again). In Settings → Backups press **Put the client folders back** on that backup.
+    *Pass if:* the list says the backup holds the client folders, and how many files; every file is there afterwards, opens, and has the date it had; the tags are on them; doing it a second time says nothing was missing.
+15. **Never over another file.** On either PC change a file in its folder, then put the folders back again.
+    *Pass if:* the changed file is untouched, and the backup's own copy is beside it with a number (*(2)*) in its name.
+
+### Afterwards
+
+Send back the results, and a screenshot of anything that failed. They are recorded as an *Installer* pass in `docs/PASSES.md`, one row for each computer; a failure becomes a lettered task and its item is run again before the switch goes on. Then uninstall with *Also remove my data* ticked, and delete the test client folders and the test backups yourself: the app never deletes them.
+
 ## 4. Publishing
 
 1. Download the run's artifact, and put the installer on the download page with its SHA-256 from `SHA256SUMS.txt` and the release notes (what's new, from step 1). Keep the SBOM with the release's records, and give it to a firm that asks what the app is made of. The installer itself puts the third-party notices, `THIRD-PARTY-NOTICES.txt`, in the folder the app is installed in, beside Electron's `LICENSE.electron.txt` and Chromium's `LICENSES.chromium.html`, so a firm can read every package's licence there, with the code the database module compiles in (About and help says where, and holds the typefaces' licences); the download holds no separate copy. `SHA256SUMS.txt` doesn't list it: that file holds one line per installer, the file a firm checks before it installs, and the SBOM isn't installed.

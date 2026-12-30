@@ -12,14 +12,22 @@
  * said beside the folder, with why. A missing file has only its note to
  * change, and a sealed one, which lies in no folder, its name and its note.
  *
+ * A sealed file is a stored document (`documents.list`): what it is stored
+ * under can be changed here too (`documents.update`), and a partner can
+ * delete it, after being asked (`documents.delete`). The app deletes nothing
+ * from a client's folder, so no other file has a Delete.
+ *
  * A screen never sends a path: the file goes by its record, a folder by its
  * name and a client by its id. Every change invalidates FILES_QUERIES.
  *
  *   <FileDialogView {...useFileDialog({ file, clientId, subFolders, onClose })} />
  */
 import { useState } from 'react'
+import { DOCUMENT_CATEGORIES, DOCUMENT_CATEGORY_LABELS, type DocumentCategory } from '@shared/domain/comms'
+import type { SelectOption } from '@renderer/components/ui'
 import { useApiMutation, useApiQuery } from '@renderer/lib/api'
 import { refusedField } from '@renderer/screens/clients/kit/ui'
+import { useConfirm } from '@renderer/stores/confirm'
 import { toast } from '@renderer/stores/toast'
 import { FILES_QUERIES, type FileRow } from './useClientFilesTab'
 
@@ -33,7 +41,7 @@ export interface FileDialogProps {
 }
 
 /** The dialog's fields, as a refusal names them. */
-export type FileDialogField = 'fileName' | 'note' | 'subFolder' | 'clientId'
+export type FileDialogField = 'fileName' | 'note' | 'subFolder' | 'clientId' | 'category'
 
 /** Another client to move the file to, as the client picker gives one. */
 export interface OtherClient {
@@ -55,6 +63,10 @@ export interface FileDialogState {
   setFileName: (fileName: string) => void
   note: string
   setNote: (note: string) => void
+  /** What a sealed file is stored under; null for a file in a folder, and until the stored document is read. */
+  category: DocumentCategory | null
+  setCategory: (category: DocumentCategory) => void
+  categories: readonly SelectOption<DocumentCategory>[]
   /** True once the person has chosen to move the file to another client. */
   toAnother: boolean
   setToAnother: (toAnother: boolean) => void
@@ -74,9 +86,13 @@ export interface FileDialogState {
   /** Checks the name, then saves; the dialog closes once everything asked for is done. */
   save: () => void
   saving: boolean
+  /** Deletes a sealed file for good, after asking: a partner's, and no other file's. */
+  remove: (() => void) | undefined
+  removing: boolean
 }
 
-const FIELDS: readonly string[] = ['fileName', 'note', 'subFolder', 'clientId']
+const CATEGORIES: readonly SelectOption<DocumentCategory>[] = DOCUMENT_CATEGORIES.map((value) => ({ value, label: DOCUMENT_CATEGORY_LABELS[value] }))
+const FIELDS: readonly string[] = ['fileName', 'note', 'subFolder', 'clientId', 'category']
 const isField = (field: string | null): field is FileDialogField => field !== null && FIELDS.includes(field)
 
 export function useFileDialog({ file, clientId, subFolders, onClose }: FileDialogProps): FileDialogState {
@@ -92,6 +108,14 @@ export function useFileDialog({ file, clientId, subFolders, onClose }: FileDialo
   const move = useApiMutation('files.move', { invalidates: FILES_QUERIES })
   // The other client's own sub-folders, once one is chosen: a folder made outside the app differs from client to client.
   const theirs = useApiQuery('files.list', { clientId: other?.id ?? 0 }, { enabled: toAnother && other !== null })
+
+  // A sealed file is a document of the encrypted store, whose own channels change what it is stored under and delete it.
+  const [storedUnder, setStoredUnder] = useState<DocumentCategory | null>(null)
+  const stored = useApiQuery('documents.list', { clientId }, { enabled: file.state === 'sealed' })
+  const storedDocument = file.state === 'sealed' ? stored.data?.documents.find((doc) => doc.id === file.documentId) : undefined
+  const refile = useApiMutation('documents.update', { invalidates: FILES_QUERIES })
+  const drop = useApiMutation('documents.delete', { invalidates: FILES_QUERIES })
+  const confirm = useConfirm()
 
   const away = toAnother && can.move
   const folders = away ? (other ? (theirs.data?.subFolders ?? []) : []) : subFolders
@@ -131,6 +155,23 @@ export function useFileDialog({ file, clientId, subFolders, onClose }: FileDialo
     )
   }
 
+  /** What a sealed file is stored under, once its name and note are as asked; any other file goes on to its move. */
+  const refileIt = (name: string, saved: boolean): void => {
+    if (!storedDocument || storedUnder === null || storedUnder === storedDocument.category) return moveIt(name, saved)
+    refile.mutate({ id: storedDocument.id, values: { category: storedUnder } }, { onSuccess: () => moveIt(name, true), onError: refused })
+  }
+
+  const remove = async (doc: { id: number; fileName: string }): Promise<void> => {
+    setProblem(null)
+    const yes = await confirm({
+      title: `Delete “${doc.fileName}”?`,
+      body: 'The encrypted file goes as well as its record and tags. Documents are records the practice must keep, so be sure. This can’t be undone.',
+      confirmLabel: 'Delete it',
+      tone: 'danger'
+    })
+    if (yes) drop.mutate({ id: doc.id }, { onSuccess: () => done('File deleted', doc.fileName), onError: refused })
+  }
+
   const save = (): void => {
     setProblem(null)
     setErrors({})
@@ -140,8 +181,8 @@ export function useFileDialog({ file, clientId, subFolders, onClose }: FileDialo
     if (away && !folder) return setErrors({ subFolder: 'Choose the folder it goes in.' })
     const text = note.trim() || null
     const values = { ...(can.rename && name !== file.fileName ? { fileName: name } : {}), ...(text !== (file.note ?? null) ? { note: text } : {}) }
-    if (!Object.keys(values).length) return moveIt(file.fileName, false)
-    update.mutate({ id: file.id, values }, { onSuccess: (x) => moveIt(x.fileName, true), onError: refused })
+    if (!Object.keys(values).length) return refileIt(file.fileName, false)
+    update.mutate({ id: file.id, values }, { onSuccess: (x) => refileIt(x.fileName, true), onError: refused })
   }
 
   return {
@@ -153,6 +194,9 @@ export function useFileDialog({ file, clientId, subFolders, onClose }: FileDialo
     setFileName,
     note,
     setNote,
+    category: storedDocument ? (storedUnder ?? storedDocument.category) : null,
+    setCategory: setStoredUnder,
+    categories: CATEGORIES,
     toAnother,
     setToAnother: (on) => {
       setToAnother(on)
@@ -171,6 +215,8 @@ export function useFileDialog({ file, clientId, subFolders, onClose }: FileDialo
     errors,
     problem,
     save,
-    saving: update.isPending || move.isPending
+    saving: update.isPending || refile.isPending || move.isPending,
+    remove: storedDocument?.can.delete ? () => void remove(storedDocument) : undefined,
+    removing: drop.isPending
   }
 }

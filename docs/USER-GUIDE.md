@@ -65,7 +65,7 @@ Tab and Shift Tab move between controls, with an outline showing where you are; 
 
 ## 4. Clients and the client file
 
-**The client list** shows current clients first, with the search looking through everyone. Open a client to see the client file: everything about them in tabs — Overview, Contacts, Registers (payroll, workplace pensions, Self Assessment, income sources, linked clients and other names), Deadlines, Work, AML, Communications, Documents, References, Companies House, HMRC and Issues.
+**The client list** shows current clients first, with the search looking through everyone. Open a client to see the client file: everything about them in tabs — Overview, Contacts, Registers (payroll, workplace pensions, Self Assessment, income sources, linked clients and other names), Deadlines, Work, AML, Communications, Documents, References, Companies House, HMRC and Issues. Once the practice has client folders, Documents is called Files (§8a).
 
 - **References** (UTR, VAT number, company number, NI number, PAYE and Accounts Office references) are checked as you type. One that fails its check is kept as you typed it, with a note, and flagged under Issues; the flag closes by itself once it is corrected.
 - **Sensitive values** — NI numbers, Companies House authentication codes, ID document numbers — are sealed in the database and shown only when asked for.
@@ -96,6 +96,33 @@ Each client's due-diligence standing is on Compliance → AML and on the client 
 ## 8. Communications and documents
 
 Communications keeps emails, calls and meetings with each client. Email opens in your mail app by default; a partner or manager can set up sending through the practice's own provider in Settings → Email. Templates merge the client's details and invoice figures. Documents are stored with the client and included in every backup. A document opens as a read-only copy marked as from the internet, so Office shows it in Protected View with its macros blocked; changes to that copy aren't kept, so save it elsewhere and add it again.
+
+## 8a. Client files
+
+*Client folders are being finished behind a switch and are not yet offered in the released app; this section describes them as they will work.*
+
+Each client has a folder of ordinary files, kept where a partner chose (Settings → Client folders). The **Files** tab on the client file, in the place of Documents, lists what is in it. You can work with those files in the app, in File Explorer or in Finder: it is the same folder.
+
+**Anyone who can open the folder can read the files in it, with or without AETERNA CRM.** Keep a passport, a driving licence or anything else that must not sit in the open *sealed* (below).
+
+**Adding files.** Choose where new files go in the list at the top of the tab (a folder such as *VAT* or *Accounts*, or *Identity document (sealed)*), then:
+
+- **Add files…** and choose them, up to 500 at a time and 200 MB each; or
+- drop them on the tab from File Explorer or Finder: a drop on a file goes into that file's folder, and a frame says where it will go; or
+- **Paste**, or Ctrl V (⌘V on a Mac): one file you copied, or a picture, such as a screenshot; or
+- save or copy them straight into the client's folder. On this computer's own disk they show within seconds; on a network share, at the next hourly check or when someone presses **Scan now** in Settings → Client folders.
+
+A file is copied, never moved, and never put over another: a second *Letter.pdf* becomes *Letter (2).pdf*. If the same content is already filed, under this client or another, a notice says where.
+
+**Opening and changing files.** Open a file from its row: it opens in its own program, where it is, so what you save there is kept. Only documents open this way (PDFs, Office files, pictures and the like); anything else is shown in its folder instead, so nothing is ever run by mistake. The pencil changes a file's name, note or folder, or moves it to another client's folder when it was put under the wrong one. Tick several files to tag, move or seal them together.
+
+**Finding files.** The tab searches names, tags and notes, and groups by folder, tag, type or month. **Clients → Files** searches every client you can see, by name or note, tag, type, state and the days a file was changed between.
+
+**Tags.** A file can carry any number. The categories, the tax years and the sources (Email, WhatsApp, Scan) are ready-made; **New tag** makes your own, with a colour and a tag it goes under. A tag stays with its file when the file is renamed or moved, in the app or outside it. Changing a tag under **Manage tags** changes it for every client; a manager or a partner can remove one, which never removes a file.
+
+**Sealing.** **Seal** encrypts a file inside the app and takes it out of the client's folder. From then on it opens only through the app, as a read-only copy that is removed after 30 minutes. Identity documents are sealed from the start, and so are the documents that were stored before the practice had client folders. A manager or a partner can **Unseal** a file, which puts a plain copy back in the folder. A sealed file's pencil also changes the category it is stored under, and lets a partner delete it for good.
+
+**Missing files.** The app never deletes a file from a client's folder: delete it in File Explorer or Finder. It is then listed under *Missing from the folder*, with its note and tags, until it is put back or a partner forgets its record. A file renamed or moved outside the app isn't missing: it keeps its record. One both renamed and edited while nobody was looking may be taken for a new file.
 
 ## 9. Reports and the forecast
 

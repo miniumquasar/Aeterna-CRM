@@ -85,6 +85,7 @@ export function logRun(log: Logger, run: ScanAttempt): void {
   if (!run.ran) return
   const words = scanWords(run)
   if (words) log.info(words)
+  if (run.tidied) log.info(`Left half done when the app was stopped, and settled: ${run.tidied.givenBack} put aside and given its name back, ${run.tidied.cleared} unfinished copies cleared.`)
   if (run.problem) log.warn(`The scan of the client folders ended with a problem. ${run.problem}`)
 }
 
