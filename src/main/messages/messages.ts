@@ -224,3 +224,8 @@ export function heldMessage(db: Db, actor: Actor, id: number): HeldMessageDetail
   const row = requireHeld(db, actor, id)
   return { ...heldOf(row), body: row.body ?? '', files: filesOf(db, id).map(summaryOf), fromSender: waitingFrom(db, row).length }
 }
+
+/** How many messages this person attached, dismissed or blocked: what keeps a person's record (05_Schema.md §7.5). */
+export function countDecidedBy(db: Db, userId: number): number {
+  return Number(db.prepare('SELECT count(*) FROM messages WHERE decided_by = ?').pluck().get(userId))
+}

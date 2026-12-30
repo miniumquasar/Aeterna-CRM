@@ -11,20 +11,26 @@ import type { ChosenMessageFile } from '@shared/contracts/messages'
 import type { Actor } from '@shared/domain/roles'
 import { requireRole } from '../access/policy'
 import { dataPaths } from '../app/paths'
+import { registerPersonLinkCheck } from '../auth'
 import type { Db } from '../db/connection'
 import { locationState } from '../files/location'
 import { filesSwitches, requireEnquiries } from '../files/switch'
 import { enquiryFor } from '../intake/access'
 import { giveFolder } from '../intake/folders'
+import { setMessagesKeeper } from '../intake/messages-keeper'
+import { intervalJob, registerJob, type JobContext } from '../jobs'
+import { isReadOnly } from '../licence/gate'
 import { chosenFiles } from '../messages/chosen'
-import { blockSender, dismissMessage } from '../messages/dismiss'
+import { blockSender, deleteOverdue, dismissMessage, keepsPeriods } from '../messages/dismiss'
 import { fileToClient } from '../messages/file-to-client'
 import { fileToEnquiry } from '../messages/file-to-enquiry'
 import type { FilingDeps } from '../messages/filing'
 import { keptFiles, openMessageFile } from '../messages/kept'
 import { candidatesFor } from '../messages/match'
-import { addMessage, heldMessage, heldMessages } from '../messages/messages'
+import { addMessage, countDecidedBy, heldMessage, heldMessages } from '../messages/messages'
+import { keepsForClients } from '../messages/on-convert'
 import { forgetSender, listSenders } from '../messages/senders'
+import { many } from '../records/comms/common'
 import { commsPlatform } from '../records/comms/platform'
 import type { HandlerContext } from './context'
 import { placePaths } from './files-jobs'
@@ -59,7 +65,29 @@ const filingDeps = (db: Db): FilingDeps => ({
 /** Tells open screens that the review list has changed. */
 const messagesChanged = (ctx: HandlerContext): void => ctx.emit('messages.changed', { at: ctx.now().toISOString() })
 
+/** The job that deletes messages whose day has come: ten minutes after start-up, once the erasing of enquiries has had its turn, then every day. */
+export const TIDY_JOB = Object.freeze({ name: 'messages.tidy', firstRunAfterMs: 10 * 60_000, everyMs: 24 * 60 * 60_000 })
+
+/** One run of it. Nothing is deleted while the practice's data is read-only: nobody could act on a message first. */
+function tidyRun(ctx: JobContext): void {
+  if (isReadOnly()) return
+  const { messages, strayFiles } = deleteOverdue(ctx.db, heldRoot(), ctx.now())
+  if (messages > 0) {
+    ctx.log.info(`Messages nobody had acted on, whose time was up: ${messages} deleted.`)
+    ctx.emit('messages.changed', { at: ctx.now().toISOString() })
+  }
+  if (strayFiles > 0) ctx.log.info(`Encrypted files no message has any more: ${strayFiles} removed.`)
+}
+
 export function registerMessagesHandlers(): void {
+  // Whoever decided on a message is kept whichever way the switch stands: the records are there either way.
+  registerPersonLinkCheck({ id: 'messages.decided', count: countDecidedBy, describe: (n) => many(n, 'message they decided on', 'messages they decided on') })
+
+  // What becomes of messages with their enquiry and with the period, for the intake domain, while there can be any.
+  const { enquiries } = filesSwitches()
+  setMessagesKeeper(enquiries ? { ...keepsPeriods(heldRoot), ...keepsForClients(() => ({ heldRoot: heldRoot(), documentsRoot: dataPaths().documents })) } : null)
+  if (enquiries) registerJob(intervalJob(TIDY_JOB.name, TIDY_JOB, tidyRun))
+
   handle('messages.held', (req, ctx) => heldMessages(ctx.db, caller(ctx), req))
   handle('messages.get', (req, ctx) => heldMessage(ctx.db, caller(ctx), messageIdOf(req)))
   handle('messages.candidates', (req, ctx) => candidatesFor(ctx.db, caller(ctx), messageIdOf(req)))
