@@ -6,10 +6,60 @@
  * Every handler here starts with requireEnquiries(), so while the `enquiries`
  * switch is off the domain answers `unavailable` and looks at nothing; its
  * jobs, listeners and kept-record checks are registered only with the switch
- * on. The handlers arrive task by task (docs/06_Plan.md, block 11C): there
- * are none yet.
+ * on. The handlers arrive task by task (docs/06_Plan.md, block 11C).
  */
+import type { Actor } from '@shared/domain/roles'
+import { registerPersonLinkCheck } from '../auth'
+import { requireEnquiries } from '../files/switch'
+import { countEntriesBy, countOwnedBy } from '../intake/access'
+import { findDuplicates } from '../intake/duplicates'
+import { getEnquiry, saveEnquiry } from '../intake/enquiries'
+import { listEnquiries } from '../intake/list'
+import { setEnquiryStatus } from '../intake/status'
+import { enquiryTimeline, logEntry, removeEntry } from '../intake/timeline'
+import { many } from '../records/comms/common'
+import type { HandlerContext } from './context'
+import { record, requiredId } from './input'
+import { handle } from './registry'
+
+/** Who is calling, once the switch is known to be on. */
+function caller(ctx: HandlerContext): Actor {
+  requireEnquiries()
+  return ctx.requireActor()
+}
+
+const enquiryIdOf = (req: unknown): number => requiredId(record(req).id, 'id', 'The enquiry')
+
+/** Tells open screens that something about this enquiry has changed. */
+const enquiryChanged = (ctx: HandlerContext, enquiryId: number): void => ctx.emit('enquiries.changed', { enquiryId, at: ctx.now().toISOString() })
 
 export function registerIntakeHandlers(): void {
-  // No channel yet.
+  // Whoever has enquiries, or wrote on one, is kept whichever way the switch stands: the records are there either way.
+  registerPersonLinkCheck({ id: 'intake.owner', count: countOwnedBy, describe: (n) => many(n, 'enquiry of theirs', 'enquiries of theirs') })
+  registerPersonLinkCheck({ id: 'intake.entries', count: countEntriesBy, describe: (n) => many(n, 'entry they made on an enquiry', 'entries they made on enquiries') })
+
+  handle('enquiries.list', (req, ctx) => listEnquiries(ctx.db, caller(ctx), req))
+  handle('enquiries.get', (req, ctx) => getEnquiry(ctx.db, caller(ctx), enquiryIdOf(req)))
+  handle('enquiries.duplicates', (req, ctx) => findDuplicates(ctx.db, caller(ctx), req))
+  handle('enquiries.timeline', (req, ctx) => enquiryTimeline(ctx.db, caller(ctx), enquiryIdOf(req)))
+
+  handle('enquiries.save', (req, ctx) => {
+    const saved = saveEnquiry(ctx.db, caller(ctx), req, ctx.now())
+    enquiryChanged(ctx, saved.id)
+    return saved
+  })
+  handle('enquiries.setStatus', (req, ctx) => {
+    const moved = setEnquiryStatus(ctx.db, caller(ctx), req, ctx.now())
+    enquiryChanged(ctx, moved.id)
+    return moved
+  })
+  handle('enquiries.logEntry', (req, ctx) => {
+    const entry = logEntry(ctx.db, caller(ctx), req, ctx.now())
+    // The request was read by logEntry(), so the enquiry it names is one.
+    enquiryChanged(ctx, req.enquiryId)
+    return entry
+  })
+  handle('enquiries.removeEntry', (req, ctx) => {
+    enquiryChanged(ctx, removeEntry(ctx.db, caller(ctx), req, ctx.now()))
+  })
 }

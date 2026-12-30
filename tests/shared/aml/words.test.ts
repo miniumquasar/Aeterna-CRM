@@ -105,6 +105,23 @@ describe('audit words', () => {
     expect(['pc', 'subFolder', 'sizeBytes', 'folderName'].map(fieldWords)).toEqual(['PC', 'folder', 'size in bytes', 'folder name'])
   })
 
+  it('have words of their own for everything the intake domain records', () => {
+    const root = resolve(__dirname, '../../..')
+    const written = readdirSync(join(root, 'src/main/intake')).flatMap((name) => [...readFileSync(join(root, 'src/main/intake', name), 'utf8').matchAll(/action: '([^']+)'/g)].map((match) => match[1]))
+    const found = [...new Set(written)]
+    expect(found.length).toBeGreaterThan(5)
+    for (const action of found) {
+      const [area = '', verb = ''] = action.split('.')
+      expect(['enquiries', 'intake'], action).toContain(area)
+      // 'settings' reads the same from its key; every other has words of its own.
+      if (verb !== 'settings') expect(actionWords(action), `${action} is read from its key`).not.toBe(`Enquiries · ${wordsFromKey(verb)}`)
+    }
+    expect(['enquiries.create', 'enquiries.setStatus', 'enquiries.log', 'enquiries.removeEntry', 'intake.settings'].map(actionWords)).toEqual([
+      'Enquiries · added', 'Enquiries · status changed', 'Enquiries · logged on', 'Enquiries · entry removed', 'Enquiries and messages · settings'
+    ])
+    expect(entityWords('enquiry')).toBe('Enquiry')
+  })
+
   it('say who, and give a fingerprint to write down', () => {
     expect(auditWho({ kind: 'user', name: 'Pat Partner' })).toBe('Pat Partner')
     expect(auditWho({ kind: 'user', name: '' })).toBe('Nobody signed in')

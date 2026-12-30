@@ -69,6 +69,9 @@ describe('the day’s changes', () => {
     // What is done with a client's files stands with the documents (P11.70b); where the client folders are kept is a setting.
     expect(['client_file', 'file_folder', 'file_tag'].map((entity) => kindOf(entity, 'files.update'))).toEqual(['documents', 'documents', 'documents'])
     expect(kindOf('file_location', 'files.location.choose')).toBe('settings')
+    // An enquiry stands with the clients, a held message with the communications, and how long they are kept is a setting.
+    expect([kindOf('enquiry', 'enquiries.create'), kindOf('', 'enquiries.log')]).toEqual(['clients', 'clients'])
+    expect([kindOf('message', 'messages.dismiss'), kindOf('', 'intake.settings')]).toEqual(['communications', 'settings'])
     expect(kindOf('thing', 'x')).toBe('other')
     expect(wordsFor('clients.update', 'client')).toBe('Changed the client')
     expect(wordsFor('invoices.markPaid', 'invoice')).toBe('Mark paid the invoice')
