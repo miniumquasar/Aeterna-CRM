@@ -10,7 +10,23 @@
  * (src/shared/files-and-messages.ts). The channels arrive task by task
  * (docs/06_Plan.md, block 11C); this file starts with none.
  */
+import type { MessageChannel, SenderRule } from '../domain/messages'
 import type { ChannelTable } from '../ipc/spec'
+
+/** A sender the app knows what to do with: remembered for a client, or blocked. */
+export interface MessageSender {
+  id: number
+  channel: MessageChannel
+  /** The address or the number, as it was written. */
+  address: string
+  rule: SenderRule
+  /** The client a remembered one is offered for first; null for a blocked one. */
+  client: { id: number; code: string; name: string } | null
+  /** How many messages of a blocked one were not stored. */
+  turnedAway: number
+  /** Since when, an instant. */
+  since: string
+}
 
 /** The messages domain's channels: none yet. */
 export type MessagesContract = Record<never, never>
