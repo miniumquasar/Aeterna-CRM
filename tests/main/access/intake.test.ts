@@ -65,7 +65,8 @@ proveClientScoping({
   'enquiries.removeEntry': {
     arrange: (kit) => ({ id: writeEntry(kit.db, { enquiryId: enquiries(kit), kind: 'note', body: 'Rang back', happenedAt: '2026-11-01T09:00:00.000Z', authorId: actorFor('staff').id }, null, kit.now()) }),
     shows: 'refused'
-  }
+  },
+  'enquiries.convert': { arrange: (kit) => ({ id: enquiries(kit), type: 'company' }), shows: 'refused' }
 })
 
 describe('the intake channels', () => {
@@ -102,6 +103,20 @@ describe('the intake channels', () => {
     expect((await kit.ipc.ok('enquiries.timeline', { id })).map((e) => e.movedTo)).toEqual(['lost', 'contacted'])
     const told = kit.ipc.events.filter((e) => e.event === 'enquiries.changed')
     expect(told.map((e) => e.payload)).toEqual(Array.from({ length: 5 }, () => ({ enquiryId: id, at: kit.now().toISOString() })))
+  })
+
+  it('make one a client for the person whose it is, who then looks after it', async () => {
+    registerAllForTest()
+    const kit = scopeKit()
+    const id = enquiries(kit)
+    kit.signInAs('staff')
+    expect(await kit.ipc.call('enquiries.convert', { id })).toMatchObject({ ok: false, error: { code: 'invalid', field: 'type' } })
+    const { client, enquiry } = await kit.ipc.ok('enquiries.convert', { id, type: 'company' })
+    expect(enquiry).toMatchObject({ id, status: 'won', client })
+    expect(await kit.ipc.ok('clients.get', { id: client.id })).toMatchObject({ code: client.code, name: ENQUIRY, status: 'onboarding', assignedTo: { id: actorFor('staff').id } })
+    expect(kit.ipc.events.filter((e) => e.event === 'enquiries.changed').map((e) => e.payload)).toEqual([{ enquiryId: id, at: kit.now().toISOString() }])
+    kit.signInAs('outsider')
+    expect(await kit.ipc.call('clients.get', { id: client.id })).toMatchObject({ ok: false, error: { code: 'forbidden' } })
   })
 
   it('change nothing, and say so, while the app is read-only', async () => {

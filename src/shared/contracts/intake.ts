@@ -240,6 +240,8 @@ export interface IntakeContract {
   /** Logs a note, a call or a meeting on the timeline, or changes one: the person who logged it, a manager or a partner. */
   'enquiries.logEntry': ChannelSpec<LogEnquiryEntryInput, EnquiryEntry>
   'enquiries.removeEntry': ChannelSpec<{ id: number }, void>
+  /** Makes an open enquiry a client, once: its details, its timeline and its folder become the client's. All of it, or nothing and why. */
+  'enquiries.convert': ChannelSpec<ConvertEnquiryInput, ConvertedEnquiry>
 }
 
 export const intakeChannels = {
@@ -250,5 +252,6 @@ export const intakeChannels = {
   'enquiries.save': { kind: 'write' },
   'enquiries.setStatus': { kind: 'write' },
   'enquiries.logEntry': { kind: 'write' },
-  'enquiries.removeEntry': { kind: 'write' }
+  'enquiries.removeEntry': { kind: 'write' },
+  'enquiries.convert': { kind: 'write' }
 } as const satisfies ChannelTable<IntakeContract>
