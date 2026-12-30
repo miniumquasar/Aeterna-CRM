@@ -63,13 +63,13 @@ export function filesSwitches(): FilesAndMessagesSwitches {
   return reading.switches
 }
 
-/** Sets the switches (tests); null goes back to the constants and the environment, read again. */
-export function setFilesSwitches(next: FilesAndMessagesSwitches | null): void {
-  standIn = next
+/** Sets the switches (tests), one not named as it is built; null goes back to the constants and the environment, read again. */
+export function setFilesSwitches(next: Partial<FilesAndMessagesSwitches> | null): void {
+  standIn = next && Object.freeze({ ...FILES_AND_MESSAGES, ...next })
   reading = null
 }
 
 /** Refuses, as `unavailable`, while client folders are switched off. */
-export function requireClientFolders(switches: FilesAndMessagesSwitches = filesSwitches()): void {
+export function requireClientFolders(switches: Pick<FilesAndMessagesSwitches, 'clientFolders'> = filesSwitches()): void {
   if (!switches.clientFolders) throw new UserFacingError('unavailable', CLIENT_FOLDERS_OFF)
 }

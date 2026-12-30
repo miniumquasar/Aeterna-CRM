@@ -41,7 +41,7 @@ describe('the switches a copy goes by', () => {
   })
 
   it('keep a switch that is already on, whatever the variable says', () => {
-    const built = Object.freeze({ clientFolders: true })
+    const built = Object.freeze({ ...FILES_AND_MESSAGES, clientFolders: true })
     expect(switchesFor({}, true, built).switches.clientFolders).toBe(true)
     expect(switchesFor({ [CLIENT_FOLDERS_OVERRIDE]: '0' }, false, built).switches.clientFolders).toBe(true)
   })
@@ -65,6 +65,14 @@ describe('the switches the handlers read', () => {
     expect(filesSwitches().clientFolders).toBe(true)
     setFilesSwitches(null)
     expect(filesSwitches().clientFolders).toBe(false)
+  })
+
+  it('leave a switch the stand-in doesn’t name as it is built, and can’t be changed', () => {
+    setFilesSwitches({})
+    expect(filesSwitches()).toEqual(FILES_AND_MESSAGES)
+    setFilesSwitches({ clientFolders: true })
+    expect(filesSwitches()).toEqual({ ...FILES_AND_MESSAGES, clientFolders: true })
+    expect(Object.isFrozen(filesSwitches())).toBe(true)
   })
 })
 
