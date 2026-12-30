@@ -237,7 +237,7 @@ const NOT_STORED = {
 const OUTSIDE_STORE = 'That file would be outside the app’s documents folder, so it isn’t stored.'
 
 /** Why the file at `source` can't be stored, or null when it can. It is looked at where it is: a link is never followed. */
-function whyNotStored(source: string, dataRoot: string): string | null {
+export function whyNotStored(source: string, dataRoot: string): string | null {
   let info
   try {
     info = lstatSync(source)
