@@ -50,6 +50,7 @@ const refuses = (code: string) => (): Promise<never> => Promise.reject(Object.as
 describe('handing an enquiry’s folder to its client', () => {
   it('moves it to the top of the place under the client’s name, and the record of every file with it', async () => {
     const file = await made()
+    const sent = Number(db.prepare("INSERT INTO client_files (folder_id, rel_path, file_name, size_bytes, source, added_by) VALUES (?, 'Incoming/Letter.pdf', 'Letter.pdf', 7, 'email', ?)").run(folderId, PARTNER.id).lastInsertRowid)
     const moved = await handOver(db, folderId, CLIENT, { root })
     expect(moved.folderName).toBe('CL0101 Harbour Test Ltd')
     expect(readFileSync(join(root, moved.folderName, 'Incoming', 'P60 2026.pdf'), 'utf8')).toBe('made up')
@@ -61,6 +62,8 @@ describe('handing an enquiry’s folder to its client', () => {
     expect(folderOfClient(db, clientId)).toMatchObject({ id: folderId, clientId, folderName: 'CL0101 Harbour Test Ltd', madeAt: NOW.toISOString(), missingSince: null })
     expect(db.prepare('SELECT count(*) FROM file_folders').pluck().get()).toBe(1)
     expect(db.prepare('SELECT folder_id, rel_path FROM client_files WHERE id = ?').get(file)).toEqual({ folder_id: folderId, rel_path: 'Incoming/P60 2026.pdf' })
+    // Tags come with the client: what an email brought takes the one that says so, and the rest take none.
+    expect(db.prepare('SELECT l.file_id, t.name, l.created_by FROM client_file_tags l JOIN file_tags t ON t.id = l.tag_id').all()).toEqual([{ file_id: sent, name: 'Email', created_by: PARTNER.id }])
     expect(db.prepare("SELECT client_id, summary FROM audit_log WHERE action = 'files.folder.handOver'").get()).toEqual({ client_id: clientId, summary: 'Took the enquiry’s folder as the client’s, CL0101 Harbour Test Ltd' })
   })
 
