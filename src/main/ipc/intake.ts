@@ -21,6 +21,7 @@ import { findDuplicates } from '../intake/duplicates'
 import { getEnquiry, saveEnquiry } from '../intake/enquiries'
 import { enquiryFolderKeeper, giveFolder } from '../intake/folders'
 import { listEnquiries } from '../intake/list'
+import { readIntakePeriods, saveIntakePeriods } from '../intake/settings'
 import { setEnquiryStatus } from '../intake/status'
 import { enquiryTimeline, logEntry, removeEntry } from '../intake/timeline'
 import { many } from '../records/comms/common'
@@ -37,8 +38,8 @@ function caller(ctx: HandlerContext): Actor {
 
 const enquiryIdOf = (req: unknown): number => requiredId(record(req).id, 'id', 'The enquiry')
 
-/** Tells open screens that something about this enquiry has changed. */
-const enquiryChanged = (ctx: HandlerContext, enquiryId: number): void => ctx.emit('enquiries.changed', { enquiryId, at: ctx.now().toISOString() })
+/** Tells open screens that something about this enquiry has changed, or about many (null). */
+const enquiryChanged = (ctx: HandlerContext, enquiryId: number | null): void => ctx.emit('enquiries.changed', { enquiryId, at: ctx.now().toISOString() })
 
 /** Where the client folders are on this PC, or null while they can't be used from it. */
 async function clientFolders(db: Db): Promise<HandOverDeps | null> {
@@ -90,5 +91,13 @@ export function registerIntakeHandlers(): void {
     enquiryChanged(ctx, converted.enquiry.id)
     if (withFolders) ctx.emit('files.changed', { clientIds: [converted.client.id], enquiries: true, at: ctx.now().toISOString() })
     return converted
+  })
+
+  handle('intake.settings', (_req, ctx) => readIntakePeriods(ctx.db, caller(ctx)))
+  handle('intake.saveSettings', (req, ctx) => {
+    const answer = saveIntakePeriods(ctx.db, caller(ctx), req, ctx.now())
+    // The days lost enquiries are erased may have moved with the period.
+    if ('saved' in answer) enquiryChanged(ctx, null)
+    return answer
   })
 }
