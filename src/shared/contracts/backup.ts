@@ -69,12 +69,12 @@ export interface BackupRecord {
   test: BackupTestResult | null
 }
 
-export type BackupActivityKind = 'backup' | 'test' | 'restore' | 'tidy'
+export type BackupActivityKind = 'backup' | 'test' | 'restore' | 'putBack' | 'tidy'
 
 /** The job running now, for a progress bar. */
 export interface BackupActivity {
   activity: BackupActivityKind
-  /** database, documents, writing, checking, tidying */
+  /** database, documents, clientFolders, writing, checking, tidying */
   stage: string
   done: number
   total: number

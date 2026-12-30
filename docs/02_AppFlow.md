@@ -1270,6 +1270,7 @@ stateDiagram-v2
 | Setup (`RestoreOffer`, nobody can sign in) | Anyone at the PC | `backup.restoreFile` is public; no re-auth. On success "Restoring the practice" — "AETERNA CRM is restarting with the backup’s records…" and "When it opens, sign in with your usual username and password. Enter the licence key again if AETERNA CRM asks for it." The dialog cannot close while restarting | current |
 | Settings, from a file | Partners (`o.canRestore`) | **Restore from a file…** → dialog; `withReauth(…, { action: 'restore a backup' })`; result "The restore is ready" | current |
 | Settings, a listed backup | Partners | Confirm "Restore this backup?" → **Prepare the restore** → `backup.restore` with re-auth; toast "The restore is ready". A backup made with another key is refused: "This backup was made with another key (fingerprint …). Use Restore from a file and type that key from its recovery sheet." | current |
+| Putting the client folders back | — | The progress bar says "Putting the client folders back" and "Putting files back: 5 of 1,240"; a backup and a test of one count their client-folder files too (P11.65e, P11.65f) | current |
 | Waiting | — | Banner "A restore is waiting: the backup made {when}" — "It is swapped in when AETERNA CRM next starts … Everyone signed in on this PC is signed out, and the database as it is now is kept as a safety copy." **Restart now**, **Cancel the restore** | current |
 | Swap | Start-up step 3 | `applyPendingRestore` swaps the files in before the key is read; a start-up notice says what happened | current |
 

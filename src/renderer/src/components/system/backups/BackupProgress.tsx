@@ -1,6 +1,6 @@
 /**
- * The backup job running now — making, testing, preparing a restore or
- * tidying — as a labelled bar that fills as it goes.
+ * The backup job running now — making, testing, preparing a restore, putting
+ * the client folders back or tidying — as a labelled bar that fills as it goes.
  */
 import type { BackupActivity } from '@shared/contracts/backup'
 
@@ -16,6 +16,7 @@ const STAGE: Record<string, Record<string, string>> = {
   },
   test: { starting: 'Starting the test', database: 'Opening the database with the key and checking it', documents: 'Reading back every document', clientFolders: 'Reading back every client-folder file' },
   restore: { starting: 'Starting', database: 'Preparing the database', documents: 'Preparing the documents' },
+  putBack: { starting: 'Starting', clientFolders: 'Putting files back' },
   tidy: { starting: 'Tidying older backups', tidying: 'Tidying older backups' }
 }
 
@@ -23,6 +24,7 @@ const WHAT: Record<BackupActivity['activity'], string> = {
   backup: 'Making a backup',
   test: 'Testing a backup',
   restore: 'Preparing a restore',
+  putBack: 'Putting the client folders back',
   tidy: 'Tidying the backup folder'
 }
 

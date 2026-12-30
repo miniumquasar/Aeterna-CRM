@@ -347,6 +347,7 @@ const BUSY: Record<BackupActivityKind, string> = {
   backup: 'A backup is being made',
   test: 'A backup is being tested',
   restore: 'A restore is being prepared',
+  putBack: 'The client folders are being put back',
   tidy: 'Old backups are being tidied away'
 }
 
