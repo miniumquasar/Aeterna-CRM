@@ -11,9 +11,10 @@
 import type { Actor } from '@shared/domain/roles'
 import { requireEnquiries } from '../files/switch'
 import { findDuplicates } from '../intake/duplicates'
-import { getEnquiry } from '../intake/enquiries'
+import { getEnquiry, saveEnquiry } from '../intake/enquiries'
 import { listEnquiries } from '../intake/list'
-import { enquiryTimeline } from '../intake/timeline'
+import { setEnquiryStatus } from '../intake/status'
+import { enquiryTimeline, logEntry, removeEntry } from '../intake/timeline'
 import type { HandlerContext } from './context'
 import { record, requiredId } from './input'
 import { handle } from './registry'
@@ -26,9 +27,32 @@ function caller(ctx: HandlerContext): Actor {
 
 const enquiryIdOf = (req: unknown): number => requiredId(record(req).id, 'id', 'The enquiry')
 
+/** Tells open screens that something about this enquiry has changed. */
+const enquiryChanged = (ctx: HandlerContext, enquiryId: number): void => ctx.emit('enquiries.changed', { enquiryId, at: ctx.now().toISOString() })
+
 export function registerIntakeHandlers(): void {
   handle('enquiries.list', (req, ctx) => listEnquiries(ctx.db, caller(ctx), req))
   handle('enquiries.get', (req, ctx) => getEnquiry(ctx.db, caller(ctx), enquiryIdOf(req)))
   handle('enquiries.duplicates', (req, ctx) => findDuplicates(ctx.db, caller(ctx), req))
   handle('enquiries.timeline', (req, ctx) => enquiryTimeline(ctx.db, caller(ctx), enquiryIdOf(req)))
+
+  handle('enquiries.save', (req, ctx) => {
+    const saved = saveEnquiry(ctx.db, caller(ctx), req, ctx.now())
+    enquiryChanged(ctx, saved.id)
+    return saved
+  })
+  handle('enquiries.setStatus', (req, ctx) => {
+    const moved = setEnquiryStatus(ctx.db, caller(ctx), req, ctx.now())
+    enquiryChanged(ctx, moved.id)
+    return moved
+  })
+  handle('enquiries.logEntry', (req, ctx) => {
+    const entry = logEntry(ctx.db, caller(ctx), req, ctx.now())
+    // The request was read by logEntry(), so the enquiry it names is one.
+    enquiryChanged(ctx, req.enquiryId)
+    return entry
+  })
+  handle('enquiries.removeEntry', (req, ctx) => {
+    enquiryChanged(ctx, removeEntry(ctx.db, caller(ctx), req, ctx.now()))
+  })
 }

@@ -217,11 +217,22 @@ export interface IntakeContract {
   'enquiries.duplicates': ChannelSpec<{ id?: number | null; values: EnquiryInput }, EnquiryDuplicates>
   /** An enquiry's whole timeline, the newest first. */
   'enquiries.timeline': ChannelSpec<{ id: number }, EnquiryEntry[]>
+  /** Adds an enquiry, or changes one that is open. One a member of staff adds is theirs. */
+  'enquiries.save': ChannelSpec<SaveEnquiryInput, Enquiry>
+  /** Moves one on, or back; marks it as lost, with why; opens a lost one again. */
+  'enquiries.setStatus': ChannelSpec<SetEnquiryStatusInput, Enquiry>
+  /** Logs a note, a call or a meeting on the timeline, or changes one: the person who logged it, a manager or a partner. */
+  'enquiries.logEntry': ChannelSpec<LogEnquiryEntryInput, EnquiryEntry>
+  'enquiries.removeEntry': ChannelSpec<{ id: number }, void>
 }
 
 export const intakeChannels = {
   'enquiries.list': { kind: 'read' },
   'enquiries.get': { kind: 'read' },
   'enquiries.duplicates': { kind: 'read' },
-  'enquiries.timeline': { kind: 'read' }
+  'enquiries.timeline': { kind: 'read' },
+  'enquiries.save': { kind: 'write' },
+  'enquiries.setStatus': { kind: 'write' },
+  'enquiries.logEntry': { kind: 'write' },
+  'enquiries.removeEntry': { kind: 'write' }
 } as const satisfies ChannelTable<IntakeContract>
