@@ -209,6 +209,22 @@ export interface LogEnquiryEntryInput {
   values: EnquiryEntryInput
 }
 
+/** Making an enquiry a client. What is left out is as the enquiry has it. */
+export interface ConvertEnquiryInput {
+  id: number
+  /** Needed when the enquiry has none. */
+  type?: ClientType | null
+  /** The next one, unless another is given. */
+  code?: string | null
+}
+
+export interface ConvertedEnquiry {
+  enquiry: Enquiry
+  client: { id: number; code: string; name: string }
+  /** Sentences to show: a company number that didn't pass its check, for one. */
+  notes: string[]
+}
+
 export interface IntakeContract {
   /** One page of the enquiries this person may see that match what is asked, with how many there are of each status. */
   'enquiries.list': ChannelSpec<EnquiryListQuery, EnquiryPage>
