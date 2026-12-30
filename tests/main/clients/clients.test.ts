@@ -14,6 +14,7 @@ import {
   setStopDates,
   type ClientChange
 } from '@main/records/clients'
+import { addClientFrom } from '@main/records/clients/clients'
 import { REAUTH_REQUIRED_FIELD } from '@shared/domain/auth'
 import { STOP_DATES_REFUSAL } from '@shared/contracts/clients'
 import { TEST_PASSWORD } from '../../helpers/db'
@@ -50,6 +51,18 @@ describe('adding a client', () => {
     expect(await p.refused('partner', 'clients.quickAdd', { name: '  ', type: 'company' })).toMatchObject({ field: 'name', message: 'Enter the client’s name.' })
     expect(await p.refused('partner', 'clients.quickAdd', { name: 'Hawthorn', type: 'shop' as never })).toMatchObject({ field: 'type' })
     expect(await p.refused('partner', 'clients.quickAdd', { name: 'Hawthorn', type: 'company', email: 'not an email' })).toMatchObject({ field: 'email' })
+  })
+})
+
+describe('a client added from a list or from an enquiry', () => {
+  it('is checked and flagged as any other is, and the log says where it came from', () => {
+    const p = practice()
+    const added = addClientFrom(p.db, partner, 'enquiry', { name: 'Kelp Ltd', type: 'company', status: 'onboarding', companyNumber: 'XX12', assignedToId: staff.id }, NOW)
+    expect(added).toMatchObject({ code: 'CL0001', name: 'Kelp Ltd', notes: [expect.stringContaining('company number')] })
+    expect(p.db.prepare('SELECT status, assigned_to, company_number FROM clients WHERE id = ?').get(added.id)).toEqual({ status: 'onboarding', assigned_to: staff.id, company_number: 'XX000012' })
+    addClientFrom(p.db, partner, 'list', { name: 'Laurel Ltd', type: 'company' }, NOW)
+    expect([p.audit('clients.create'), p.audit('clients.import')].map((entries) => entries.map((e) => e.summary))).toEqual([['Added Kelp Ltd (CL0001) from an enquiry'], ['Added Laurel Ltd (CL0002) from a pasted list']])
+    expect(() => addClientFrom(p.db, partner, 'enquiry', { name: 'Another', type: 'company', companyNumber: 'xx12' }, NOW)).toThrow(/Kelp Ltd \(CL0001\)/)
   })
 })
 
