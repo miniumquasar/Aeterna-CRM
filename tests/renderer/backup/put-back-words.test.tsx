@@ -108,6 +108,15 @@ describe('what putting them back came to', () => {
     expect(came({ expected: 1, damaged: 1 }).description).toBe('No file was put back. 1 file is damaged in the backup.')
   })
 
+  it('says what was left out on purpose, which is no fault and is not counted as not reached', () => {
+    expect(came({ expected: 5, putBack: 3, leftOut: 2 })).toEqual({
+      tone: 'success',
+      title: 'The client folders are back',
+      description: '3 files put back. 2 files are left out, because the enquiry they were for has been erased or is a client now.'
+    })
+    expect(came({ expected: 6, putBack: 3, leftOut: 1, stopped: 'gone' }).description).toMatch(/1 file is left out, because the enquiry it was for has been erased or is a client now\. 2 files not reached\./)
+  })
+
   it('says how many it didn’t get to when it stopped, and what to do', () => {
     expect(came({ expected: 10, putBack: 3, alreadyThere: 1, damaged: 1, stopped: 'full' })).toEqual({
       tone: 'error',
