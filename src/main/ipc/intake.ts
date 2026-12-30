@@ -9,7 +9,8 @@
  * on. The handlers arrive task by task (docs/06_Plan.md, block 11C).
  */
 import type { Actor } from '@shared/domain/roles'
-import { registerPersonLinkCheck } from '../auth'
+import { requireRole } from '../access/policy'
+import { registerPersonLinkCheck, requireRecentReauth } from '../auth'
 import type { Db } from '../db/connection'
 import { setEnquiryKeeper } from '../files/enquiry-folders'
 import type { HandOverDeps } from '../files/hand-over'
@@ -19,7 +20,7 @@ import { countEntriesBy, countOwnedBy, enquiryFor } from '../intake/access'
 import { convertEnquiry } from '../intake/convert'
 import { findDuplicates } from '../intake/duplicates'
 import { getEnquiry, saveEnquiry } from '../intake/enquiries'
-import { eraseLostEnquiries } from '../intake/erase'
+import { eraseEnquiry, eraseLostEnquiries } from '../intake/erase'
 import { enquiryFolderKeeper, giveFolder } from '../intake/folders'
 import { listEnquiries } from '../intake/list'
 import { readIntakePeriods, saveIntakePeriods } from '../intake/settings'
@@ -111,6 +112,14 @@ export function registerIntakeHandlers(): void {
     enquiryChanged(ctx, converted.enquiry.id)
     if (withFolders) ctx.emit('files.changed', { clientIds: [converted.client.id], enquiries: true, at: ctx.now().toISOString() })
     return converted
+  })
+
+  handle('enquiries.erase', async (req, ctx) => {
+    const actor = caller(ctx)
+    requireRole(actor, 'partner', 'erase an enquiry')
+    requireRecentReauth(ctx, 'erase an enquiry')
+    enquiryChanged(ctx, await eraseEnquiry(ctx.db, actor, req, () => clientFolders(ctx.db), ctx.now()))
+    if (withFolders) ctx.emit('files.changed', { clientIds: [], enquiries: true, at: ctx.now().toISOString() })
   })
 
   handle('intake.settings', (_req, ctx) => readIntakePeriods(ctx.db, caller(ctx)))

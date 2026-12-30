@@ -242,6 +242,8 @@ export interface IntakeContract {
   'enquiries.removeEntry': ChannelSpec<{ id: number }, void>
   /** Makes an open enquiry a client, once: its details, its timeline and its folder become the client's. All of it, or nothing and why. */
   'enquiries.convert': ChannelSpec<ConvertEnquiryInput, ConvertedEnquiry>
+  /** Erases a lost enquiry now, with its folder: a partner, after entering the password again. */
+  'enquiries.erase': ChannelSpec<{ id: number }, void>
   /** How long a lost enquiry and a held message are kept: managers and partners. */
   'intake.settings': ChannelSpec<void, IntakePeriods>
   /** Changes the periods, for partners. One left out stays as it is. */
@@ -258,6 +260,7 @@ export const intakeChannels = {
   'enquiries.logEntry': { kind: 'write' },
   'enquiries.removeEntry': { kind: 'write' },
   'enquiries.convert': { kind: 'write' },
+  'enquiries.erase': { kind: 'write' },
   'intake.settings': { kind: 'read' },
   'intake.saveSettings': { kind: 'write' }
 } as const satisfies ChannelTable<IntakeContract>
