@@ -159,6 +159,18 @@ What the code that reads the folders and matches files to their records does, wh
 - **A file put back** where it was, as it was, is its old record again, whatever the disk now calls it.
 - **Nothing is called missing that the scan could not look at:** a folder it could not open, a file another program held, a share that stopped answering half way, a drive pulled out. The next scan decides.
 
+### 5.9 What the rest of the stage settled (26 to 30 Dec 2026, P11.29 to P11.66)
+
+What building the tags, the file actions, the sealed store, the screens and the backups settled, where the sections above had left it open (`04_TRD.md` §9.19 has the detail). The owner's eight answers of 27 Dec 2026 (OD-161) are among them.
+
+- **Adding.** Up to 500 files at a time, by the dialog or dropped; paste takes one copied file, or a picture, which is named by the minute in UK time. A file is copied, never moved, and one whose name is taken gets a number. While *Identity document (sealed)* is chosen, everything added is sealed, wherever it is dropped.
+- **Renaming and moving.** A file keeps its ending. One at the top of a client's folder can be moved into a sub-folder, and none is moved out to the top. When the same content is already filed under a client the person may not see, the notice says so and gives no name.
+- **Sealing.** At most 200 files at a time. The plain copy goes only after the encrypted one has read back the same; where the system won't let it go, the file is sealed and the person is told which plain copy is left.
+- **The Files list** filters by one tag at a time (with what is under it), one type and one state, and by the day a file was changed, in London days. Ticks are kept from page to page.
+- **A backup is made with or without the folders.** When their place can't be reached, or the backup folder's drive has no room for them (2 GiB is always left), the backup is made without them, and the list, a notice and the banner say so.
+- **Putting them back** is a partner's, with the password entered again; from a backup in the list or a chosen file; also while the app is read-only. Files get their dates back. A different file of the same name stays, and the one put back takes a number.
+- **Lost folders.** A partner can start the client folders again in an empty folder; P11.6 had refused an empty folder outright, which left a practice whose drive had failed with no way to put anything back.
+
 ## 6. Enquiries and the review list (stage 2, block 11C)
 
 **Today.** The client statuses Prospect and Onboarding are labels only (`src/shared/domain/client-status.ts`): every client that isn't a "no longer" client counts as current. There is nowhere to keep a person who is not yet a client.

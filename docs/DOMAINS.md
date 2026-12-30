@@ -443,8 +443,8 @@ last task before the switch brings this entry in line with the code (P11.69 for 
   sort, group, act on many); add by file dialog, drop and paste, open where it is, show in folder, rename,
   move, tag, seal and unseal; a duplicate notice; no file path from a screen; nothing leaves the PC; backups
   that hold the folders and put them back.
-- **Channels:** current, `fileLocation.get`, `.choose`, `.connect`, `.open`. Target: `files.list`, `.add`, `.addDropped`,
-  `.paste`, `.open`, `.show`, `.openFolder`, `.makeFolder`, `.update`, `.move`, `.tag`, `.forget`, `.seal`,
+- **Channels** (all current behind the `clientFolders` switch): `fileLocation.get`, `.choose`, `.connect`, `.open`;
+  `files.list`, `.add`, `.addDropped`, `.paste`, `.open`, `.show`, `.openFolder`, `.makeFolder`, `.update`, `.move`, `.tag`, `.forget`, `.seal`,
   `.unseal`, `.search`, `.scanNow`; `fileTags.list`, `.save`, `.remove`; and the backup domain's
   `backup.restoreClientFolders`. Event `files.changed`. Jobs `files.scan` and `files.watch`.
 - **Shared files it changes, each by a task of its own:** `src/shared/ipc/contract.ts`,
