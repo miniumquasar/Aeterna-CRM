@@ -53,9 +53,6 @@ import {
 import { formatDateTime, plural } from "@renderer/lib/format";
 import { currentSwitches } from "@renderer/lib/switches";
 
-// For Home, until it takes the list from its own file.
-export { BACKUP_QUERIES };
-
 /** Why a backup just made hasn't got the client folders, by what it says it holds. */
 const NOT_HELD: Partial<
   Record<BackupRecord["clientFolders"]["state"], string>
