@@ -10,8 +10,9 @@
  * (docs/06_Plan.md, block 11C); this file starts with none.
  */
 import type { ClientType } from '../domain/clients'
+import type { CommDirection } from '../domain/comms'
 import type { CivilDate } from '../domain/dates'
-import type { EnquirySource, EnquiryStatus, LostReason } from '../domain/intake'
+import type { EnquiryEntryKind, EnquirySource, EnquiryStatus, LoggedEntryKind, LostReason, OpenEnquiryStatus } from '../domain/intake'
 import type { ChannelTable } from '../ipc/spec'
 import type { PersonRef } from './clients'
 
@@ -158,6 +159,53 @@ export interface IntakePeriods {
  * same request comes again with `confirm`.
  */
 export type IntakePeriodsSaved = { saved: IntakePeriods } | { confirm: { enquiries: number; messages: number } }
+
+/** Moving an enquiry to another status by hand. Won is never one: converting does that. */
+export interface SetEnquiryStatusInput {
+  id: number
+  status: OpenEnquiryStatus | 'lost'
+  /** Needed for `lost`, and for nothing else. */
+  reason?: LostReason | null
+  note?: string | null
+}
+
+/** One entry on an enquiry's timeline. */
+export interface EnquiryEntry {
+  id: number
+  kind: EnquiryEntryKind
+  /** Which way a message or a call went. */
+  direction: CommDirection | null
+  subject: string | null
+  body: string
+  /** For a step: the status it moved to. */
+  movedTo: EnquiryStatus | null
+  /** When it happened (an instant). */
+  happenedAt: string
+  durationMinutes: number | null
+  /** Who logged it, or moved the enquiry; null for a message received. */
+  author: PersonRef | null
+  /** Whether this person may change or remove it: what they, or for a manager or a partner anybody, logged by hand on an enquiry that is open. */
+  mayChange: boolean
+}
+
+/** What a person logs by hand. */
+export interface EnquiryEntryInput {
+  kind: LoggedEntryKind
+  /** For a call: which way it went. */
+  direction?: CommDirection | null
+  subject?: string | null
+  body: string
+  /** An instant, never in the future; now where none is given. */
+  happenedAt?: string | null
+  durationMinutes?: number | null
+}
+
+/** Logging something on an enquiry's timeline (no `id`), or changing what was logged. */
+export interface LogEnquiryEntryInput {
+  enquiryId: number
+  id?: number | null
+  values: EnquiryEntryInput
+}
 
 /** The intake domain's channels: none yet. */
 export type IntakeContract = Record<never, never>
