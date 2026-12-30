@@ -32,6 +32,8 @@ import type {
   AddFilesResult,
   ClientFiles,
   ClientFolderStatus,
+  EnquiryFiles,
+  EnquiryFilesAdded,
   FileLocation,
   FileLocationToConfirm,
   FileScanSummary,
@@ -56,10 +58,11 @@ import { dataPaths } from '../app/paths'
 import { setClientFoldersSource } from '../backup/client-folders'
 import { backupPlatform } from '../backup/platform'
 import type { Db } from '../db/connection'
-import { addFiles, addSealedFiles, MOST_FILES_ADDED, TOO_MANY_FILES, type AddDeps } from '../files/add'
+import { addEnquiryFiles, addFiles, addSealedFiles, MOST_FILES_ADDED, TOO_MANY_FILES, type AddDeps } from '../files/add'
 import { filesNamed, forgetFile, moveFiles, updateFile, type ChangeDeps } from '../files/change'
 import { pastedPictureName, readClipboardForFiling, withPastedPicture } from '../files/clipboard'
 import type { FileScansRow } from '../db/schema.generated'
+import { folderOfEnquiry, listEnquiryFiles, openEnquiryFile, openEnquiryFolder, showEnquiryFile } from '../files/enquiry-files'
 import { countClientFiles, countFilesAddedBy, ensureFolderRow, forgetFoldersMade, remakeFolder } from '../files/folders'
 import { clientFoldersForBackup } from '../files/for-backups'
 import { listClientFiles } from '../files/listing'
@@ -68,7 +71,7 @@ import { checkLocation, locationState, markerFile, newLocationId, practiceLocati
 import { searchFiles } from '../files/search'
 import { sealFiles, unsealFiles } from '../files/seal'
 import { reconcileSealed } from '../files/sealed-index'
-import { filesSwitches, requireClientFolders } from '../files/switch'
+import { filesSwitches, requireClientFolders, requireEnquiries } from '../files/switch'
 import { listTags, MAX_FILES_TAGGED, removeTag, saveTag, setTags, taxYearTag } from '../files/tags'
 import { registerJob } from '../jobs'
 import { registerClientChangeListener, registerClientDeleteCheck } from '../records/clients'
@@ -241,6 +244,34 @@ async function settledAdd(req: unknown, ctx: HandlerContext, noPaths: string | n
   await add([])
   return { clientId, sealed, add }
 }
+
+/** Settles, as settledAdd() does for a client's, everything that would refuse a request to add files to an enquiry's folder (block 11C), and gives the adding itself. */
+async function settledEnquiryAdd(req: unknown, ctx: HandlerContext, noPaths: string | null): Promise<(sources: readonly string[]) => Promise<EnquiryFilesAdded>> {
+  requireEnquiries()
+  requireClientFolders()
+  const actor = ctx.requireActor()
+  const body = record(req)
+  if (noPaths !== null && Object.prototype.hasOwnProperty.call(body, 'paths')) throw invalid(noPaths, 'paths')
+  const folderId = folderOfEnquiry(ctx.db, actor, req, 'add', ctx.now())
+  const place = await readyPlace(ctx.db)
+  const add = async (sources: readonly string[]): Promise<EnquiryFilesAdded> => {
+    const { added, skipped } = await addEnquiryFiles(ctx.db, actor, { folderId, subFolder: body.subFolder }, sources, 'app', place, ctx.now())
+    if (added.length > 0) ctx.emit('files.changed', { clientIds: [], enquiries: true, at: ctx.now().toISOString() })
+    return { added, skipped, cancelled: false }
+  }
+  await add([])
+  return add
+}
+
+/** Files what the clipboard holds, by the adding given. */
+async function addFromClipboard<T>(add: (sources: readonly string[]) => Promise<T>, now: Date): Promise<T> {
+  const held = await readClipboardForFiling()
+  if (held === null) throw invalid('There is nothing on the clipboard that can be filed.', 'clipboard')
+  return held.kind === 'file' ? add([held.path]) : withPastedPicture(held.png, pastedPictureName(now), (path) => add([path]))
+}
+
+const ONLY_THE_DIALOG = 'Files are added only through the file dialog: choose them there.'
+const ONLY_THE_CLIPBOARD = 'A paste adds what the clipboard holds: no file can be named.'
 
 /** The paths the bridge read from the files dropped on a screen: whole paths, at most as many as one add takes, each once. What is at each is looked at by the add. */
 function droppedPaths(value: unknown): string[] {
@@ -522,7 +553,7 @@ export function registerFilesHandlers(): void {
 
   handle('files.add', async (req, ctx): Promise<AddFilesResult> => {
     requireClientFolders()
-    const { clientId, sealed, add } = await settledAdd(req, ctx, 'Files are added only through the file dialog: choose them there.')
+    const { clientId, sealed, add } = await settledAdd(req, ctx, ONLY_THE_DIALOG)
     const client = ctx.db.prepare('SELECT name FROM clients WHERE id = ?').pluck().get(clientId) as string
     const chosen = await commsPlatform().chooseDocuments(sealed ? `Add sealed files for ${client}` : `Add files for ${client}`)
     return chosen ? add(chosen) : { added: [], skipped: [], cancelled: true }
@@ -530,10 +561,8 @@ export function registerFilesHandlers(): void {
 
   handle('files.paste', async (req, ctx): Promise<AddFilesResult> => {
     requireClientFolders()
-    const { add } = await settledAdd(req, ctx, 'A paste adds what the clipboard holds: no file can be named.')
-    const held = await readClipboardForFiling()
-    if (held === null) throw invalid('There is nothing on the clipboard that can be filed.', 'clipboard')
-    return held.kind === 'file' ? add([held.path]) : withPastedPicture(held.png, pastedPictureName(ctx.now()), (path) => add([path]))
+    const { add } = await settledAdd(req, ctx, ONLY_THE_CLIPBOARD)
+    return addFromClipboard(add, ctx.now())
   })
 
   handle('files.addDropped', async (req, ctx): Promise<AddFilesResult> => {
@@ -637,4 +666,33 @@ export function registerFilesHandlers(): void {
     if (result.unsealed.length > 0) filesChanged(ctx, result.unsealed.map((file) => clients.get(file.id) as number))
     return result
   })
+
+  // ── An enquiry's files (block 11C). Who may is the intake domain's to say (files/enquiry-folders.ts). ──
+  const enquiryCaller = (ctx: HandlerContext): Actor => {
+    requireEnquiries()
+    requireClientFolders()
+    return ctx.requireActor()
+  }
+
+  handle('enquiryFiles.list', async (req, ctx): Promise<EnquiryFiles> => {
+    const actor = enquiryCaller(ctx)
+    const { state } = await locationState(ctx.db, { pcFolder: placePaths()?.pcFolder })
+    return listEnquiryFiles(ctx.db, actor, req, state, ctx.now())
+  })
+
+  handle('enquiryFiles.add', async (req, ctx): Promise<EnquiryFilesAdded> => {
+    const add = await settledEnquiryAdd(req, ctx, ONLY_THE_DIALOG)
+    const chosen = await commsPlatform().chooseDocuments('Add files for this enquiry')
+    return chosen ? add(chosen) : { added: [], skipped: [], cancelled: true }
+  })
+
+  handle('enquiryFiles.paste', async (req, ctx): Promise<EnquiryFilesAdded> => addFromClipboard(await settledEnquiryAdd(req, ctx, ONLY_THE_CLIPBOARD), ctx.now()))
+  handle('enquiryFiles.addDropped', async (req, ctx): Promise<EnquiryFilesAdded> => {
+    enquiryCaller(ctx)
+    const paths = droppedPaths(record(req).paths)
+    return (await settledEnquiryAdd(req, ctx, null))(paths)
+  })
+  handle('enquiryFiles.open', (req, ctx) => openEnquiryFile(ctx.db, enquiryCaller(ctx), req, openDeps(ctx.db), ctx.now()))
+  handle('enquiryFiles.show', (req, ctx) => showEnquiryFile(ctx.db, enquiryCaller(ctx), req, openDeps(ctx.db), ctx.now()))
+  handle('enquiryFiles.openFolder', (req, ctx) => openEnquiryFolder(ctx.db, enquiryCaller(ctx), req, openDeps(ctx.db), ctx.now()))
 }

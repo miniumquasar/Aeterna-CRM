@@ -474,6 +474,7 @@ const VERB_WORDS: Record<string, string> = {
   'folder.record': 'folder named',
   'folder.make': 'folder made',
   'folder.adopt': 'folder taken as found',
+  'folder.handover': 'folder taken over from the enquiry',
   'folder.follow': 'folder renamed outside the app',
   'folder.find': 'folder found again',
   'folders.make': 'folders made',

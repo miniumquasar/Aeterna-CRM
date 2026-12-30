@@ -11,6 +11,8 @@
  *     nothing;
  *   - a file its client has had sealed since the backup was made is there
  *     already, encrypted: no plain copy of it is written again;
+ *   - a file of an enquiry that is no longer one (it was erased, or is a client
+ *     now) is left out: what was erased must not come back this way;
  *   - nothing is ever overwritten, moved or deleted;
  *   - the folders on the way are made when they aren't there. A file or a
  *     link with a folder's name is never followed or replaced: what would
@@ -32,7 +34,7 @@ import { join } from 'node:path'
 import type { PutFileBack } from '../backup/client-folders'
 import { hashFile } from '../backup/crypto'
 import { codeOf, REACH_LIMIT_MS, within } from './location'
-import { foldName } from './names'
+import { ENQUIRIES_FOLDER, foldName } from './names'
 import { freeName, isKept, placeNew, type StepDeps } from './place'
 import { isPassedOver } from './walk'
 
@@ -41,6 +43,8 @@ export interface PutBackDeps extends StepDeps {
   windows?: boolean
   /** Whether a client's folder, by its name, has a file of this content that is now sealed; none is, unless this says so. */
   isSealed?: (folderName: string, sha256: string) => boolean
+  /** Whether an enquiry has the folder of this name under `Enquiries`; every one has, unless this says otherwise. */
+  isEnquiry?: (folderName: string) => boolean
 }
 
 /** A folder of the place: its path, and what it holds, by name folded. */
@@ -125,6 +129,7 @@ export function puttingBack(root: string, deps: PutBackDeps = {}): PutFileBack {
     const parts = partsOf(file.rel, windows)
     if (!parts) return 'refused'
     if (deps.isSealed?.(parts[0], file.sha256)) return 'already'
+    if (parts.length > 2 && foldName(parts[0]) === foldName(ENQUIRIES_FOLDER) && deps.isEnquiry?.(parts[1]) === false) return 'left_out'
     const folder = await folderAt(parts.slice(0, -1))
     if (!folder) return 'refused'
     const own = parts[parts.length - 1]

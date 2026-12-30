@@ -8,6 +8,11 @@
  * gives every stored document its record, sealed (sealed-index.ts): the
  * documents store tells nobody when a document is added or renamed.
  *
+ * The enquiries' folders (block 11C), under `Enquiries`, are walked in the
+ * same way after the clients', so a file that is moved from an enquiry's
+ * folder to a client's keeps its record. A folder there that is no enquiry's
+ * is passed over.
+ *
  * It only ever runs against the practice's own place, there and marked: the
  * marker is read before anything else, again whenever a walk could not read
  * something, and again before any record is marked missing. A drive pulled
@@ -72,12 +77,13 @@ import type { Db } from '../db/connection'
 import { nowIso } from '../db/sql'
 import type { Emit } from '../events'
 import { isInside } from '../records/comms/documents'
-import { clientFoldersNamed, makeFolders, type ClientFolder, type FoldersOptions } from './folders'
+import { enquiryFoldersPresent, passEnquiryFolders } from './enquiry-folders'
+import { clientFoldersNamed, folderPath, makeFolders, type FoldersOptions, type PlacedFolder } from './folders'
 import { fileIndex, IndexRefusal, type IndexedFile } from './index-store'
 import { settleLeftovers, type LeftoversSettled } from './leftovers'
 import { codeOf, practiceLocation, REACH_LIMIT_MS, readMarker, within } from './location'
 import { matchFound, openRecords, settleRead, type FoundFolder, type Matched, type MatchResult, type Placed } from './match'
-import { foldName } from './names'
+import { ENQUIRIES_FOLDER, foldName } from './names'
 import { reconcileSealed } from './sealed-index'
 import { filesUnder, modifiedInstant, type WalkedFile, type WalkOptions } from './walk'
 
@@ -195,14 +201,16 @@ async function run(db: Db, root: string, request: ScanRequest, now: Date, deps: 
   }
   if (!(await ready())) return NOT_READY
 
-  let folders: ClientFolder[]
+  let folders: PlacedFolder[]
   let notMade = 0
   if (request.only) {
     folders = clientFoldersNamed(db, request.only)
+    // A change under Enquiries is told by that folder's name alone, so every enquiry's folder is walked.
+    if (request.only.some((name) => foldName(name) === foldName(ENQUIRIES_FOLDER))) folders.push(...enquiryFoldersPresent(db))
   } else {
     const pass = await makeFolders(db, real, now, { limitMs, mkdir: deps.mkdir })
     if (!pass.reached || (pass.stopped && !(await ready()))) return NOT_READY
-    folders = pass.present
+    folders = [...pass.present, ...(await passEnquiryFolders(db, real, now, { limitMs, mkdir: deps.mkdir }))]
     notMade = pass.problems.length
   }
 
@@ -223,11 +231,14 @@ async function run(db: Db, root: string, request: ScanRequest, now: Date, deps: 
     if (deps.emit === undefined || touched.size === 0) return
     const clientOf = db.prepare('SELECT client_id FROM file_folders WHERE id = ?').pluck()
     const clients = new Set<number>()
+    let enquiries = false
     for (const folderId of touched) {
       const clientId = clientOf.get(folderId)
       if (typeof clientId === 'number') clients.add(clientId)
+      else enquiries = true
     }
-    deps.emit('files.changed', { clientIds: clients.size > MOST_CLIENTS_NAMED ? null : [...clients].sort((a, b) => a - b), at: when ?? sinceStart() })
+    const clientIds = clients.size > MOST_CLIENTS_NAMED ? null : [...clients].sort((a, b) => a - b)
+    deps.emit('files.changed', { clientIds, ...(enquiries ? { enquiries } : {}), at: when ?? sinceStart() })
   }
   let tidied: LeftoversSettled = { givenBack: 0, cleared: 0 }
   const finish = (complete: boolean, problem: string | null): ScanOutcome => {
@@ -243,7 +254,7 @@ async function run(db: Db, root: string, request: ScanRequest, now: Date, deps: 
     // Every client's stored documents are in the index before the folders are walked; a scan of a few folders leaves that to the next full one.
     if (!request.only) reconcileSealed(db, null, now, touched)
     const index = fileIndex(db)
-    const folderOf = new Map<number, ClientFolder>()
+    const folderOf = new Map<number, PlacedFolder>()
     /** Records found where and as they were: settled, and no file elsewhere can be one of them. */
     const settled = new Set<number>()
     const openRows: IndexedFile[] = []
@@ -261,7 +272,7 @@ async function run(db: Db, root: string, request: ScanRequest, now: Date, deps: 
     // Each folder in turn: walk it, and settle what is where and as the index has it.
     for (const folder of folders) {
       folderOf.set(folder.id, folder)
-      const dir = join(real, folder.folderName)
+      const dir = folderPath(real, folder)
       const { files, report } = await filesUnder(dir, { limitMs, unfinished: (diskPath) => void unfinished.push(join(dir, ...diskPath.split('/'))), ...deps.walk })
       if ((report.unread.length > 0 || report.stopped === 'failures') && !(await ready())) return finish(false, GONE)
       counts.folders++
@@ -305,9 +316,9 @@ async function run(db: Db, root: string, request: ScanRequest, now: Date, deps: 
     /** The fingerprint of a found file, or null when it can't be read now or is no longer the file the walk saw. */
     const fingerprintOf = async (found: Placed<ScanFile>): Promise<string | null> => {
       // Every file found was found in a folder this run walked.
-      const folder = folderOf.get(found.folderId) as ClientFolder
+      const folder = folderOf.get(found.folderId) as PlacedFolder
       try {
-        const path = await within(limitMs, () => realpath(join(real, folder.folderName, ...found.file.diskPath.split('/'))))
+        const path = await within(limitMs, () => realpath(join(folderPath(real, folder), ...found.file.diskPath.split('/'))))
         if (!isInside(real, path)) return null
         const read = await within(readLimitMs(found.file.size), () => hash(path))
         const after = await within(limitMs, () => lstat(path, { bigint: true }))
@@ -367,9 +378,9 @@ async function run(db: Db, root: string, request: ScanRequest, now: Date, deps: 
 
     /** What the disk has at a place now: a file, nothing, or no answer. Every file found, and every record called missing, is of a folder this run walked. */
     const nowAt = async (folderId: number, placeOnDisk: string): Promise<'file' | 'nothing' | 'unanswered'> => {
-      const folder = folderOf.get(folderId) as ClientFolder
+      const folder = folderOf.get(folderId) as PlacedFolder
       try {
-        return (await within(limitMs, () => lstat(join(real, folder.folderName, ...placeOnDisk.split('/'))))).isFile() ? 'file' : 'nothing'
+        return (await within(limitMs, () => lstat(join(folderPath(real, folder), ...placeOnDisk.split('/'))))).isFile() ? 'file' : 'nothing'
       } catch (err) {
         return NOT_THERE.has(codeOf(err)) ? 'nothing' : 'unanswered'
       }

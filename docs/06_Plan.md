@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** the integration branch `claude/aeterna-crm-build` at `2cbf3ef`; the app's code is as at `e050d55` · **Last recorded pass:** 388, on `2cbf3ef` (the full check of `feat/enquiries`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `feat/enquiry-folders`, from the integration branch at `0972d38`; the app's code is as at `2c58d60` · **Last recorded pass:** 388, on `2cbf3ef` (the full check of `feat/enquiries`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
@@ -45,8 +45,8 @@
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 139 of 139 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 331 of 339 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A, 9B and 9D now (OD-113), 9G, the Mac app, now (OD-132), the later blocks when the owner says yes; *(13 Dec 2026, OD-144)* 9G's P9.61 to P9.68c were built and ticked on `chore/merge-9g`, which never merges here; 9G's Close, P9.69 and every later Mac task are done in Aeterna-CRM-MAC. *(pass 365, F1)* Was: "9G and every later Mac task are built in Aeterna-CRM-MAC" | 73 of 101 done |
-| 11 | Client files, messages and onboarding (the owner's approval of 25 Dec 2026, OD-146; `08_Client_Files_Messages_Onboarding.md`): block 11A, clear the way; then client folders and tags (11B, filed 25 Dec 2026 by P11.6), enquiries and the review list (11C), email in and out (11D), group reminders by email (11E), the WhatsApp link after its trial (11F), onboarding (11G), proposals and letters (11H) and Microsoft 365 mailboxes (11I), each block filed by its own design task | 221 of 325 done |
-| **All** | | **1817 of 1960 done** |
+| 11 | Client files, messages and onboarding (the owner's approval of 25 Dec 2026, OD-146; `08_Client_Files_Messages_Onboarding.md`): block 11A, clear the way; then client folders and tags (11B, filed 25 Dec 2026 by P11.6), enquiries and the review list (11C), email in and out (11D), group reminders by email (11E), the WhatsApp link after its trial (11F), onboarding (11G), proposals and letters (11H) and Microsoft 365 mailboxes (11I), each block filed by its own design task | 234 of 325 done |
+| **All** | | **1830 of 1960 done** |
 | Build order | The owner's actions A1–A26 and the stage steps S2.1–S7.3 and S11.1 (*Build order*). *(25 Dec 2026, OD-146)* Was: "A1–A20", 16 of 44. *(25 Dec 2026, P11.6)* Was: "A1–A25 and the stage steps S2.1–S7.3", 16 of 49. *(28 Dec 2026, A25)* Was: 16 of 51 | 17 of 51 done |
 
 ---
@@ -277,7 +277,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 521 (516 done) | Stage 5 done | S6.5 |
 | **7. Income Tax live** | HMRC's approval after SDST's answer, the production scope, a release and a reconnect; shadow mode and the pilot | 2 | SDST confirms (A4 a) | S7.3 |
 | **8. Later** | 07's C12: Income Tax filing, the Assist APIs, the Self Assessment account, each after its own design pass (parked list) | — | HMRC availability; owner decisions | — |
-| **11. Phase 11: client files, messages and onboarding** | The owner's approval of 25 Dec 2026 (OD-146; `08_Client_Files_Messages_Onboarding.md`). Block 11A clears the way: the decisions, the unzipper override (OD-134 as changed), what else the audits report, the plan tools, the Close of `fix/key-and-temp-store` and block 11B's design. Then blocks 11B to 11I in 08 §11's order, each filed by its own design task and switched on by its own task. *(25 Dec 2026, P11.6)* Block 11B, client folders and tags, is filed: P11.7 to P11.72, on twelve branches | 325 (221 done) | Now (the owner's approval of 25 Dec 2026, OD-146) | Each block's switch-on task and its Installer pass (A21 to A26). For block 11B: P11.71, after A21 and A26 |
+| **11. Phase 11: client files, messages and onboarding** | The owner's approval of 25 Dec 2026 (OD-146; `08_Client_Files_Messages_Onboarding.md`). Block 11A clears the way: the decisions, the unzipper override (OD-134 as changed), what else the audits report, the plan tools, the Close of `fix/key-and-temp-store` and block 11B's design. Then blocks 11B to 11I in 08 §11's order, each filed by its own design task and switched on by its own task. *(25 Dec 2026, P11.6)* Block 11B, client folders and tags, is filed: P11.7 to P11.72, on twelve branches | 325 (234 done) | Now (the owner's approval of 25 Dec 2026, OD-146) | Each block's switch-on task and its Installer pass (A21 to A26). For block 11B: P11.71, after A21 and A26 |
 
 ### The order in full
 
@@ -20408,7 +20408,7 @@ What every task of the block keeps to:
   - Commit: `test(intake): hold four things the enquiries' tests let through`
   - Note: `e050d55`. Wrong edits to the seven files of `src/main/intake` this branch adds and to `src/main/ipc/intake.ts`, 72 tried: 67 refused at once, four refused by the cases added here. The one left, the length of a company number before it is looked up, changes no answer and keeps a long paste from being worked on. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.103 Make a folder for an enquiry
+- [x] P11.103 Make a folder for an enquiry — b939469
   - Why: 08 §5.1: each enquiry has a folder under `Enquiries`.
   - Files: `src/main/files/enquiry-folders.ts` (new), `src/main/files/folders.ts`, `tests/main/files/enquiry-folders.test.ts` (new)
   - Depends on: P11.102a
@@ -20416,8 +20416,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/main/files`
   - Branch: `feat/enquiry-folders`
   - Commit: `feat(files): make a folder for an enquiry`
+  - Note: `b939469`. `src/main/files/enquiry-folders.ts`, `src/main/files/folders.ts`, `tests/main/files/enquiry-folders.test.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.104 Scan the enquiries’ folders
+- [x] P11.104 Scan the enquiries’ folders — 16ae64e
   - Why: The index follows the disk for every folder the app keeps (08 §5.2).
   - Files: `src/main/files/scan.ts`, `src/shared/ipc/events.ts`, `tests/main/files/scan-enquiries.test.ts` (new)
   - Depends on: P11.103
@@ -20425,8 +20426,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/main/files`
   - Branch: `feat/enquiry-folders`
   - Commit: `feat(files): scan the enquiries' folders`
+  - Note: `16ae64e`. `src/main/files/scan.ts`, `src/shared/ipc/events.ts`, `tests/main/files/scan-enquiries.test.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.105 Add files to an enquiry’s folder
+- [x] P11.105 Add files to an enquiry’s folder — dedd31c
   - Why: US-ENQ-05.
   - Files: `src/main/files/add.ts`, `src/main/files/place.ts`, `tests/main/files/enquiry-place.test.ts` (new)
   - Depends on: P11.104
@@ -20434,8 +20436,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/main/files`
   - Branch: `feat/enquiry-folders`
   - Commit: `feat(files): add files to an enquiry's folder`
+  - Note: `dedd31c`. `src/main/files/add.ts`, `src/main/files/place.ts`, `tests/main/files/enquiry-place.test.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.106 Say which folder is which enquiry’s
+- [x] P11.106 Say which folder is which enquiry’s — 3b6bcab
   - Why: The files domain is below intake, so it is told, as the backup domain is told where the client folders are (P11.64).
   - Files: `src/main/intake/folders.ts` (new), `src/main/ipc/intake.ts`, `tests/main/intake/folders.test.ts` (new)
   - Depends on: P11.105
@@ -20443,8 +20446,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/main/intake`
   - Branch: `feat/enquiry-folders`
   - Commit: `feat(intake): say which folder is which enquiry's`
+  - Note: `3b6bcab`. `src/main/intake/folders.ts`, `src/main/ipc/intake.ts`, `tests/main/intake/folders.test.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.107 Open an enquiry’s files and its folder
+- [x] P11.107 Open an enquiry’s files and its folder — 5d811c1
   - Why: US-ENQ-05.
   - Files: `src/main/files/enquiry-files.ts` (new), `src/main/files/open.ts`, `tests/main/files/enquiry-files.test.ts` (new)
   - Depends on: P11.106
@@ -20452,8 +20456,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/main/files`
   - Branch: `feat/enquiry-folders`
   - Commit: `feat(files): open an enquiry's files and its folder`
+  - Note: `5d811c1`. `src/main/files/enquiry-files.ts`, `src/main/files/open.ts`, `tests/main/files/enquiry-files.test.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.108 List an enquiry’s files
+- [x] P11.108 List an enquiry’s files — 5983f6f
   - Why: `02_AppFlow.md` §11.27.
   - Files: `src/main/files/enquiry-files.ts`, `src/shared/contracts/files.ts`, `tests/main/files/enquiry-files.test.ts`
   - Depends on: P11.107
@@ -20461,8 +20466,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/main/files`
   - Branch: `feat/enquiry-folders`
   - Commit: `feat(files): list an enquiry's files`
+  - Note: `5983f6f`. `src/main/files/enquiry-files.ts`, `src/shared/contracts/files.ts`, `tests/main/files/enquiry-files.test.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.109 Serve an enquiry’s files
+- [x] P11.109 Serve an enquiry’s files — 8b41c49
   - Why: `02_AppFlow.md` §11.27.
   - Files: `src/main/ipc/files.ts`, `src/shared/contracts/files.ts`, `tests/main/access/enquiry-files.test.ts` (new)
   - Depends on: P11.108
@@ -20470,8 +20476,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/main/access tests/contract.test.ts`
   - Branch: `feat/enquiry-folders`
   - Commit: `feat(files): serve an enquiry's files`
+  - Note: `8b41c49`. `src/main/ipc/files.ts`, `src/shared/contracts/files.ts`, `tests/main/access/enquiry-files.test.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.110 Take files dropped on an enquiry
+- [x] P11.110 Take files dropped on an enquiry — 33b0f1f
   - Why: P11.61’s channel names a client.
   - Files: `src/main/ipc/files.ts`, `src/shared/contracts/files.ts`, `tests/main/access/enquiry-files.test.ts`
   - Depends on: P11.109
@@ -20479,8 +20486,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/main/access tests/contract.test.ts`
   - Branch: `feat/enquiry-folders`
   - Commit: `feat(files): take files dropped on an enquiry`
+  - Note: `33b0f1f`. `src/main/ipc/files.ts`, `src/shared/contracts/files.ts`, `tests/main/access/enquiry-files.test.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.111 Let files be dropped on an enquiry
+- [x] P11.111 Let files be dropped on an enquiry — fb39deb
   - Why: P11.61a’s bridge method names a client.
   - Files: `src/shared/ipc/bridge.ts`, `src/preload/index.ts`, `tests/preload/bridge.test.ts`
   - Depends on: P11.110
@@ -20488,8 +20496,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/preload tests/main/ipc`
   - Branch: `feat/enquiry-folders`
   - Commit: `feat(files): let files be dropped on an enquiry`
+  - Note: `fb39deb`. `src/preload/index.ts`, `src/shared/ipc/bridge.ts`, `tests/preload/bridge.test.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.112 Make an enquiry’s folder its client’s, or erase it
+- [x] P11.112 Make an enquiry’s folder its client’s, or erase it — 14e4b0e
   - Why: 08 §5.1, §6: converting moves its folder to the new client; a lost enquiry’s is erased. Erasing is the second exception to *the app deletes nothing from a folder* (08 §5.7).
   - Files: `src/main/files/hand-over.ts` (new), `src/shared/domain/aml.ts`, `tests/main/files/hand-over.test.ts` (new)
   - Depends on: P11.111
@@ -20497,8 +20506,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/main/files`
   - Branch: `feat/enquiry-folders`
   - Commit: `feat(files): make an enquiry's folder its client's, or erase it`
+  - Note: `14e4b0e`. `src/main/files/hand-over.ts`, `src/shared/domain/aml.ts`, `tests/main/files/hand-over.test.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.113 Let a putting back leave files out on purpose
+- [x] P11.113 Let a putting back leave files out on purpose — d8ad73d
   - Why: A backup takes everything under the client folders, enquiries’ included; what was erased since must not come back from an older one.
   - Files: `src/main/backup/client-folders.ts`, `src/shared/contracts/backup.ts`, `tests/main/backup/client-folders.test.ts`
   - Depends on: P11.112
@@ -20506,8 +20516,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/main/backup`
   - Branch: `feat/enquiry-folders`
   - Commit: `feat(backup): let a putting back leave files out on purpose`
+  - Note: `d8ad73d`. `src/main/backup/client-folders.ts`, `src/shared/contracts/backup.ts`, `tests/main/backup/client-folders.test.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.114 Leave an erased enquiry’s files out
+- [x] P11.114 Leave an erased enquiry’s files out — cc1d1ff
   - Why: The task before.
   - Files: `src/main/files/put-back.ts`, `src/main/files/for-backups.ts`, `tests/main/files/for-backups.test.ts`
   - Depends on: P11.113
@@ -20515,8 +20526,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/main/files`
   - Branch: `feat/enquiry-folders`
   - Commit: `feat(files): leave an erased enquiry's files out of a putting back`
+  - Note: `cc1d1ff`. `src/main/files/for-backups.ts`, `src/main/files/put-back.ts`, `tests/main/files/for-backups.test.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.115 Say what was left out, and why
+- [x] P11.115 Say what was left out, and why — 2c58d60
   - Why: The two tasks before.
   - Files: `src/renderer/src/components/system/backups/putBackWords.ts`, `tests/renderer/backup/put-back-words.test.tsx`
   - Depends on: P11.114
@@ -20524,6 +20536,7 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/renderer/backup`
   - Branch: `feat/enquiry-folders`
   - Commit: `feat(backup): say what a putting back left out, and why`
+  - Note: `2c58d60`. `src/renderer/src/components/system/backups/putBackWords.ts`, `tests/renderer/backup/put-back-words.test.tsx`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
 - [ ] P11.116 Let a client be added from an enquiry
   - Why: US-ENQ-06.

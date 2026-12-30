@@ -46,7 +46,7 @@ import type { AddFilesResult, AddedFile, AlreadyFiled, FileSkipped } from '@shar
 import { DOCUMENT_CATEGORIES, MAX_DOCUMENT_BYTES } from '@shared/domain/comms'
 import type { ClientFileSource } from '@shared/domain/files'
 import type { Actor } from '@shared/domain/roles'
-import { recordChange } from '../access/audit'
+import { recordChange, type ChangeRecord } from '../access/audit'
 import { assertClientAccess } from '../access/policy'
 import { hashFile } from '../backup/crypto'
 import type { Db } from '../db/connection'
@@ -55,12 +55,12 @@ import { invalid, UserFacingError } from '../ipc/errors'
 import { oneOf } from '../ipc/input'
 import { isInside, safeFileName, storeSealedFile, type DocumentDeps, type StoredForSealing } from '../records/comms/documents'
 import { fileIdOf } from './file-id'
-import { ensureFolderRow } from './folders'
+import { ensureFolderRow, type PlacedFolder } from './folders'
 import { fileIndex, type FileFacts } from './index-store'
 import { MOST_ELSEWHERE_NAMED, sameContentOf } from './listing'
 import { codeOf, REACH_LIMIT_MS, within } from './location'
 import { foldName, subFolderOf } from './names'
-import { folderOnDisk, freeName, isKept, placeNew, subFolderName, subFolderOnDisk, takenIn, type PlaceDeps } from './place'
+import { enquiryFolderOnDisk, folderOnDisk, freeName, isKept, placeNew, subFolderName, subFolderOnDisk, takenIn, type FolderOnDisk, type PlaceDeps, type SubFolderOnDisk } from './place'
 import { modifiedInstant } from './walk'
 
 /** Where a file goes when no sub-folder is asked for. */
@@ -151,6 +151,14 @@ function withAlreadyFiled(db: Db, actor: Actor, clientId: number, added: readonl
   return added.map(({ sha256, ...file }) => ({ ...file, already: alreadyFiled({ ...file, sha256 }) }))
 }
 
+/** Where files are copied to: a sub-folder of a folder on the disk, and what the audit log is to say of each. */
+interface CopyTarget {
+  place: FolderOnDisk<PlacedFolder>
+  sub: SubFolderOnDisk
+  /** The audit entry for one file, once it has its record. */
+  audit(file: { id: number; fileName: string; sizeBytes: number }): ChangeRecord
+}
+
 /**
  * Copies the files at `sources` into the client's folder and records each.
  * `source` says where they came from: `app` for files a person chose.
@@ -162,9 +170,51 @@ export async function addFiles(db: Db, actor: Actor, target: AddTarget, sources:
   assertClientAccess(db, actor, target.clientId)
   const wanted = target.subFolder === undefined || target.subFolder === null ? DEFAULT_SUB_FOLDER : subFolderName(target.subFolder)
   if (sources.length > MOST_FILES_ADDED) throw invalid(TOO_MANY_FILES)
-  const limitMs = deps.limitMs ?? REACH_LIMIT_MS
   const place = await folderOnDisk(db, target.clientId, deps)
   const sub = await subFolderOnDisk(place.dir, wanted, deps)
+  const audit: CopyTarget['audit'] = ({ id, fileName, sizeBytes }) => ({
+    action: 'files.add', entity: 'client_file', entityId: id, clientId: target.clientId, summary: `Added the file ${fileName} to ${sub.name}`, after: { fileName, subFolder: sub.name, sizeBytes, source }
+  })
+  const { added, skipped } = await copyIn(db, actor, { place, sub, audit }, sources, source, deps, now)
+  return { added: withAlreadyFiled(db, actor, target.clientId, added), skipped, cancelled: false }
+}
+
+/**
+ * Copies the files at `sources` into an enquiry's folder (block 11C) and
+ * records each, under the same rules as a client's: the caller has settled
+ * that this person may, and that the enquiry is open. The folder is made when
+ * it isn't there. The audit log is told that a file was added, and not its
+ * name, which is the enquirer's (docs/04_TRD.md §9.20).
+ */
+export async function addEnquiryFiles(
+  db: Db,
+  actor: Actor,
+  target: { folderId: number; subFolder?: unknown },
+  sources: readonly string[],
+  source: ClientFileSource,
+  deps: AddDeps,
+  now: Date
+): Promise<{ added: Array<Omit<Added, 'sha256'>>; skipped: FileSkipped[] }> {
+  const wanted = target.subFolder === undefined || target.subFolder === null ? DEFAULT_SUB_FOLDER : subFolderName(target.subFolder)
+  if (sources.length > MOST_FILES_ADDED) throw invalid(TOO_MANY_FILES)
+  const place = await enquiryFolderOnDisk(db, target.folderId, deps, now)
+  const sub = await subFolderOnDisk(place.dir, wanted, deps)
+  const audit: CopyTarget['audit'] = ({ id, sizeBytes }) => ({ action: 'files.add', entity: 'client_file', entityId: id, summary: 'Added a file to an enquiry’s folder', after: { sizeBytes, source } })
+  const { added, skipped } = await copyIn(db, actor, { place, sub, audit }, sources, source, deps, now)
+  return { added: added.map(({ sha256: _sha256, ...file }) => file), skipped }
+}
+
+/** Copies each file into the sub-folder and records it, or says why it was skipped. */
+async function copyIn(
+  db: Db,
+  actor: Actor,
+  { place, sub, audit }: CopyTarget,
+  sources: readonly string[],
+  source: ClientFileSource,
+  deps: AddDeps,
+  now: Date
+): Promise<{ added: Added[]; skipped: FileSkipped[] }> {
+  const limitMs = deps.limitMs ?? REACH_LIMIT_MS
   const copy = deps.copyFile ?? ((from: string, to: string): Promise<void> => copyFile(from, to, constants.COPYFILE_EXCL))
   const hash = deps.hashFile ?? hashFile
   const dataRoot = await within(limitMs, () => realpath(deps.dataRoot)).catch(() => resolve(deps.dataRoot))
@@ -226,8 +276,7 @@ export async function addFiles(db: Db, actor: Actor, target: AddTarget, sources:
       recording = true
       id = db.transaction(() => {
         const newId = index.insertAdded({ folderId: place.folder.id, relPath: `${sub.name}/${fileName}` }, facts, sha256, source, now)
-        const after = { fileName, subFolder: sub.name, sizeBytes: facts.size, source }
-        recordChange(db, actor, { action: 'files.add', entity: 'client_file', entityId: newId, clientId: target.clientId, summary: `Added the file ${fileName} to ${sub.name}`, after }, now)
+        recordChange(db, actor, audit({ id: newId, fileName, sizeBytes: facts.size }), now)
         return newId
       })()
     }
@@ -246,8 +295,7 @@ export async function addFiles(db: Db, actor: Actor, target: AddTarget, sources:
     taken.add(foldName(fileName))
     added.push({ id, fileName, subFolder: sub.name, sizeBytes: facts.size, sha256 })
   }
-
-  return { added: withAlreadyFiled(db, actor, target.clientId, added), skipped, cancelled: false }
+  return { added, skipped }
 }
 
 /** What adding a file sealed needs of this PC: the documents store's own folder and the app's data folder. No place has to be ready. */

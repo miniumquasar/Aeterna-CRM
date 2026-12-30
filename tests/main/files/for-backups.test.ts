@@ -86,7 +86,7 @@ describe('clientFoldersForBackup()', () => {
   it('lists every file a scan would index, whoever’s folder it is in, and never the marker', async () => {
     const source = await ready()
     const deepest = `${FOLDER}/${Array.from({ length: MAX_DEPTH }, (_unused, n) => `Level ${n + 1}`).join('/')}`
-    const listed = [`${deepest}/Found.pdf`, `${FOLDER}/Tax/Return 2026.pdf`, 'Loose letter.pdf', 'No client/Note.txt']
+    const listed = [`${deepest}/Found.pdf`, `Enquiries/${deepest}/Found.pdf`, `${FOLDER}/Tax/Return 2026.pdf`, 'Loose letter.pdf', 'No client/Note.txt']
     put(...listed, `${FOLDER}/~$Return 2026.docx`, `${FOLDER}/.hidden/Note.txt`, `${FOLDER}/Half.pdf.partial`)
     const found = await source.list()
     expect(found?.files.map((file) => file.rel).sort()).toEqual([...listed].sort())
@@ -110,7 +110,7 @@ describe('clientFoldersForBackup()', () => {
       }
     })
     put(`${FOLDER}/General/Letter.pdf`, `${FOLDER}/${shut}/Return.pdf`, `${FOLDER}/Odd\\name.pdf`)
-    put(`${FOLDER}/${Array.from({ length: MAX_DEPTH + 1 }, (_unused, n) => `Level ${n + 1}`).join('/')}/Left out.pdf`)
+    put(`${FOLDER}/${Array.from({ length: MAX_DEPTH + 2 }, (_unused, n) => `Level ${n + 1}`).join('/')}/Left out.pdf`)
     const found = await source.list()
     expect(found?.files.map((file) => file.rel)).toEqual([`${FOLDER}/General/Letter.pdf`])
     expect(found?.unread).toBe(3)
@@ -178,6 +178,23 @@ describe('clientFoldersForBackup()', () => {
     expect(await back('CL0041 Alder & Finch Ltd/General/Letter.pdf', 'a'.repeat(64))).toBe('put')
     expect(await back('Passport.pdf')).toBe('put')
     expect((await source.list())?.files.map((found) => found.rel).sort()).toEqual(['CL0041 Alder & Finch Ltd/General/Letter.pdf', 'CL0042 Birchwood Dental LLP/General/Passport.pdf', 'Passport.pdf'])
+  })
+
+  it('leaves out the files of an enquiry that was erased since, or is a client now, and puts back those of one that is still one', async () => {
+    const { db } = practice()
+    const pcFolder = scratch()
+    await chosen(db, pcFolder)
+    db.prepare("INSERT INTO file_folders (kind, folder_name) VALUES ('enquiry', 'Harbour Test Ltd')").run()
+    const source = await clientFoldersForBackup(db, { pcFolder })
+    if (source.state !== 'ready') throw new Error(source.state)
+    const putBack = source.puttingBack()
+    const back = (rel: string): Promise<string> => putBack({ rel, size: 8, sha256: 'b'.repeat(64), modifiedAt: null }, async (path) => (writeFileSync(path, 'made up'), 'written'))
+    expect(await back('enquiries/HARBOUR test ltd/Incoming/P60.pdf')).toBe('put')
+    expect(await back('Enquiries/Quay Test LLP/Incoming/Passport.pdf')).toBe('left_out')
+    // What a person put straight under Enquiries, and a client's folder of that name, are no enquiry's.
+    expect(await back('Enquiries/Notes.txt')).toBe('put')
+    expect(await back('CL0042 Birchwood Dental LLP/Quay Test LLP/Letter.pdf')).toBe('put')
+    expect((await source.list())?.files.map((found) => found.rel)).not.toContain('Enquiries/Quay Test LLP/Incoming/Passport.pdf')
   })
 
   it('takes a place that became another practice’s for one that has gone', async () => {

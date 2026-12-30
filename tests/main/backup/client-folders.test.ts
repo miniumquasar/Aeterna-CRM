@@ -542,15 +542,15 @@ describe('a backup’s client-folder files, tested and put back', () => {
   })
 
   it('count each thing that can become of a file, and one the disk refuses, and carry on', async () => {
-    const files = Object.fromEntries(Array.from({ length: 6 }, (_unused, n) => [`CL0001/${n}.txt`, String(n)]))
+    const files = Object.fromEntries(Array.from({ length: 8 }, (_unused, n) => [`CL0001/${n}.txt`, String(n)]))
     const { store, index, place } = await lost(files)
-    const outcomes: Array<PutBackOutcome | Error> = ['put', 'numbered', 'already', 'refused', Object.assign(new Error('made up'), { code: 'EACCES' }), 'put']
+    const outcomes: Array<PutBackOutcome | Error> = ['put', 'numbered', 'already', 'left_out', 'left_out', 'refused', Object.assign(new Error('made up'), { code: 'EACCES' }), 'put']
     const puttingBack = () => async () => {
       const next = outcomes.shift()!
       if (next instanceof Error) throw next
       return next
     }
-    expect(await restoreClientFolders(keys, store, index.folders, await readyAt(place, { puttingBack }))).toEqual({ ...none, expected: 6, putBack: 3, numbered: 1, alreadyThere: 1, refused: 2 })
+    expect(await restoreClientFolders(keys, store, index.folders, await readyAt(place, { puttingBack }))).toEqual({ ...none, expected: 8, putBack: 3, numbered: 1, alreadyThere: 1, leftOut: 2, refused: 2 })
   })
 
   it.each([

@@ -212,6 +212,8 @@ export interface ClientFoldersPutBack {
   damaged: number
   /** Not taken by the place: a name it can't have, or a file or a link in the way. */
   refused: number
+  /** Left out on purpose, when any were: files of an enquiry that has since been erased, or is a client now (block 11C). */
+  leftOut?: number
   /** Why it stopped before the end: the place went, or its drive is full. */
   stopped: 'gone' | 'full' | null
 }

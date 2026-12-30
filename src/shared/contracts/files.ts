@@ -449,6 +449,26 @@ export interface OpenFileResult {
   shownInFolder: boolean
 }
 
+/** A file in an enquiry's folder (block 11C): what a client's file is, less what comes with the client (tags, a note, sealing, which other files hold the same). */
+export type EnquiryFile = Omit<ClientFile, 'note' | 'tags' | 'documentId' | 'sameContent'>
+
+/** An enquiry's files, by where they lie and by name. */
+export interface EnquiryFiles {
+  /** Where the client-folders place stands on this PC: the files are listed whatever it is, and reached only when it is `ready`. */
+  location: FileLocationState
+  /** The folder's own name under `Enquiries`; null when the enquiry has none (it is a client now). */
+  folderName: string | null
+  files: EnquiryFile[]
+}
+
+/** What adding files to an enquiry's folder came to. */
+export interface EnquiryFilesAdded {
+  added: Array<Omit<AddedFile, 'already'>>
+  skipped: FileSkipped[]
+  /** True when the person closed the file dialog without choosing. */
+  cancelled: boolean
+}
+
 export interface FilesContract {
   /** Where the client-folders place stands on this PC. Answers `off` while client folders are switched off. */
   'fileLocation.get': ChannelSpec<void, FileLocation>
@@ -625,6 +645,20 @@ export interface FilesContract {
    * why, and is still sealed.
    */
   'files.unseal': ChannelSpec<{ ids: number[]; subFolder: string; confirmIdentity?: boolean | null }, UnsealFilesResult>
+
+  // The files in an enquiry's folder (block 11C): for whoever may work on the enquiry, and `unavailable` while either switch is off.
+  'enquiryFiles.list': ChannelSpec<{ enquiryId: number }, EnquiryFiles>
+  /** Copies files chosen in the dialog the main process shows into the folder's General, or the sub-folder named. */
+  'enquiryFiles.add': ChannelSpec<{ enquiryId: number; subFolder?: string | null }, EnquiryFilesAdded>
+  /** Files what the clipboard holds: one file, or a picture. */
+  'enquiryFiles.paste': ChannelSpec<{ enquiryId: number; subFolder?: string | null }, EnquiryFilesAdded>
+  /** Files dropped on the enquiry's screen. The bridge alone sends it, with the paths it read from the files (BRIDGE_ONLY, src/shared/ipc/bridge.ts). */
+  'enquiryFiles.addDropped': ChannelSpec<{ enquiryId: number; subFolder?: string | null; paths: string[] }, EnquiryFilesAdded>
+  /** Opens a file in its own program, or shows it in its folder when its type is not one the app opens. */
+  'enquiryFiles.open': ChannelSpec<{ id: number }, OpenFileResult>
+  'enquiryFiles.show': ChannelSpec<{ id: number }, void>
+  /** Opens the enquiry's folder in File Explorer or Finder, made first if it isn't there. */
+  'enquiryFiles.openFolder': ChannelSpec<{ enquiryId: number }, void>
 }
 
 export const filesChannels = {
@@ -650,5 +684,12 @@ export const filesChannels = {
   'files.tag': { kind: 'write' },
   'files.forget': { kind: 'write' },
   'files.seal': { kind: 'write' },
-  'files.unseal': { kind: 'write' }
+  'files.unseal': { kind: 'write' },
+  'enquiryFiles.list': { kind: 'read' },
+  'enquiryFiles.add': { kind: 'write' },
+  'enquiryFiles.paste': { kind: 'write' },
+  'enquiryFiles.addDropped': { kind: 'write' },
+  'enquiryFiles.open': { kind: 'read' },
+  'enquiryFiles.show': { kind: 'read' },
+  'enquiryFiles.openFolder': { kind: 'read' }
 } as const satisfies ChannelTable<FilesContract>

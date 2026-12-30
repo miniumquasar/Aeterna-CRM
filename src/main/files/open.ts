@@ -99,19 +99,23 @@ async function isMacAlias(path: string, limitMs: number): Promise<boolean> {
   }
 }
 
-/** Opens a file in its own program where it is, or shows it in its folder when its type is not one the app opens. */
-export async function openFile(db: Db, actor: Actor, req: unknown, deps: OpenDeps): Promise<OpenFileResult> {
-  const file = fileFor(db, actor, requiredId(record(req).id, 'id', 'The file'))
-  if (file.state === 'sealed') return openDocument(db, actor, { id: file.document_id }, deps.documents())
-  const place = await deps.place()
-  const path = await pathOf(db, file, place)
-  if (!opensDirectly(file.file_name) || (await isMacAlias(path, place.limitMs ?? REACH_LIMIT_MS))) {
+/** Opens the file at a path in its own program, or shows it in its folder when its type is not one the app opens. */
+export async function openAt(path: string, fileName: string, deps: Pick<OpenDeps, 'platform'> & Pick<PlaceDeps, 'limitMs'>): Promise<OpenFileResult> {
+  if (!opensDirectly(fileName) || (await isMacAlias(path, deps.limitMs ?? REACH_LIMIT_MS))) {
     await deps.platform.showInFolder(path)
     return { shownInFolder: true }
   }
   // The system's own words for why not can hold the path, so they are not passed on.
-  if (await deps.platform.openPath(path)) throw new UserFacingError('unavailable', `${file.file_name} couldn’t be opened in its own program. Show it in its folder and open it from there.`)
+  if (await deps.platform.openPath(path)) throw new UserFacingError('unavailable', `${fileName} couldn’t be opened in its own program. Show it in its folder and open it from there.`)
   return { shownInFolder: false }
+}
+
+/** Opens a file where it is, as openAt() does; a sealed one from the encrypted store. */
+export async function openFile(db: Db, actor: Actor, req: unknown, deps: OpenDeps): Promise<OpenFileResult> {
+  const file = fileFor(db, actor, requiredId(record(req).id, 'id', 'The file'))
+  if (file.state === 'sealed') return openDocument(db, actor, { id: file.document_id }, deps.documents())
+  const place = await deps.place()
+  return openAt(await pathOf(db, file, place), file.file_name, { platform: deps.platform, limitMs: place.limitMs })
 }
 
 /** Shows a file selected in its folder, in File Explorer or Finder. */

@@ -19,7 +19,7 @@ const STOPPED: Record<NonNullable<ClientFoldersPutBack['stopped']>, string> = {
   gone: 'The client folders can’t be reached any more. Check the drive or the network, then put them back again: the files already there are left as they are.'
 }
 
-export function putBackWords({ expected, putBack, numbered, alreadyThere, notInFolder, damaged, refused, stopped }: ClientFoldersPutBack): PutBackWords {
+export function putBackWords({ expected, putBack, numbered, alreadyThere, notInFolder, damaged, refused, leftOut = 0, stopped }: ClientFoldersPutBack): PutBackWords {
   const lost = notInFolder + damaged + refused
   const sentences = [
     putBack === 0 ? (alreadyThere > 0 ? `${plural(alreadyThere, 'file')} already there.` : 'No file was put back.') : `${plural(putBack, 'file')} put back${alreadyThere > 0 ? `, and ${alreadyThere.toLocaleString('en-GB')} already there` : ''}.`,
@@ -27,7 +27,8 @@ export function putBackWords({ expected, putBack, numbered, alreadyThere, notInF
     ...(notInFolder > 0 ? [`${plural(notInFolder, 'file')} ${isOrAre(notInFolder)} missing from the documents folder beside the backup.`] : []),
     ...(damaged > 0 ? [`${plural(damaged, 'file')} ${isOrAre(damaged)} damaged in the backup.`] : []),
     ...(refused > 0 ? [`${plural(refused, 'file')} couldn’t be saved there: the name can’t be used, or something is in the way.`] : []),
-    ...(stopped ? [`${plural(expected - putBack - alreadyThere - lost, 'file')} not reached. ${STOPPED[stopped]}`] : [])
+    ...(leftOut > 0 ? [`${plural(leftOut, 'file')} ${isOrAre(leftOut)} left out, because the enquiry ${leftOut === 1 ? 'it was' : 'they were'} for has been erased or is a client now.`] : []),
+    ...(stopped ? [`${plural(expected - putBack - alreadyThere - leftOut - lost, 'file')} not reached. ${STOPPED[stopped]}`] : [])
   ]
   const description = sentences.join(' ')
   if (stopped) return { tone: 'error', title: 'The client folders weren’t all put back', description }
