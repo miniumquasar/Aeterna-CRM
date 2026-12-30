@@ -5,15 +5,17 @@
  * converted to a client or lost and erased. Owned by the intake domain, which
  * block 11G's onboarding will extend.
  *
- * Every channel here answers `unavailable` while the `enquiries` switch is off
+ * A member of staff reaches the enquiries they own; managers and partners
+ * reach all of them (src/main/intake/access.ts). Every channel here answers
+ * `unavailable` while the `enquiries` switch is off
  * (src/shared/files-and-messages.ts). The channels arrive task by task
- * (docs/06_Plan.md, block 11C); this file starts with none.
+ * (docs/06_Plan.md, block 11C).
  */
 import type { ClientType } from '../domain/clients'
 import type { CommDirection } from '../domain/comms'
 import type { CivilDate } from '../domain/dates'
 import type { EnquiryEntryKind, EnquirySource, EnquiryStatus, LoggedEntryKind, LostReason, OpenEnquiryStatus } from '../domain/intake'
-import type { ChannelTable } from '../ipc/spec'
+import type { ChannelSpec, ChannelTable } from '../ipc/spec'
 import type { PersonRef } from './clients'
 
 /** What a person writes about an enquiry. A part left out keeps what it had; null empties it. */
@@ -207,7 +209,19 @@ export interface LogEnquiryEntryInput {
   values: EnquiryEntryInput
 }
 
-/** The intake domain's channels: none yet. */
-export type IntakeContract = Record<never, never>
+export interface IntakeContract {
+  /** One page of the enquiries this person may see that match what is asked, with how many there are of each status. */
+  'enquiries.list': ChannelSpec<EnquiryListQuery, EnquiryPage>
+  'enquiries.get': ChannelSpec<{ id: number }, Enquiry>
+  /** The clients and open enquiries that may be the one being typed; `id` is the enquiry being changed. */
+  'enquiries.duplicates': ChannelSpec<{ id?: number | null; values: EnquiryInput }, EnquiryDuplicates>
+  /** An enquiry's whole timeline, the newest first. */
+  'enquiries.timeline': ChannelSpec<{ id: number }, EnquiryEntry[]>
+}
 
-export const intakeChannels = {} as const satisfies ChannelTable<IntakeContract>
+export const intakeChannels = {
+  'enquiries.list': { kind: 'read' },
+  'enquiries.get': { kind: 'read' },
+  'enquiries.duplicates': { kind: 'read' },
+  'enquiries.timeline': { kind: 'read' }
+} as const satisfies ChannelTable<IntakeContract>
