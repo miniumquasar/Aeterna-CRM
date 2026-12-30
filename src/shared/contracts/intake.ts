@@ -67,6 +67,83 @@ export interface Enquiry {
   updatedAt: string
 }
 
+/** What the Enquiries list can be ordered by. */
+export const ENQUIRY_SORT_KEYS = ['name', 'status', 'source', 'owner', 'updated'] as const
+export type EnquirySortKey = (typeof ENQUIRY_SORT_KEYS)[number]
+
+export interface EnquirySort {
+  by: EnquirySortKey
+  dir: 'asc' | 'desc'
+}
+
+/** How many enquiries one page of the list holds. */
+export const ENQUIRY_PAGE_SIZE = 50
+
+/** What the Enquiries list asks for. Every part is optional, and all of them hold together. */
+export interface EnquiryListQuery {
+  /** `open` (new, contacted, proposal sent) where none is given; one status; or `all`. */
+  status?: EnquiryStatus | 'open' | 'all' | null
+  source?: EnquirySource | null
+  /** One person's, or `none` for those that are nobody's yet. */
+  owner?: number | 'none' | null
+  /** Words that must all be in the name, the contact, the address, the numbers or what they want. */
+  text?: string | null
+  /** By when anything last happened, the newest first, where none is given. */
+  sort?: EnquirySort | null
+  /** From 1. Asked for a page past the last, the last is answered. */
+  page?: number | null
+}
+
+/** An enquiry as a list shows it. */
+export interface EnquiryListItem {
+  id: number
+  name: string
+  contactName: string | null
+  type: ClientType | null
+  source: EnquirySource
+  wants: string | null
+  status: EnquiryStatus
+  owner: PersonRef | null
+  /** The day a lost one is erased. */
+  eraseOn: CivilDate | null
+  updatedAt: string
+}
+
+export interface EnquiryPage {
+  rows: EnquiryListItem[]
+  /** How many match, among those the person may see. */
+  total: number
+  page: number
+  pageSize: number
+  pages: number
+  /** The order that was used. */
+  sort: EnquirySort
+  /** How many there are of each status among those the person may see, whatever was asked. */
+  counts: Record<EnquiryStatus, number>
+}
+
+/** What a likely duplicate has in common with what was typed. */
+export type EnquiryMatchReason = 'companyNumber' | 'email' | 'phone' | 'name'
+
+/** A client or an open enquiry that may be the same person or business. */
+export interface EnquiryMatch {
+  kind: 'client' | 'enquiry'
+  id: number
+  name: string
+  /** A client's code. */
+  code: string | null
+  by: EnquiryMatchReason[]
+}
+
+/** What an enquiry may duplicate. It informs and never refuses. */
+export interface EnquiryDuplicates {
+  matches: EnquiryMatch[]
+  /** How many more this person may see than `matches` names. */
+  more: number
+  /** How many there are that this person may not see: a count, and nothing else about them. */
+  hidden: number
+}
+
 /** The intake domain's channels: none yet. */
 export type IntakeContract = Record<never, never>
 
