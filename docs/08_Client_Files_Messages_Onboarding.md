@@ -282,6 +282,12 @@ No plan task for this stage is filed until a trial on a test number, on Windows 
 
 The result is written up and the stage is planned from it. If the first answer is no, the stage stops for the owner's decision, because the shipped-dependency audit takes no exceptions.
 
+**The trial's program (30 Dec 2026).** A small Windows program, "AETERNA WhatsApp trial", takes the owner through the five questions with a spare number and saves a report of counts, sizes and times: no name, number, message or file name. It is apart from the app: its own data folder, its own packages, and nothing of it in this repository. The hidden browser is the PC's own Edge or Chrome, driven through a pipe from a helper process, so no port is opened on the PC. Tried on Linux against a stand-in page, not WhatsApp, it linked, read messages and files, sent, came back after a restart without a new code, found what came in while it was closed, and unlinked. What that showed already:
+
+- whatsapp-web.js 1.34.8 runs on puppeteer-core 26.3.0 (put in place of its own 24.38.0 by an override) in a helper process of Electron 42.11.18, on Chrome 159, with one repair: the driver's version 26 has no `isConnected()`, and without it the library neither closes its browser nor unlinks. The helper gives the browser that function back.
+- Its three optional packages (`archiver`, `fs-extra`, `unzipper`) serve only its remote session store, which isn't used. Left out, the audit of what ships finds nothing; put in, it finds seven (`archiver`'s `minimatch` and the old `unzipper` among them). The block's first task keeps them out.
+- WhatsApp hides some senders' numbers behind an id of its own (`@lid`). The library can ask for the number, and the trial counts how often it gets one: matching a sender to a client depends on it.
+
 ## 9. Onboarding (stage 6, block 11G)
 
 **Today.** Onboarding gaps lists what a client's record is missing, by rules for each client type and service (`src/main/records/compliance/onboarding.ts`). The app also has AML checks, agent authorisations and an engagement-letter template. Nothing holds a client in Onboarding.
