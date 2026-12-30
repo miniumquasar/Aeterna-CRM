@@ -141,6 +141,19 @@ export interface FiledToEnquiry {
   keptInstead: Array<{ name: string; reason: string }>
 }
 
+/** A file kept encrypted with an enquiry. */
+export interface KeptFile {
+  id: number
+  fileName: string
+  sizeBytes: number
+  /** What it is stored under once the enquiry is a client. */
+  category: DocumentCategory
+  /** When its message was sent, an instant. */
+  sentAt: string
+  /** Whether a read-only copy opens in its own program. */
+  opens: boolean
+}
+
 /** What adding one came to. */
 export interface MessageAdded {
   id: number
