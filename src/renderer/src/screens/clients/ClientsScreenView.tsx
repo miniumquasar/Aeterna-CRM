@@ -29,14 +29,14 @@ export interface ClientsScreenViewProps extends ClientsScreenState {
   /** Quick add and Paste a list, while one is open; the container fills it. */
   dialogs?: ReactNode
   /**
-   * With the Files list beside the client list (the `clientFolders` switch,
-   * 02_AppFlow §11.4): `strip` draws the screen's tabs under the title, round
-   * the panel it is given, and everything below the title is the Clients
-   * tab's panel. `files` is the Files tab's own content while that tab is
-   * the one shown, and is drawn in the panel instead. Without it, the screen
-   * is as it always was.
+   * With another list beside the client list (Enquiries with the `enquiries`
+   * switch, Files with `clientFolders`; 02_AppFlow §11.4): `strip` draws the
+   * screen's tabs under the title, round the panel it is given, and
+   * everything below the title is the Clients tab's panel. `other` is the
+   * other tab's own content while that tab is the one shown, and is drawn in
+   * the panel instead. Without it, the screen is as it always was.
    */
-  tabs?: { strip: (panel: ReactNode) => ReactNode; files: ReactNode | null }
+  tabs?: { strip: (panel: ReactNode) => ReactNode; other: ReactNode | null }
 }
 
 export function ClientsScreenView({ searchBox, tableArea, dialogs, tabs, ...s }: ClientsScreenViewProps): JSX.Element {
@@ -172,7 +172,7 @@ export function ClientsScreenView({ searchBox, tableArea, dialogs, tabs, ...s }:
       <>
         {title()}
         {tabs.strip(
-          tabs.files ?? (
+          tabs.other ?? (
             <>
               {controls && <div className="mb-[var(--gap-section)]">{controls}</div>}
               {content}
