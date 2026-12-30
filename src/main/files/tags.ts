@@ -29,7 +29,9 @@
  * (`files.tag.save`), a tag removed (`files.tag.remove`), and tags put on or
  * taken off files (`files.tags.set`), once for each client whose files
  * changed, so that each client's history shows its own. A request that
- * changes nothing writes nothing.
+ * changes nothing writes nothing. The one tag the app puts on by itself says
+ * how a file came (tagBySource()): the entry for the file's own adding says so
+ * too, and is its entry.
  */
 import type { FileTag, FileTagRemoved, FileTagSummary } from '@shared/contracts/files'
 import { FILE_TAG_COLOURS, isTaxYearLabel, type FileTagColour, type FileTagKind } from '@shared/domain/files'
@@ -318,6 +320,24 @@ export function removeTag(db: Db, actor: Actor, req: unknown, now: Date = new Da
 }
 
 // ── Tags on files ───────────────────────────────────────────────────────────
+
+/**
+ * Puts on a client's file, or on every file of a folder that has just become
+ * a client's, the ready-made tag for how it came: Source / Email, or Source /
+ * WhatsApp. A file that came another way takes none. Run inside the change
+ * that records the file or gives the folder to the client.
+ */
+export function tagBySource(db: Db, files: { id: number } | { folderId: number }, now: Date): void {
+  const [which, value] = 'id' in files ? ['f.id', files.id] : ['f.folder_id', files.folderId]
+  db.prepare(
+    `INSERT INTO client_file_tags (file_id, tag_id, created_at, created_by)
+     SELECT f.id, t.id, ?, f.added_by
+       FROM client_files f
+       JOIN file_tags t ON t.kind = 'source' AND t.parent_id IS NOT NULL AND t.name = CASE f.source WHEN 'email' THEN 'Email' WHEN 'whatsapp' THEN 'WhatsApp' END
+      WHERE ${which} = ?
+     ON CONFLICT DO NOTHING`
+  ).run(nowIso(now), value)
+}
 
 /** What a change of tags did: how many files it was asked of, and how many tags were put on and taken off (a tag already there, or not there, counts for nothing). */
 export interface TagsSet {

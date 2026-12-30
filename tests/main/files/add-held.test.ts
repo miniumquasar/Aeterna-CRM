@@ -60,6 +60,9 @@ afterEach(() => {
 
 const incoming = (): string[] => readdirSync(join(place, ALDER, 'Incoming')).sort()
 const files = (): Array<Record<string, unknown>> => db.prepare('SELECT id, rel_path, file_name, state, source, sha256 FROM client_files ORDER BY id').all() as Array<Record<string, unknown>>
+/** Each file that carries a tag, with the tag's whole name. */
+const tagged = (): unknown[] =>
+  db.prepare("SELECT l.file_id, p.name || ' / ' || t.name AS tag, l.created_by FROM client_file_tags l JOIN file_tags t ON t.id = l.tag_id JOIN file_tags p ON p.id = t.parent_id ORDER BY l.file_id").all()
 const logged = (): unknown[] => db.prepare("SELECT action, summary, client_id FROM audit_log WHERE entity IN ('client_file', 'document') ORDER BY id").all()
 
 describe('a held file written into a folder', () => {
@@ -77,9 +80,17 @@ describe('a held file written into a folder', () => {
     expect(incoming()).toEqual(['2026-12-30 Ann Lee - passport (2).jpg', '2026-12-30 Ann Lee - passport.jpg'])
     expect(readFileSync(join(place, ALDER, 'Incoming', '2026-12-30 Ann Lee - passport.jpg'), 'utf8')).toBe(CONTENT)
     expect(files()).toEqual([expect.objectContaining({ id: one.numbers[0], source: 'email', sha256: SHA, state: 'present' }), expect.objectContaining({ id: two.numbers[0], source: 'email' })])
+    // Each has the tag for how it came, put on by whoever filed it.
+    expect(tagged()).toEqual([one, two].map(({ numbers: [id] }) => ({ file_id: id, tag: 'Source / Email', created_by: manager.id })))
     // Marked under its working name, before it had its own, so there is no moment without the mark.
     expect(marked).toHaveLength(2)
     for (const path of marked) expect(path).toMatch(/\.partial$/)
+  })
+
+  it('takes the tag of the way it came, and none when it came no such way', async () => {
+    await addFiles(db, manager, { clientId: alder, subFolder: 'Incoming' }, [toWrite()], 'whatsapp', deps(), NOW)
+    await addFiles(db, manager, { clientId: alder, subFolder: 'Incoming' }, [toWrite()], 'app', deps(), NOW)
+    expect(tagged()).toEqual([expect.objectContaining({ tag: 'Source / WhatsApp' })])
   })
 
   it('makes a name it was sent with safe', async () => {
@@ -124,6 +135,7 @@ describe('a held file made a sealed one', () => {
     await decryptFile(documentKeys(TEST_DB_KEY), 'stored', inPlace, async (part) => void (plain += part.toString()))
     expect(plain).toBe(CONTENT)
     expect(files()).toEqual([expect.objectContaining({ id, file_name: 'passport.jpg', state: 'sealed', source: 'email', sha256: SHA })])
+    expect(tagged()).toEqual([{ file_id: id, tag: 'Source / Email', created_by: manager.id }])
     expect(db.prepare('SELECT client_id, file_name, category, size_bytes, added_by FROM documents').all()).toEqual([{ client_id: alder, file_name: 'passport.jpg', category: 'identity', size_bytes: Buffer.byteLength(CONTENT), added_by: manager.id }])
     expect(logged()).toEqual([
       { action: 'documents.add', summary: 'Stored the document “passport.jpg” for Alder Joinery Ltd', client_id: alder },

@@ -67,6 +67,7 @@ import { MOST_ELSEWHERE_NAMED, sameContentOf } from './listing'
 import { codeOf, REACH_LIMIT_MS, within } from './location'
 import { foldName, subFolderOf } from './names'
 import { enquiryFolderOnDisk, folderOnDisk, freeName, isKept, placeNew, subFolderName, subFolderOnDisk, takenIn, type FolderOnDisk, type PlaceDeps, type SubFolderOnDisk } from './place'
+import { tagBySource } from './tags'
 import { modifiedInstant } from './walk'
 
 /** Where a file goes when no sub-folder is asked for. */
@@ -174,6 +175,8 @@ interface CopyTarget {
   sub: SubFolderOnDisk
   /** The audit entry for one file, once it has its record. */
   audit(file: { id: number; fileName: string; sizeBytes: number }): ChangeRecord
+  /** What else is written with a file's record: a client's file takes the tag for how it came. An enquiry's takes it when it is a client's (hand-over.ts). */
+  also?(id: number): void
 }
 
 /**
@@ -192,7 +195,7 @@ export async function addFiles(db: Db, actor: Actor, target: AddTarget, sources:
   const audit: CopyTarget['audit'] = ({ id, fileName, sizeBytes }) => ({
     action: 'files.add', entity: 'client_file', entityId: id, clientId: target.clientId, summary: `Added the file ${fileName} to ${sub.name}`, after: { fileName, subFolder: sub.name, sizeBytes, source }
   })
-  const { added, skipped } = await copyIn(db, actor, { place, sub, audit }, sources, source, deps, now)
+  const { added, skipped } = await copyIn(db, actor, { place, sub, audit, also: (id) => tagBySource(db, { id }, now) }, sources, source, deps, now)
   return { added: withAlreadyFiled(db, actor, target.clientId, added), skipped, cancelled: false }
 }
 
@@ -225,7 +228,7 @@ export async function addEnquiryFiles(
 async function copyIn(
   db: Db,
   actor: Actor,
-  { place, sub, audit }: CopyTarget,
+  { place, sub, audit, also }: CopyTarget,
   sources: ReadonlyArray<string | FileToWrite>,
   source: ClientFileSource,
   deps: AddDeps,
@@ -296,6 +299,7 @@ async function copyIn(
       id = db.transaction(() => {
         const newId = index.insertAdded({ folderId: place.folder.id, relPath: `${sub.name}/${fileName}` }, facts, sha256, source, now)
         recordChange(db, actor, audit({ id: newId, fileName, sizeBytes: facts.size }), now)
+        also?.(newId)
         held?.recorded(newId)
         return newId
       })()
@@ -411,5 +415,6 @@ export function recordSealedCopy(db: Db, actor: Actor, target: { clientId: numbe
   const id = fileIndex(db, actor.id).insertSealed(folder.id, sealed, source, now)
   const after = { fileName: stored.fileName, sealedAs: target.category, sizeBytes: stored.sizeBytes, source }
   recordChange(db, actor, { action: 'files.add', entity: 'client_file', entityId: id, clientId: target.clientId, summary: `Added the file ${stored.fileName} to the encrypted store`, after }, now)
+  tagBySource(db, { id }, now)
   return id
 }
