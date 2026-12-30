@@ -9,12 +9,22 @@
  */
 import type { Actor } from '@shared/domain/roles'
 import { dataPaths } from '../app/paths'
-import { requireEnquiries } from '../files/switch'
+import type { Db } from '../db/connection'
+import { locationState } from '../files/location'
+import { filesSwitches, requireEnquiries } from '../files/switch'
+import { enquiryFor } from '../intake/access'
+import { giveFolder } from '../intake/folders'
 import { blockSender, dismissMessage } from '../messages/dismiss'
+import { fileToClient } from '../messages/file-to-client'
+import { fileToEnquiry } from '../messages/file-to-enquiry'
+import type { FilingDeps } from '../messages/filing'
+import { keptFiles, openMessageFile } from '../messages/kept'
 import { candidatesFor } from '../messages/match'
 import { heldMessage, heldMessages } from '../messages/messages'
 import { forgetSender, listSenders } from '../messages/senders'
+import { commsPlatform } from '../records/comms/platform'
 import type { HandlerContext } from './context'
+import { placePaths } from './files-jobs'
 import { record, requiredId } from './input'
 import { handle } from './registry'
 
@@ -29,6 +39,17 @@ const messageIdOf = (req: unknown): number => requiredId(record(req).id, 'id', '
 /** Where the files of held messages lie, encrypted. */
 const heldRoot = (): string => dataPaths().held
 
+/** What attaching a message needs of this PC. The client folders are looked for only when a file is to go into one, and only while they are switched on. */
+const filingDeps = (db: Db): FilingDeps => ({
+  heldRoot: heldRoot(),
+  documentsRoot: dataPaths().documents,
+  async findPlace() {
+    if (!filesSwitches().clientFolders) return null
+    const found = await locationState(db, { pcFolder: placePaths()?.pcFolder })
+    return found.state === 'ready' ? { root: found.path, dataRoot: dataPaths().root } : null
+  }
+})
+
 /** Tells open screens that the review list has changed. */
 const messagesChanged = (ctx: HandlerContext): void => ctx.emit('messages.changed', { at: ctx.now().toISOString() })
 
@@ -36,6 +57,26 @@ export function registerMessagesHandlers(): void {
   handle('messages.held', (req, ctx) => heldMessages(ctx.db, caller(ctx), req))
   handle('messages.get', (req, ctx) => heldMessage(ctx.db, caller(ctx), messageIdOf(req)))
   handle('messages.candidates', (req, ctx) => candidatesFor(ctx.db, caller(ctx), messageIdOf(req)))
+
+  handle('messages.openFile', (req, ctx) => openMessageFile(ctx.db, caller(ctx), requiredId(record(req).id, 'id', 'The file'), { heldRoot: heldRoot(), platform: commsPlatform() }))
+  handle('messages.kept', (req, ctx) => keptFiles(ctx.db, caller(ctx), requiredId(record(req).enquiryId, 'enquiryId', 'The enquiry')))
+
+  handle('messages.fileToClient', async (req, ctx) => {
+    const filed = await fileToClient(ctx.db, caller(ctx), req, filingDeps(ctx.db), ctx.now())
+    messagesChanged(ctx)
+    ctx.emit('files.changed', { clientIds: [filed.clientId], at: ctx.now().toISOString() })
+    return filed
+  })
+  handle('messages.fileToEnquiry', async (req, ctx) => {
+    const actor = caller(ctx)
+    const filed = await fileToEnquiry(ctx.db, actor, req, filingDeps(ctx.db), ctx.now())
+    // A new enquiry has its folder's record at once, as one that is typed in has.
+    if (filesSwitches().clientFolders) giveFolder(ctx.db, enquiryFor(ctx.db, actor, filed.enquiryId), actor, ctx.now())
+    messagesChanged(ctx)
+    ctx.emit('enquiries.changed', { enquiryId: filed.enquiryId, at: ctx.now().toISOString() })
+    ctx.emit('files.changed', { clientIds: [], enquiries: true, at: ctx.now().toISOString() })
+    return filed
+  })
 
   handle('messages.dismiss', (req, ctx) => {
     dismissMessage(ctx.db, caller(ctx), req, heldRoot(), ctx.now())

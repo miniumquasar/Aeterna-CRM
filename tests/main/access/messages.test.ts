@@ -7,22 +7,28 @@
  * The review list can hold a personal message, and who a message is from can
  * name any client, so it is for managers and partners: both members of staff
  * are refused every channel of it. The message under test comes from the
- * client's own address.
+ * client's own address. What is kept with an enquiry is the enquiry's, and is
+ * for whoever may work on that: Sam Staff's own, here.
  *
  * The channels are served only with the `enquiries` switch on, so every check
  * here turns it on for itself. Everyone is made up.
  */
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Channel } from '@shared/ipc/contract'
 import { messagesChannels } from '@shared/contracts/messages'
-import { dataPathsFor, setDataPaths } from '@main/app/paths'
+import { dataPaths, dataPathsFor, setDataPaths } from '@main/app/paths'
 import { ENQUIRIES_OFF, setFilesSwitches } from '@main/files/switch'
 import { clearSessionBindings } from '@main/ipc/context'
 import { clearHandlers } from '@main/ipc/registry'
 import { clearJobs } from '@main/jobs'
+import { takeIn } from '@main/messages/held-files'
+import { removeOpenedCopies, setDocumentsKey } from '@main/records/comms/documents'
+import { setCommsPlatform, type CommsPlatform } from '@main/records/comms/platform'
 import { proveClientScoping, scopeKit, type ScopeKit } from '../../helpers/access'
+import { TEST_DB_KEY, actorFor } from '../../helpers/db'
 import { registerAllForTest } from '../../helpers/ipc'
 
 const ADDRESS = 'office@alder.example'
@@ -41,15 +47,38 @@ function held(kit: ScopeKit): number {
 const remembered = (kit: ScopeKit): number =>
   Number(kit.db.prepare("INSERT INTO message_senders (channel, sender_key, shown_as, rule, client_id) VALUES ('email', ?, ?, 'client', ?)").run(ADDRESS, ADDRESS, kit.clientId).lastInsertRowid)
 
+/** An enquiry of Sam Staff's with a message on it, whose one file is kept encrypted with it. */
+async function kept(kit: ScopeKit): Promise<{ enquiryId: number; fileId: number }> {
+  const messageId = held(kit)
+  const enquiryId = Number(kit.db.prepare("INSERT INTO enquiries (name, owner_id) VALUES ('Harbour Test Ltd', ?)").run(actorFor('staff').id).lastInsertRowid)
+  const paths = dataPaths()
+  writeFileSync(join(scratch, 'Passport.pdf'), 'made up')
+  const taken = await takeIn(kit.db, join(scratch, 'Passport.pdf'), { heldRoot: paths.held, dataRoot: paths.root })
+  if ('skip' in taken) throw new Error(taken.skip)
+  const fileId = Number(kit.db.prepare("INSERT INTO message_files (message_id, file_name, size_bytes, sha256, state, category) VALUES (?, 'Passport.pdf', ?, ?, 'kept', 'identity')").run(messageId, taken.sizeBytes, taken.sha256).lastInsertRowid)
+  taken.place(fileId)
+  kit.db.prepare("UPDATE messages SET state = 'filed', enquiry_id = ?, body = NULL, delete_on = NULL, decided_at = ? WHERE id = ?").run(enquiryId, kit.now().toISOString(), messageId)
+  return { enquiryId, fileId }
+}
+
+let scratch = ''
+const openPath = vi.fn(async (_path: string) => '')
 beforeEach(() => {
+  scratch = mkdtempSync(join(tmpdir(), 'aeterna-messages-access-'))
+  setDataPaths(dataPathsFor(join(scratch, 'data')))
+  setDocumentsKey(TEST_DB_KEY)
+  setCommsPlatform({ openPath } as unknown as CommsPlatform)
   setFilesSwitches({ enquiries: true })
-  setDataPaths(dataPathsFor(join(tmpdir(), 'aeterna-no-such-data')))
 })
 afterEach(() => {
   setFilesSwitches(null)
   clearHandlers()
   clearJobs()
   clearSessionBindings()
+  setCommsPlatform(null)
+  removeOpenedCopies()
+  setDocumentsKey(undefined)
+  rmSync(scratch, { recursive: true, force: true })
 })
 
 proveClientScoping({
@@ -63,6 +92,10 @@ proveClientScoping({
   },
   'messages.get': { arrange: (kit) => ({ id: held(kit) }), shows: 'refused', minRole: 'manager' },
   'messages.candidates': { arrange: (kit) => ({ id: held(kit) }), shows: (found, kit) => found.some((c) => c.kind === 'client' && c.id === kit.clientId), minRole: 'manager' },
+  'messages.openFile': { arrange: async (kit) => ({ id: (await kept(kit)).fileId }), shows: 'refused' },
+  'messages.kept': { arrange: async (kit) => ({ enquiryId: (await kept(kit)).enquiryId }), shows: 'refused' },
+  'messages.fileToClient': { arrange: (kit) => ({ id: held(kit), clientId: kit.clientId, files: [] }), shows: 'refused', minRole: 'manager' },
+  'messages.fileToEnquiry': { arrange: (kit) => ({ id: held(kit), enquiryId: null, files: [] }), shows: 'refused', minRole: 'manager' },
   'messages.dismiss': { arrange: (kit) => ({ id: held(kit) }), shows: 'refused', minRole: 'manager' },
   'messages.block': { arrange: (kit) => ({ id: held(kit) }), shows: 'refused', minRole: 'manager' },
   'messages.senders': {
@@ -93,6 +126,42 @@ describe('the messages channels', () => {
     expect(await kit.ipc.ok('messages.get', { id })).toMatchObject({ id, body: 'Can you help?', files: [], fromSender: 1 })
     expect(await kit.ipc.ok('messages.candidates', { id })).toMatchObject([{ id: kit.clientId, by: ['email', 'name'], remembered: false }])
     expect(await kit.ipc.call('messages.get', { id: 0 })).toMatchObject({ ok: false, error: { code: 'invalid', field: 'id' } })
+  })
+
+  it('attach one to the client it is from, or make an enquiry of it, and tell the screens which', async () => {
+    registerAllForTest()
+    const kit = scopeKit()
+    const [first, second] = [held(kit), held(kit)]
+    kit.signInAs('manager')
+    expect(await kit.ipc.ok('messages.fileToClient', { id: first, clientId: kit.clientId, files: [], remember: true })).toEqual({ clientId: kit.clientId })
+    expect(await kit.ipc.ok('messages.candidates', { id: second })).toMatchObject([{ id: kit.clientId, remembered: true }])
+    const { enquiryId } = await kit.ipc.ok('messages.fileToEnquiry', { id: second, enquiryId: null, files: [] })
+    expect(await kit.ipc.ok('enquiries.get', { id: enquiryId })).toMatchObject({ name: 'Alder Scoping', email: ADDRESS, source: 'email' })
+    const at = kit.now().toISOString()
+    expect(kit.ipc.events.filter((e) => e.event.endsWith('.changed'))).toEqual([
+      { event: 'messages.changed', payload: { at } },
+      { event: 'files.changed', payload: { clientIds: [kit.clientId], at } },
+      { event: 'messages.changed', payload: { at } },
+      { event: 'enquiries.changed', payload: { enquiryId, at } },
+      { event: 'files.changed', payload: { clientIds: [], enquiries: true, at } }
+    ])
+  })
+
+  it('give a new enquiry its folder’s record at once while client folders are on, and refuse a folder while they are off', async () => {
+    registerAllForTest()
+    const kit = scopeKit()
+    const { enquiryId, fileId } = await kept(kit)
+    kit.db.prepare("UPDATE message_files SET state = 'held', category = NULL WHERE id = ?").run(fileId)
+    kit.db.prepare("UPDATE messages SET state = 'held', enquiry_id = NULL, body = 'Hello', delete_on = '2027-01-30', decided_at = NULL").run()
+    const [{ id }] = kit.db.prepare('SELECT id FROM messages').all() as Array<{ id: number }>
+    kit.signInAs('manager')
+    expect(await kit.ipc.call('messages.fileToEnquiry', { id, enquiryId, files: [{ id: fileId, to: 'folder' }] })).toMatchObject({ ok: false, error: { code: 'conflict', message: expect.stringContaining('can’t be reached') } })
+    setFilesSwitches({ enquiries: true, clientFolders: true })
+    const made = await kit.ipc.ok('messages.fileToEnquiry', { id, enquiryId: null, files: [{ id: fileId, to: 'encrypted', category: 'identity' }] })
+    expect(kit.db.prepare('SELECT folder_id IS NOT NULL FROM enquiries WHERE id = ?').pluck().get(made.enquiryId)).toBe(1)
+    expect(await kit.ipc.ok('messages.kept', { enquiryId: made.enquiryId })).toMatchObject([{ id: fileId, fileName: 'Passport.pdf' }])
+    await kit.ipc.ok('messages.openFile', { id: fileId })
+    expect(openPath).toHaveBeenLastCalledWith(expect.stringMatching(/Passport\.pdf$/))
   })
 
   it('tell open screens when a message is dismissed, a sender blocked or one forgotten, and nobody’s name', async () => {
