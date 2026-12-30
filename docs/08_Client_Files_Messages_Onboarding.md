@@ -352,7 +352,7 @@ Three new domains take migration ranges above every one in use, in build order, 
 
 `Aeterna-CRM-MAC` is public. No file, commit or branch there names the practice, its workbook or the owner.
 
-1. A stage's commits are exported here with `git format-patch` once its switch-on task is merged.
+1. A stage's commits are exported here with `git format-patch` once its switch-on task is merged. *(30 Dec 2026)* Or before it, the switch still off, when the owner's checks on a Mac need an app that has the stage; its switch-on commits then follow by themselves. Stage 1 went that way.
 2. Before a patch is applied there, its author and committer lines, its message and its changed lines are searched for the protected words, derived at run time and never saved (`HANDOVER.md`, *Rules in force*). Any hit stops the patch.
 3. `git am` applies the patches on a branch of that repository. A patch that does not apply is repaired there, in a commit of its own.
 4. That repository's own rules then apply: its secret scan over every tracked file and its privacy counts before every push, its gates, and its *Full check* at the merge.
