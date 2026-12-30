@@ -209,6 +209,22 @@ export interface LogEnquiryEntryInput {
   values: EnquiryEntryInput
 }
 
+/** Making an enquiry a client. What is left out is as the enquiry has it. */
+export interface ConvertEnquiryInput {
+  id: number
+  /** Needed when the enquiry has none. */
+  type?: ClientType | null
+  /** The next one, unless another is given. */
+  code?: string | null
+}
+
+export interface ConvertedEnquiry {
+  enquiry: Enquiry
+  client: { id: number; code: string; name: string }
+  /** Sentences to show: a company number that didn't pass its check, for one. */
+  notes: string[]
+}
+
 export interface IntakeContract {
   /** One page of the enquiries this person may see that match what is asked, with how many there are of each status. */
   'enquiries.list': ChannelSpec<EnquiryListQuery, EnquiryPage>
@@ -224,6 +240,14 @@ export interface IntakeContract {
   /** Logs a note, a call or a meeting on the timeline, or changes one: the person who logged it, a manager or a partner. */
   'enquiries.logEntry': ChannelSpec<LogEnquiryEntryInput, EnquiryEntry>
   'enquiries.removeEntry': ChannelSpec<{ id: number }, void>
+  /** Makes an open enquiry a client, once: its details, its timeline and its folder become the client's. All of it, or nothing and why. */
+  'enquiries.convert': ChannelSpec<ConvertEnquiryInput, ConvertedEnquiry>
+  /** Erases a lost enquiry now, with its folder: a partner, after entering the password again. */
+  'enquiries.erase': ChannelSpec<{ id: number }, void>
+  /** How long a lost enquiry and a held message are kept: managers and partners. */
+  'intake.settings': ChannelSpec<void, IntakePeriods>
+  /** Changes the periods, for partners. One left out stays as it is. */
+  'intake.saveSettings': ChannelSpec<Partial<IntakePeriods> & { confirm?: boolean }, IntakePeriodsSaved>
 }
 
 export const intakeChannels = {
@@ -234,5 +258,9 @@ export const intakeChannels = {
   'enquiries.save': { kind: 'write' },
   'enquiries.setStatus': { kind: 'write' },
   'enquiries.logEntry': { kind: 'write' },
-  'enquiries.removeEntry': { kind: 'write' }
+  'enquiries.removeEntry': { kind: 'write' },
+  'enquiries.convert': { kind: 'write' },
+  'enquiries.erase': { kind: 'write' },
+  'intake.settings': { kind: 'read' },
+  'intake.saveSettings': { kind: 'write' }
 } as const satisfies ChannelTable<IntakeContract>

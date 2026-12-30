@@ -16,9 +16,11 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { Channel } from '@shared/ipc/contract'
 import { intakeChannels } from '@shared/contracts/intake'
+import { grantReauth } from '@main/auth/reauth'
+import { createSession } from '@main/auth/service'
 import { ENQUIRIES_OFF, setFilesSwitches } from '@main/files/switch'
 import { writeEntry } from '@main/intake/timeline'
-import { clearSessionBindings } from '@main/ipc/context'
+import { bindSession, clearSessionBindings } from '@main/ipc/context'
 import { clearHandlers } from '@main/ipc/registry'
 import { clearJobs } from '@main/jobs'
 import { OUTSIDER, proveClientScoping, scopeKit, type ScopeKit } from '../../helpers/access'
@@ -32,6 +34,22 @@ function enquiries(kit: ScopeKit): number {
   const add = kit.db.prepare('INSERT INTO enquiries (name, email, owner_id) VALUES (?, ?, ?)')
   add.run('Outsider’s Enquiry', 'own@example.com', OUTSIDER.id)
   return Number(add.run(ENQUIRY, 'ann.lee@example.com', actorFor('staff').id).lastInsertRowid)
+}
+
+/** Sam Staff's enquiry, lost. */
+function lostOne(kit: ScopeKit): number {
+  const id = enquiries(kit)
+  kit.db.prepare("UPDATE enquiries SET status = 'lost', lost_reason = 'price', lost_on = '2026-11-02', erase_on = '2027-01-31' WHERE id = ?").run(id)
+  return id
+}
+
+/** Each caller signs in having just entered the password again, as erasing asks. */
+function withPasswordEntered(kit: ScopeKit): void {
+  kit.signInAs = (who) => {
+    const session = createSession(kit.db, who === 'outsider' ? OUTSIDER.id : actorFor(who).id, kit.now())
+    bindSession(kit.ipc.senderId, session)
+    grantReauth(session, kit.now())
+  }
 }
 
 beforeEach(() => setFilesSwitches({ enquiries: true }))
@@ -65,6 +83,15 @@ proveClientScoping({
   'enquiries.removeEntry': {
     arrange: (kit) => ({ id: writeEntry(kit.db, { enquiryId: enquiries(kit), kind: 'note', body: 'Rang back', happenedAt: '2026-11-01T09:00:00.000Z', authorId: actorFor('staff').id }, null, kit.now()) }),
     shows: 'refused'
+  },
+  'enquiries.convert': { arrange: (kit) => ({ id: enquiries(kit), type: 'company' }), shows: 'refused' },
+  'enquiries.erase': {
+    arrange: (kit) => {
+      withPasswordEntered(kit)
+      return { id: lostOne(kit) }
+    },
+    shows: 'refused',
+    minRole: 'partner'
   }
 })
 
@@ -102,6 +129,49 @@ describe('the intake channels', () => {
     expect((await kit.ipc.ok('enquiries.timeline', { id })).map((e) => e.movedTo)).toEqual(['lost', 'contacted'])
     const told = kit.ipc.events.filter((e) => e.event === 'enquiries.changed')
     expect(told.map((e) => e.payload)).toEqual(Array.from({ length: 5 }, () => ({ enquiryId: id, at: kit.now().toISOString() })))
+  })
+
+  it('make one a client for the person whose it is, who then looks after it', async () => {
+    registerAllForTest()
+    const kit = scopeKit()
+    const id = enquiries(kit)
+    kit.signInAs('staff')
+    expect(await kit.ipc.call('enquiries.convert', { id })).toMatchObject({ ok: false, error: { code: 'invalid', field: 'type' } })
+    const { client, enquiry } = await kit.ipc.ok('enquiries.convert', { id, type: 'company' })
+    expect(enquiry).toMatchObject({ id, status: 'won', client })
+    expect(await kit.ipc.ok('clients.get', { id: client.id })).toMatchObject({ code: client.code, name: ENQUIRY, status: 'onboarding', assignedTo: { id: actorFor('staff').id } })
+    expect(kit.ipc.events.filter((e) => e.event === 'enquiries.changed').map((e) => e.payload)).toEqual([{ enquiryId: id, at: kit.now().toISOString() }])
+    kit.signInAs('outsider')
+    expect(await kit.ipc.call('clients.get', { id: client.id })).toMatchObject({ ok: false, error: { code: 'forbidden' } })
+  })
+
+  it('erase a lost one for a partner who has just entered the password, and tell open screens', async () => {
+    registerAllForTest()
+    const kit = scopeKit()
+    const id = lostOne(kit)
+    kit.signInAs('partner')
+    expect(await kit.ipc.call('enquiries.erase', { id })).toMatchObject({ ok: false, error: { code: 'forbidden', field: 'reauth' } })
+    withPasswordEntered(kit)
+    kit.signInAs('partner')
+    await kit.ipc.ok('enquiries.erase', { id })
+    expect(await kit.ipc.call('enquiries.get', { id })).toMatchObject({ ok: false, error: { code: 'not_found' } })
+    expect(kit.ipc.events.filter((e) => e.event === 'enquiries.changed').map((e) => e.payload)).toEqual([{ enquiryId: id, at: kit.now().toISOString() }])
+  })
+
+  it('keep the periods to managers, change them for a partner, and ask before a shorter one brings any due', async () => {
+    registerAllForTest()
+    const kit = scopeKit()
+    kit.db.prepare("UPDATE enquiries SET lost_on = '2026-09-20', erase_on = '2026-12-19' WHERE id = ?").run(lostOne(kit))
+    kit.signInAs('staff')
+    expect(await kit.ipc.call('intake.settings', undefined)).toMatchObject({ ok: false, error: { code: 'forbidden' } })
+    kit.signInAs('manager')
+    expect(await kit.ipc.ok('intake.settings', undefined)).toEqual({ lostDays: 90, heldDays: 90 })
+    expect(await kit.ipc.call('intake.saveSettings', { lostDays: 40 })).toMatchObject({ ok: false, error: { code: 'forbidden' } })
+    kit.signInAs('partner')
+    expect(await kit.ipc.ok('intake.saveSettings', { lostDays: 40 })).toEqual({ confirm: { enquiries: 1, messages: 0 } })
+    expect(kit.ipc.events.filter((e) => e.event === 'enquiries.changed')).toEqual([])
+    expect(await kit.ipc.ok('intake.saveSettings', { lostDays: 40, confirm: true })).toEqual({ saved: { lostDays: 40, heldDays: 90 } })
+    expect(kit.ipc.events.filter((e) => e.event === 'enquiries.changed').map((e) => e.payload)).toEqual([{ enquiryId: null, at: kit.now().toISOString() }])
   })
 
   it('change nothing, and say so, while the app is read-only', async () => {

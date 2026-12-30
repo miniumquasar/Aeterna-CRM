@@ -75,6 +75,7 @@ async function enquiryWithFile(kit: ScopeKit): Promise<{ enquiryId: number; id: 
   const dir = join(place, 'Enquiries', 'Harbour Test Ltd', 'General')
   mkdirSync(dir, { recursive: true })
   writeFileSync(join(dir, 'Letter.pdf'), 'made-up content')
+  kit.db.prepare('UPDATE file_folders SET made_at = ?, seen_at = ? WHERE id = ?').run(kit.now().toISOString(), kit.now().toISOString(), folder)
   const id = Number(kit.db.prepare("INSERT INTO client_files (folder_id, rel_path, file_name, size_bytes) VALUES (?, 'General/Letter.pdf', 'Letter.pdf', 15)").run(folder).lastInsertRowid)
   return { enquiryId, id, place }
 }
@@ -169,6 +170,20 @@ describe('the channels for an enquiry’s files', () => {
     const path = chooses('Dropped.pdf')
     expect(await kit.ipc.ok('enquiryFiles.addDropped', { enquiryId, paths: [path, path] })).toMatchObject({ added: [{ fileName: 'Dropped.pdf', subFolder: 'General' }], skipped: [] })
     for (const paths of [[], ['Dropped.pdf'], 'x']) expect(await kit.ipc.call('enquiryFiles.addDropped', { enquiryId, paths } as never)).toMatchObject({ ok: false, error: { code: 'invalid', field: 'paths' } })
+  })
+
+  it('are the client’s own once the enquiry is one: the same files, in the client’s folder and its list', async () => {
+    registerAllForTest()
+    const kit = scopeKit()
+    const { enquiryId, id, place } = await enquiryWithFile(kit)
+    kit.signInAs('staff')
+    const { client } = await kit.ipc.ok('enquiries.convert', { id: enquiryId, type: 'company' })
+    expect(readdirSync(join(place, `${client.code} Harbour Test Ltd`, 'General'))).toEqual(['Letter.pdf'])
+    expect((await kit.ipc.ok('files.list', { clientId: client.id })).files).toEqual([expect.objectContaining({ id, fileName: 'Letter.pdf' })])
+    expect(kit.db.prepare('SELECT count(*) FROM file_folders WHERE client_id = ?').pluck().get(client.id)).toBe(1)
+    expect(kit.ipc.events.filter((e) => e.event === 'files.changed').map((e) => e.payload)).toEqual([{ clientIds: [client.id], enquiries: true, at: kit.now().toISOString() }])
+    expect(await kit.ipc.call('enquiryFiles.open', { id })).toMatchObject({ ok: false, error: { code: 'not_found' } })
+    expect(await kit.ipc.ok('enquiryFiles.list', { enquiryId })).toMatchObject({ files: [] })
   })
 
   it('list the files and say where the place stands when it can’t be reached, and refuse to add before anything is chosen', async () => {

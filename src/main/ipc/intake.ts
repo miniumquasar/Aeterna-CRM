@@ -9,18 +9,28 @@
  * on. The handlers arrive task by task (docs/06_Plan.md, block 11C).
  */
 import type { Actor } from '@shared/domain/roles'
-import { registerPersonLinkCheck } from '../auth'
+import { requireRole } from '../access/policy'
+import { registerPersonLinkCheck, requireRecentReauth } from '../auth'
+import type { Db } from '../db/connection'
 import { setEnquiryKeeper } from '../files/enquiry-folders'
+import type { HandOverDeps } from '../files/hand-over'
+import { locationState } from '../files/location'
 import { filesSwitches, requireEnquiries } from '../files/switch'
 import { countEntriesBy, countOwnedBy, enquiryFor } from '../intake/access'
+import { convertEnquiry } from '../intake/convert'
 import { findDuplicates } from '../intake/duplicates'
 import { getEnquiry, saveEnquiry } from '../intake/enquiries'
+import { eraseEnquiry, eraseLostEnquiries } from '../intake/erase'
 import { enquiryFolderKeeper, giveFolder } from '../intake/folders'
 import { listEnquiries } from '../intake/list'
+import { readIntakePeriods, saveIntakePeriods } from '../intake/settings'
 import { setEnquiryStatus } from '../intake/status'
 import { enquiryTimeline, logEntry, removeEntry } from '../intake/timeline'
+import { intervalJob, registerJob, type JobContext } from '../jobs'
+import { isReadOnly } from '../licence/gate'
 import { many } from '../records/comms/common'
 import type { HandlerContext } from './context'
+import { placePaths } from './files-jobs'
 import { record, requiredId } from './input'
 import { handle } from './registry'
 
@@ -32,8 +42,30 @@ function caller(ctx: HandlerContext): Actor {
 
 const enquiryIdOf = (req: unknown): number => requiredId(record(req).id, 'id', 'The enquiry')
 
-/** Tells open screens that something about this enquiry has changed. */
-const enquiryChanged = (ctx: HandlerContext, enquiryId: number): void => ctx.emit('enquiries.changed', { enquiryId, at: ctx.now().toISOString() })
+/** Tells open screens that something about this enquiry has changed, or about many (null). */
+const enquiryChanged = (ctx: HandlerContext, enquiryId: number | null): void => ctx.emit('enquiries.changed', { enquiryId, at: ctx.now().toISOString() })
+
+/** Where the client folders are on this PC, or null while they can't be used from it. */
+async function clientFolders(db: Db): Promise<HandOverDeps | null> {
+  const found = await locationState(db, { pcFolder: placePaths()?.pcFolder })
+  return found.state === 'ready' ? { root: found.path } : null
+}
+
+/** The job that erases lost enquiries whose day has come: five minutes after start-up, then every day. */
+export const ERASE_JOB = Object.freeze({ name: 'intake.erase', firstRunAfterMs: 5 * 60_000, everyMs: 24 * 60 * 60_000 })
+
+/** One run of it. Nothing is erased while the practice's data is read-only: nobody could open a lost enquiry again first. */
+async function eraseRun(ctx: JobContext): Promise<void> {
+  if (isReadOnly()) return
+  const { erased, waiting } = await eraseLostEnquiries(ctx.db, () => clientFolders(ctx.db), ctx.now())
+  if (erased > 0) {
+    ctx.log.info(`Lost enquiries whose time was up: ${erased} erased.`)
+    const at = ctx.now().toISOString()
+    ctx.emit('enquiries.changed', { enquiryId: null, at })
+    ctx.emit('files.changed', { clientIds: [], enquiries: true, at })
+  }
+  if (waiting > 0) ctx.log.warn(`Lost enquiries whose time is up: ${waiting} left, because the folder can’t be reached or a file in it is open. They are tried again at the next run.`)
+}
 
 export function registerIntakeHandlers(): void {
   // Whoever has enquiries, or wrote on one, is kept whichever way the switch stands: the records are there either way.
@@ -43,6 +75,7 @@ export function registerIntakeHandlers(): void {
   // Which folder is which enquiry's, for the files domain, while both switches are on.
   const withFolders = filesSwitches().enquiries && filesSwitches().clientFolders
   setEnquiryKeeper(withFolders ? enquiryFolderKeeper : null)
+  if (filesSwitches().enquiries) registerJob(intervalJob(ERASE_JOB.name, ERASE_JOB, eraseRun))
 
   handle('enquiries.list', (req, ctx) => listEnquiries(ctx.db, caller(ctx), req))
   handle('enquiries.get', (req, ctx) => getEnquiry(ctx.db, caller(ctx), enquiryIdOf(req)))
@@ -73,5 +106,27 @@ export function registerIntakeHandlers(): void {
   })
   handle('enquiries.removeEntry', (req, ctx) => {
     enquiryChanged(ctx, removeEntry(ctx.db, caller(ctx), req, ctx.now()))
+  })
+  handle('enquiries.convert', async (req, ctx) => {
+    const converted = await convertEnquiry(ctx.db, caller(ctx), req, () => clientFolders(ctx.db), ctx.now())
+    enquiryChanged(ctx, converted.enquiry.id)
+    if (withFolders) ctx.emit('files.changed', { clientIds: [converted.client.id], enquiries: true, at: ctx.now().toISOString() })
+    return converted
+  })
+
+  handle('enquiries.erase', async (req, ctx) => {
+    const actor = caller(ctx)
+    requireRole(actor, 'partner', 'erase an enquiry')
+    requireRecentReauth(ctx, 'erase an enquiry')
+    enquiryChanged(ctx, await eraseEnquiry(ctx.db, actor, req, () => clientFolders(ctx.db), ctx.now()))
+    if (withFolders) ctx.emit('files.changed', { clientIds: [], enquiries: true, at: ctx.now().toISOString() })
+  })
+
+  handle('intake.settings', (_req, ctx) => readIntakePeriods(ctx.db, caller(ctx)))
+  handle('intake.saveSettings', (req, ctx) => {
+    const answer = saveIntakePeriods(ctx.db, caller(ctx), req, ctx.now())
+    // The days lost enquiries are erased may have moved with the period.
+    if ('saved' in answer) enquiryChanged(ctx, null)
+    return answer
   })
 }

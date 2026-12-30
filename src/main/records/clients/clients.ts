@@ -419,18 +419,17 @@ export function quickAddClient(db: Db, actor: Actor, req: QuickAddInput | undefi
   })()
 }
 
-/**
- * Adds a client from a list (import.ts), with references checked and
- * flagged like any other. `values` are as the edit dialog sends them.
- */
-export function addClientFromList(db: Db, actor: Actor, input: Record<string, unknown>, now: Date): { id: number; code: string; name: string; notes: string[] } {
+/** Adds a client from a pasted list (paste-import.ts), or from the enquiry it was (intake/convert.ts), with
+ *  references checked and flagged like any other. `input` is as the edit dialog sends it. */
+export function addClientFrom(db: Db, actor: Actor, source: 'list' | 'enquiry', input: Record<string, unknown>, now: Date): { id: number; code: string; name: string; notes: string[] } {
+  const from = source === 'list' ? { action: 'clients.import', words: 'a pasted list' } : { action: 'clients.create', words: 'an enquiry' }
   const { values, references } = parseClientValues(db, actor, input, null, now)
   refuseDuplicateCompanyNumber(db, actor, values.company_number as string | null | undefined, null)
   if (!values.code) values.code = takeNextCode(db, now)
   followStatus(values, null, todayInLondon(now))
   const id = insertClient(db, actor, values, now)
   const row = clientRowOrNotFound(db, id)
-  recordChange(db, actor, { action: 'clients.import', entity: 'client', entityId: id, clientId: id, summary: `Added ${row.name} (${row.code}) from a pasted list`, after: auditableClient(row) }, now)
+  recordChange(db, actor, { action: from.action, entity: 'client', entityId: id, clientId: id, summary: `Added ${row.name} (${row.code}) from ${from.words}`, after: auditableClient(row) }, now)
   const notes = settleReferences(db, actor, id, references, now)
   announceClientChange(db, { kind: 'created', clientId: id }, { actor, now })
   if (row.assigned_to !== null) announceClientChange(db, { kind: 'assigned', clientId: id, from: null, to: row.assigned_to }, { actor, now })

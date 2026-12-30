@@ -409,6 +409,9 @@ const ACCESS = {
   'files.scanNow': 'no client data', // scans the client folders from this PC; the answer is the run's counts, and names no client, file or path
   'fileTags.save': 'no client data', // adds or changes a tag of the practice's own list, the same for every client; it names no client and no file
   'fileTags.remove': 'no client data', // a manager or a partner takes a tag out of that list; the answer is how many files carried it, over every client
+  // intake (block 11C): two numbers of days, the same for every enquiry and message
+  'intake.settings': 'no client data', // for a manager or a partner
+  'intake.saveSettings': 'no client data', // a partner; what a shorter period would bring due is answered as counts, over the practice
 } as const satisfies Partial<Record<Channel, ChannelAccess>>
 
 /**

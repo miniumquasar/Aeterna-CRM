@@ -73,10 +73,9 @@ function remember(db: Db, n: number, now: Date): void {
  * ends, letters and digits (with - / . between), and not another client's.
  * A clash names the client holding the code only to someone who may see
  * that client (a manager, a partner, or the member of staff it is assigned
- * to); anyone else is told another client has it. A code in the app's own
- * scheme moves the counter on, so it isn't given again.
+ * to); anyone else is told another client has it. Nothing is written.
  */
-export function chosenCode(db: Db, actor: Actor, raw: unknown, exceptId: number | null, now: Date): string {
+export function checkedCode(db: Db, actor: Actor, raw: unknown, exceptId: number | null): string {
   const text = typeof raw === 'string' || typeof raw === 'number' ? String(raw).trim().toUpperCase() : ''
   const problem = codeProblem(text)
   if (problem) throw invalid(problem, 'code')
@@ -86,6 +85,12 @@ export function chosenCode(db: Db, actor: Actor, raw: unknown, exceptId: number 
     const whose = seesAllClients(actor) || other.assigned_to === actor.id ? other.name : 'another client'
     throw conflict(`The code ${other.code} is already used by ${whose}. Choose another.`, 'code')
   }
+  return text
+}
+
+/** Takes a code a person typed, checked by checkedCode(). One in the app's own scheme moves the counter on, so it isn't given again. */
+export function chosenCode(db: Db, actor: Actor, raw: unknown, exceptId: number | null, now: Date): string {
+  const text = checkedCode(db, actor, raw, exceptId)
   const n = codeNumber(text)
   if (n !== null) remember(db, n, now)
   return text

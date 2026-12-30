@@ -31,13 +31,13 @@ import { requireRole } from '../../access/policy'
 import type { Db } from '../../db/connection'
 import { invalid } from '../../ipc/errors'
 import { oneOf } from '../../ipc/input'
-import { addClientFromList } from './clients'
+import { addClientFrom } from './clients'
 import { activePerson, record, requiredId } from './common'
 import { nameKey } from './search'
 
 interface Planned {
   preview: ImportPreviewRow
-  /** What addClientFromList is given, as the edit dialog would send it. */
+  /** What addClientFrom is given, as the edit dialog would send it. */
   values: Record<string, unknown>
 }
 
@@ -204,7 +204,7 @@ export function importRows(db: Db, actor: Actor, req: ImportInput | undefined, n
         result.skipped.push({ index: p.preview.index, name: p.preview.name, reason: p.preview.skipReason ?? 'Left out.' })
         continue
       }
-      const added = addClientFromList(db, actor, p.values, now)
+      const added = addClientFrom(db, actor, 'list', p.values, now)
       result.added.push({ index: p.preview.index, id: added.id, code: added.code, name: added.name })
     }
     return result

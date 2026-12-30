@@ -19,6 +19,7 @@ import { UserFacingError } from '../ipc/errors'
 import { oneOf, optionalText, record, requiredId } from '../ipc/input'
 import { enquiryFor } from './access'
 import { getEnquiry } from './enquiries'
+import { BEING_ERASED, isBeingErased } from './erase'
 import { intakePeriods } from './settings'
 import { writeEntry } from './timeline'
 
@@ -38,6 +39,7 @@ export function setEnquiryStatus(db: Db, actor: Actor, req: SetEnquiryStatusInpu
     if (from === 'won') throw new UserFacingError('conflict', 'This enquiry is a client now, so its status stays as it is.')
     if (to === 'won') throw new UserFacingError('conflict', 'An enquiry is won by converting it to a client.', 'status')
     if (!canMoveEnquiry(from, to)) return getEnquiry(db, actor, id)
+    if (isBeingErased(id)) throw new UserFacingError('conflict', BEING_ERASED)
 
     const reason = to === 'lost' ? oneOf(body.reason, LOST_REASONS, 'reason', 'Why it was lost') : null
     const note = to === 'lost' ? optionalText(body.note, 'note', 'The note', { max: ENQUIRY_LIMITS.lostNote }) : null
