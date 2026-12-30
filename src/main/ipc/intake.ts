@@ -10,10 +10,12 @@
  */
 import type { Actor } from '@shared/domain/roles'
 import { registerPersonLinkCheck } from '../auth'
-import { requireEnquiries } from '../files/switch'
-import { countEntriesBy, countOwnedBy } from '../intake/access'
+import { setEnquiryKeeper } from '../files/enquiry-folders'
+import { filesSwitches, requireEnquiries } from '../files/switch'
+import { countEntriesBy, countOwnedBy, enquiryFor } from '../intake/access'
 import { findDuplicates } from '../intake/duplicates'
 import { getEnquiry, saveEnquiry } from '../intake/enquiries'
+import { enquiryFolderKeeper, giveFolder } from '../intake/folders'
 import { listEnquiries } from '../intake/list'
 import { setEnquiryStatus } from '../intake/status'
 import { enquiryTimeline, logEntry, removeEntry } from '../intake/timeline'
@@ -38,13 +40,23 @@ export function registerIntakeHandlers(): void {
   registerPersonLinkCheck({ id: 'intake.owner', count: countOwnedBy, describe: (n) => many(n, 'enquiry of theirs', 'enquiries of theirs') })
   registerPersonLinkCheck({ id: 'intake.entries', count: countEntriesBy, describe: (n) => many(n, 'entry they made on an enquiry', 'entries they made on enquiries') })
 
+  // Which folder is which enquiry's, for the files domain, while both switches are on.
+  const withFolders = filesSwitches().enquiries && filesSwitches().clientFolders
+  setEnquiryKeeper(withFolders ? enquiryFolderKeeper : null)
+
   handle('enquiries.list', (req, ctx) => listEnquiries(ctx.db, caller(ctx), req))
   handle('enquiries.get', (req, ctx) => getEnquiry(ctx.db, caller(ctx), enquiryIdOf(req)))
   handle('enquiries.duplicates', (req, ctx) => findDuplicates(ctx.db, caller(ctx), req))
   handle('enquiries.timeline', (req, ctx) => enquiryTimeline(ctx.db, caller(ctx), enquiryIdOf(req)))
 
   handle('enquiries.save', (req, ctx) => {
-    const saved = saveEnquiry(ctx.db, caller(ctx), req, ctx.now())
+    const actor = caller(ctx)
+    // An enquiry and its folder's record are made together or not at all; the folder itself is made when the place can be reached.
+    const saved = ctx.db.transaction(() => {
+      const enquiry = saveEnquiry(ctx.db, actor, req, ctx.now())
+      if (withFolders) giveFolder(ctx.db, enquiryFor(ctx.db, actor, enquiry.id), actor, ctx.now())
+      return enquiry
+    })()
     enquiryChanged(ctx, saved.id)
     return saved
   })
