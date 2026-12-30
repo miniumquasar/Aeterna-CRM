@@ -19,11 +19,14 @@ import { countEntriesBy, countOwnedBy, enquiryFor } from '../intake/access'
 import { convertEnquiry } from '../intake/convert'
 import { findDuplicates } from '../intake/duplicates'
 import { getEnquiry, saveEnquiry } from '../intake/enquiries'
+import { eraseLostEnquiries } from '../intake/erase'
 import { enquiryFolderKeeper, giveFolder } from '../intake/folders'
 import { listEnquiries } from '../intake/list'
 import { readIntakePeriods, saveIntakePeriods } from '../intake/settings'
 import { setEnquiryStatus } from '../intake/status'
 import { enquiryTimeline, logEntry, removeEntry } from '../intake/timeline'
+import { intervalJob, registerJob, type JobContext } from '../jobs'
+import { isReadOnly } from '../licence/gate'
 import { many } from '../records/comms/common'
 import type { HandlerContext } from './context'
 import { placePaths } from './files-jobs'
@@ -47,6 +50,22 @@ async function clientFolders(db: Db): Promise<HandOverDeps | null> {
   return found.state === 'ready' ? { root: found.path } : null
 }
 
+/** The job that erases lost enquiries whose day has come: five minutes after start-up, then every day. */
+export const ERASE_JOB = Object.freeze({ name: 'intake.erase', firstRunAfterMs: 5 * 60_000, everyMs: 24 * 60 * 60_000 })
+
+/** One run of it. Nothing is erased while the practice's data is read-only: nobody could open a lost enquiry again first. */
+async function eraseRun(ctx: JobContext): Promise<void> {
+  if (isReadOnly()) return
+  const { erased, waiting } = await eraseLostEnquiries(ctx.db, () => clientFolders(ctx.db), ctx.now())
+  if (erased > 0) {
+    ctx.log.info(`Lost enquiries whose time was up: ${erased} erased.`)
+    const at = ctx.now().toISOString()
+    ctx.emit('enquiries.changed', { enquiryId: null, at })
+    ctx.emit('files.changed', { clientIds: [], enquiries: true, at })
+  }
+  if (waiting > 0) ctx.log.warn(`Lost enquiries whose time is up: ${waiting} left, because the folder can’t be reached or a file in it is open. They are tried again at the next run.`)
+}
+
 export function registerIntakeHandlers(): void {
   // Whoever has enquiries, or wrote on one, is kept whichever way the switch stands: the records are there either way.
   registerPersonLinkCheck({ id: 'intake.owner', count: countOwnedBy, describe: (n) => many(n, 'enquiry of theirs', 'enquiries of theirs') })
@@ -55,6 +74,7 @@ export function registerIntakeHandlers(): void {
   // Which folder is which enquiry's, for the files domain, while both switches are on.
   const withFolders = filesSwitches().enquiries && filesSwitches().clientFolders
   setEnquiryKeeper(withFolders ? enquiryFolderKeeper : null)
+  if (filesSwitches().enquiries) registerJob(intervalJob(ERASE_JOB.name, ERASE_JOB, eraseRun))
 
   handle('enquiries.list', (req, ctx) => listEnquiries(ctx.db, caller(ctx), req))
   handle('enquiries.get', (req, ctx) => getEnquiry(ctx.db, caller(ctx), enquiryIdOf(req)))
