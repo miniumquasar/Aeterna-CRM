@@ -323,7 +323,7 @@ export const backupChannels = {
   'backup.restore': { kind: 'write', allowWhenReadOnly: true },
   'backup.chooseFile': { kind: 'read', auth: 'public' },
   'backup.restoreFile': { kind: 'write', auth: 'public', allowWhenReadOnly: true },
-  'backup.restoreClientFolders': { kind: 'write' },
+  'backup.restoreClientFolders': { kind: 'write', allowWhenReadOnly: true },
   'backup.cancelRestore': { kind: 'write', allowWhenReadOnly: true },
   'backup.restartToRestore': { kind: 'write', auth: 'public', allowWhenReadOnly: true, audited: false },
 
