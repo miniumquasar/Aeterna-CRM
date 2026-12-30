@@ -12,7 +12,8 @@
  *      shows the firm's name; open the invitation-code page and come back, and
  *      sign in again through the sign-in screen (a wrong password first);
  *   3. a made-up client added over IPC (clients.quickAdd), with HMRC's test
- *      VAT number on its record (clients.update);
+ *      VAT number on its record (clients.update), and a made-up enquiry with
+ *      a call on it while the enquiries switch is on;
  *   4. every route in src/renderer/src/navigation/routes.ts, in Day and in
  *      Night (sidebar routes by clicking the sidebar, the rest by address,
  *      each waiting for the screen the router opens for it, so an old address
@@ -25,7 +26,9 @@
  *      change, its report with the coverage tile, Diagnostics, API log and
  *      Sandbox tools each scrolled into view for a screenshot (a packaged
  *      program, AETERNA_SMOKE_EXE in e2e/launch.mjs, draws no Sandbox tools,
- *      07 §26.5, so there the check is that it draws none);
+ *      07 §26.5, so there the check is that it draws none); between the two,
+ *      the Clients screen's Enquiries and Files tabs, each scanned, while
+ *      their switches are on;
  *   7. the client's HMRC tab, where Prepare VAT return… opens the VAT return
  *      dialog (a dialog isn't visited by itself, unlike a section or tab) and
  *      it closes again;
@@ -86,7 +89,7 @@ const { SETTINGS_SECTIONS } = await tsImport('../src/renderer/src/screens/settin
 // A route that waits for a Phase 11 switch is visited only when the run has it on, as the app shows it.
 const switches = currentSwitches()
 const routes = ROUTES.filter((/** @type {{ devOnly?: boolean, behind?: keyof typeof switches }} */ r) => !r.devOnly && (!r.behind || switches[r.behind]))
-const SAMPLE_PARAMS = { clientId: 1 }
+const SAMPLE_PARAMS = { clientId: 1, enquiryId: 1 }
 
 const dataDir = mkdtempSync(join(tmpdir(), 'aeterna-smoke-'))
 // The way back to the data staying open after the last sign-out (07 §53.11), read once at start-up.
@@ -152,6 +155,17 @@ try {
   // HMRC's own VAT test number, so the client's HMRC tab offers Prepare VAT return… (set before any screen reads the client).
   const vat = await page.evaluate(() => /** @type {typeof window & Bridged} */ (window).aeterna.invoke('clients.update', { id: 1, values: { vatNumber: 'GB999999973' } }))
   if (!vat.ok) problems.push(`clients.update (a VAT number) failed: ${vat.error.message}`)
+  // An enquiry with a call on its timeline, for its screen and the Enquiries tab, when the run has them on.
+  if (switches.enquiries) {
+    const made = await page.evaluate(async () => {
+      const { invoke } = /** @type {typeof window & Bridged} */ (window).aeterna
+      const saved = await invoke('enquiries.save', { values: { name: 'Smoke Test Enquiry Ltd', type: 'company', email: 'asks@enquiry.example', wants: 'Accounts and payroll' } })
+      if (!saved.ok) return saved
+      // The first there is in a new practice, so its number is 1, as SAMPLE_PARAMS has it.
+      return invoke('enquiries.logEntry', { enquiryId: 1, values: { kind: 'call', direction: 'incoming', body: 'Asked what payroll would cost' } })
+    })
+    if (!made.ok) problems.push(`the made-up enquiry wasn’t added: ${made.error.message}`)
+  }
   // Home read its figures before the client existed and reads them again only when it is opened,
   // so open another screen now: the first route below then opens Home afresh.
   await page.evaluate(() => {
@@ -279,6 +293,21 @@ try {
     problems.push('the client file’s tab strip had no Show more tabs to press')
   }
   await shot('client-file-tabs')
+  // The Clients screen's other tabs (02_AppFlow §11.4), each scanned: the route scans above see its first tab only.
+  for (const [id, title, behind] of /** @type {const} */ ([
+    ['enquiries', 'Enquiries', 'enquiries'],
+    ['files', 'Files', 'clientFolders']
+  ])) {
+    if (!switches[behind]) continue
+    await page.evaluate((hash) => {
+      window.location.hash = hash
+    }, `#/clients?tab=${id}`)
+    await page.getByRole('tab', { name: title, selected: true }).waitFor()
+    await settled(`Clients → ${title}`)
+    await shot(`clients-${id}`)
+    await scan(`clients-${id}`)
+    visited.push(`clients:${id}`)
+  }
   await sidebar.locator('[data-nav="settings"]').click()
   for (const section of SETTINGS_SECTIONS) {
     await page.locator(`[data-section="${section.id}"]`).click()
