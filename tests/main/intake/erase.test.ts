@@ -11,12 +11,12 @@ import type { Db } from '@main/db/connection'
 import { passEnquiryFolders } from '@main/files/enquiry-folders'
 import type { HandOverDeps } from '@main/files/hand-over'
 import { newLocationId, recordPracticeLocation, writeMarker } from '@main/files/location'
-import { eraseLostEnquiries } from '@main/intake/erase'
+import { eraseEnquiry, eraseLostEnquiries } from '@main/intake/erase'
 import { saveEnquiry } from '@main/intake/enquiries'
 import { giveFolder } from '@main/intake/folders'
 import { setEnquiryStatus } from '@main/intake/status'
 import { logEntry } from '@main/intake/timeline'
-import { actorFor, createTestDb } from '../../helpers/db'
+import { actorFor, addClient, createTestDb } from '../../helpers/db'
 
 const LOST_AT = new Date('2026-12-30T10:00:00.000Z')
 /** 90 days on: 30 March 2027, in summer time, so its first hour is still the 29th in UTC. */
@@ -117,5 +117,34 @@ describe('erasing lost enquiries', () => {
     ])
     const whole = JSON.stringify(db.prepare('SELECT * FROM audit_log').all())
     for (const word of ['Harbour', 'ann.lee', 'payroll', 'Too dear', 'Passport']) expect(whole).not.toContain(word)
+  })
+})
+
+describe('erasing one now', () => {
+  it('is a partner’s, of a lost enquiry, before its day', async () => {
+    const id = await lostWithFolder('Harbour Test Ltd')
+    for (const role of ['manager', 'staff'] as const) await expect(eraseEnquiry(db, actorFor(role), { id }, here(), LOST_AT)).rejects.toMatchObject({ code: 'forbidden' })
+    expect(await eraseEnquiry(db, PARTNER, { id }, here(), LOST_AT)).toBe(id)
+    expect([left(), count('enquiry_entries'), count('file_folders'), count('client_files'), readdirSync(join(root, 'Enquiries'))]).toEqual([[], 0, 0, 0, []])
+    expect(db.prepare("SELECT actor_id FROM audit_log WHERE action = 'enquiries.erase'").pluck().all()).toEqual([PARTNER.id])
+    await expect(eraseEnquiry(db, PARTNER, { id }, here(), LOST_AT)).rejects.toMatchObject({ code: 'not_found' })
+  })
+
+  it('is refused for one that is open or a client now', async () => {
+    const { id } = saveEnquiry(db, PARTNER, { values: { name: 'Quay Test LLP' } }, LOST_AT)
+    await expect(eraseEnquiry(db, PARTNER, { id }, here(), LOST_AT)).rejects.toThrow('Mark it as lost first')
+    db.prepare("UPDATE enquiries SET status = 'won', client_id = ?, won_at = ? WHERE id = ?").run(addClient(db, { name: 'Quay Test LLP' }), LOST_AT.toISOString(), id)
+    await expect(eraseEnquiry(db, PARTNER, { id }, here(), LOST_AT)).rejects.toThrow('kept with the client')
+    expect(left()).toEqual([id])
+  })
+
+  it('says why it is still there when its folder can’t go', async () => {
+    const id = await lostWithFolder('Harbour Test Ltd')
+    const held = here({ remove: () => Promise.reject(Object.assign(new Error('no'), { code: 'EPERM' })) })
+    const opens = here({ remove: async () => void setEnquiryStatus(db, PARTNER, { id, status: 'new' }, LOST_AT) })
+    await expect(eraseEnquiry(db, PARTNER, { id }, nowhere, LOST_AT)).rejects.toMatchObject({ code: 'conflict', message: expect.stringContaining('can’t be reached') })
+    await expect(eraseEnquiry(db, PARTNER, { id }, held, LOST_AT)).rejects.toMatchObject({ code: 'conflict', message: expect.stringContaining('open in another program') })
+    await expect(eraseEnquiry(db, PARTNER, { id }, opens, LOST_AT)).rejects.toMatchObject({ code: 'conflict', message: expect.stringContaining('opened this enquiry again') })
+    expect(left()).toEqual([id])
   })
 })

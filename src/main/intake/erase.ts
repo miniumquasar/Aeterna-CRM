@@ -5,7 +5,8 @@
  * What the practice knows of someone who didn't become a client is kept for
  * the period in force (settings.ts) and then erased: the enquiry, its
  * timeline, the messages attached to it, and its folder with every file in
- * it. Only a lost one is ever erased, and only by this file.
+ * it. A partner can erase one sooner, when somebody asks for it. Only a lost
+ * one is ever erased, and only by this file.
  *
  * The folder goes first (files/hand-over.ts), and the records after it: a
  * folder whose record had gone would never be erased. So while the client
@@ -20,9 +21,13 @@
 import { todayInLondon } from '@shared/domain/dates'
 import type { Actor } from '@shared/domain/roles'
 import { recordChange, SYSTEM_ACTOR, type SystemActor } from '../access/audit'
+import { requireRole } from '../access/policy'
 import type { Db } from '../db/connection'
 import type { EnquiriesRow } from '../db/schema.generated'
 import { eraseFolder, type Erased, type HandOverDeps } from '../files/hand-over'
+import { conflict } from '../ipc/errors'
+import { record, requiredId } from '../ipc/input'
+import { enquiryFor } from './access'
 
 type Lost = Pick<EnquiriesRow, 'id' | 'folder_id' | 'lost_on'>
 
@@ -51,4 +56,22 @@ export async function eraseLostEnquiries(db: Db, findPlace: () => Promise<HandOv
     else if (outcome.reason !== 'opened') told.waiting++
   }
   return told
+}
+
+/** Why a lost enquiry a partner asked to erase is still there. */
+const STILL_THERE = {
+  not_reached: 'The client folders can’t be reached just now, so the enquiry’s folder can’t be erased and the enquiry is still here. Check the drive or the network, then try again.',
+  in_use: 'A file in the enquiry’s folder is open in another program, so the enquiry is still here. Close it, then try again.',
+  opened: 'Somebody has just opened this enquiry again, so it wasn’t erased.'
+} as const
+
+/** Erases a lost enquiry now, for a partner, and gives its id. */
+export async function eraseEnquiry(db: Db, actor: Actor, req: { id: number } | undefined, findPlace: () => Promise<HandOverDeps | null>, now: Date): Promise<number> {
+  requireRole(actor, 'partner', 'erase an enquiry')
+  const enquiry = enquiryFor(db, actor, requiredId(record(req).id, 'id', 'The enquiry'))
+  if (enquiry.status === 'won') throw conflict('This enquiry is a client now, so it is kept with the client.')
+  if (enquiry.status !== 'lost') throw conflict('Only a lost enquiry can be erased. Mark it as lost first.')
+  const outcome = await erase(db, actor, enquiry, findPlace, now)
+  if (!outcome.erased) throw conflict(STILL_THERE[outcome.reason])
+  return enquiry.id
 }
