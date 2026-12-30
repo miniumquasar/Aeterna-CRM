@@ -1,0 +1,54 @@
+/**
+ * Erasing a lost enquiry (block 11C, 08 §6; docs/04_TRD.md §9.20). Owned by
+ * the intake domain.
+ *
+ * What the practice knows of someone who didn't become a client is kept for
+ * the period in force (settings.ts) and then erased: the enquiry, its
+ * timeline, the messages attached to it, and its folder with every file in
+ * it. Only a lost one is ever erased, and only by this file.
+ *
+ * The folder goes first (files/hand-over.ts), and the records after it: a
+ * folder whose record had gone would never be erased. So while the client
+ * folders can't be reached, or a file in the folder is open, nothing of that
+ * enquiry is erased, and it is tried again the next day. The messages domain's
+ * records go with the enquiry's (their keys are CASCADE).
+ *
+ * One entry in the audit log says that a lost enquiry was erased, the day it
+ * was lost and how much went with it, and nothing of whose it was. A backup
+ * made before still holds it, until that backup is tidied away.
+ */
+import { todayInLondon } from '@shared/domain/dates'
+import type { Actor } from '@shared/domain/roles'
+import { recordChange, SYSTEM_ACTOR, type SystemActor } from '../access/audit'
+import type { Db } from '../db/connection'
+import type { EnquiriesRow } from '../db/schema.generated'
+import { eraseFolder, type Erased, type HandOverDeps } from '../files/hand-over'
+
+type Lost = Pick<EnquiriesRow, 'id' | 'folder_id' | 'lost_on'>
+
+/** Erases one lost enquiry, whole, or says why it is still there: `opened` when somebody opened it again meanwhile. */
+async function erase(db: Db, who: Actor | SystemActor, enquiry: Lost, place: () => Promise<HandOverDeps | null>, now: Date): Promise<Erased | { erased: false; reason: 'opened' }> {
+  const folder: Erased = enquiry.folder_id === null ? { erased: true, files: 0 } : await eraseFolder(db, enquiry.folder_id, await place())
+  if (!folder.erased) return folder
+  return db.transaction(() => {
+    const entries = Number(db.prepare('SELECT count(*) FROM enquiry_entries WHERE enquiry_id = ?').pluck().get(enquiry.id))
+    if (db.prepare("DELETE FROM enquiries WHERE id = ? AND status = 'lost'").run(enquiry.id).changes === 0) return { erased: false as const, reason: 'opened' as const }
+    recordChange(db, who, { action: 'enquiries.erase', entity: 'enquiry', entityId: enquiry.id, summary: 'Erased a lost enquiry', before: { lostOn: enquiry.lost_on, entries, files: folder.files } }, now)
+    return folder
+  })()
+}
+
+/** Erases every lost enquiry whose day has come. Gives how many went, and how many wait for their folder to be reached or let go. */
+export async function eraseLostEnquiries(db: Db, findPlace: () => Promise<HandOverDeps | null>, now: Date): Promise<{ erased: number; waiting: number }> {
+  const due = db.prepare("SELECT id, folder_id, lost_on FROM enquiries WHERE status = 'lost' AND erase_on <= ? ORDER BY erase_on, id").all(todayInLondon(now)) as Lost[]
+  // The place is looked for once, and only when a folder has to go.
+  let place: Promise<HandOverDeps | null> | null = null
+  const once = (): Promise<HandOverDeps | null> => (place ??= findPlace())
+  const told = { erased: 0, waiting: 0 }
+  for (const enquiry of due) {
+    const outcome = await erase(db, SYSTEM_ACTOR, enquiry, once, now)
+    if (outcome.erased) told.erased++
+    else if (outcome.reason !== 'opened') told.waiting++
+  }
+  return told
+}
