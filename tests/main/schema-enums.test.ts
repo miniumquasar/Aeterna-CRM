@@ -94,6 +94,7 @@ import { CLIENT_STATUSES } from '@shared/domain/client-status'
 import { CLIENT_FILE_SOURCES, CLIENT_FILE_STATES, FILE_FOLDER_KINDS, FILE_SCAN_CAUSES, FILE_TAG_COLOURS, FILE_TAG_KINDS } from '@shared/domain/files'
 import { DEADLINE_KINDS, HMRC_SUBMISSION_KINDS, ITSA_YEAR_STATUSES } from '@shared/domain/deadlines'
 import { ENQUIRY_ENTRY_KINDS, ENQUIRY_SOURCES, ENQUIRY_STATUSES, LOST_REASONS } from '@shared/domain/intake'
+import { MESSAGE_CHANNELS, MESSAGE_FILE_STATES, MESSAGE_SOURCES, MESSAGE_STATES, SENDER_RULES } from '@shared/domain/messages'
 import { AUTHORISATION_METHODS, AUTHORISATION_STATUSES, CONSENT_METHODS, LOGIN_KINDS, SECRET_FIELDS } from '@shared/domain/reference-types'
 import type { ReferenceVerdict } from '@shared/domain/references'
 import { ROLES } from '@shared/domain/roles'
@@ -180,6 +181,14 @@ const SHARED: Record<string, readonly string[]> = {
   'itsa_obligations.environment': HMRC_ENVIRONMENT_NAMES,
   'itsa_status.environment': HMRC_ENVIRONMENT_NAMES,
   'itsa_status.status': ITSA_YEAR_STATUSES,
+  'message_files.category': DOCUMENT_CATEGORIES,
+  'message_files.state': MESSAGE_FILE_STATES,
+  'message_senders.channel': MESSAGE_CHANNELS,
+  'message_senders.rule': SENDER_RULES,
+  'messages.channel': MESSAGE_CHANNELS,
+  'messages.direction': COMM_DIRECTIONS,
+  'messages.source': MESSAGE_SOURCES,
+  'messages.state': MESSAGE_STATES,
   'payroll_scheme_years.rti_status': RTI_STATUSES,
   'payroll_schemes.frequency': PAYROLL_FREQUENCIES,
   'payroll_schemes.status': PAYROLL_STATUSES,

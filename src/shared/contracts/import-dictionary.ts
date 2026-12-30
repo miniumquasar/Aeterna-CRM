@@ -189,6 +189,25 @@ export const DICTIONARY_TABLES: readonly TableSpec[] = [
     labels: { ...BY, enquiry_id: 'Enquiry', moved_to: 'Moved to', happened_at: 'When', duration_minutes: 'Length (minutes)', author_id: 'Logged by' },
     description: 'What has passed with each enquiry: messages, calls, meetings, notes and its steps. They become the client’s communications when it is converted.'
   },
+  {
+    table: 'messages', label: 'Messages held for review', domain: 'communications', grain: 'message', browse: 'managers', client: CLIENT, orderBy: 'sent_at',
+    labels: {
+      state: 'What became of it', source: 'How it came', outside_id: 'Message ID', sender_name: 'Sender', sender_address: 'Address or number', sender_key: 'Matched by', sent_at: 'Sent', delete_on: 'Deleted on',
+      enquiry_id: 'Enquiry', communication_id: 'On the client’s record', enquiry_entry_id: 'On the enquiry’s timeline', decided_at: 'Decided', decided_by: 'Decided by'
+    },
+    description: 'Messages from senders the app could not place, until a person attaches one, blocks its sender or dismisses it. A dismissed one keeps nothing of its sender or text.'
+  },
+  {
+    table: 'message_files', label: 'Files of held messages', domain: 'communications', grain: 'file of a message', browse: 'managers', orderBy: 'message_id',
+    client: { kind: 'via', column: 'message_id', table: 'messages', key: 'id', clientColumn: 'client_id' },
+    labels: { ...BY, message_id: 'Message', file_name: 'File name', size_bytes: 'Size (bytes)', sha256: 'Fingerprint (SHA-256)', state: 'What became of it', client_file_id: 'Client file' },
+    description: 'The files that came with held messages, and what became of each. No content.'
+  },
+  {
+    table: 'message_senders', label: 'Senders remembered or blocked', domain: 'communications', grain: 'sender', browse: 'managers', client: CLIENT, orderBy: 'shown_as',
+    labels: { ...BY, sender_key: 'Matched by', shown_as: 'Address or number', rule: 'What happens', turned_away: 'Messages not stored' },
+    description: 'Which client a sender’s next message is offered to, and whose messages aren’t stored at all, with how many have been turned away.'
+  },
 
   // ── References and access ────────────────────────────────────────────────
   { table: 'client_identifiers', label: 'Further references', domain: 'references_access', grain: 'reference', browse: 'everyone', client: CLIENT, orderBy: 'kind', labels: { ...BY, note_verdict: 'Check' }, description: 'CIS, EORI, TRS, CGT property account, SDLT, charity and every other reference beyond the client record, each checked by its own rule.' },
