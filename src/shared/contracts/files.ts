@@ -645,6 +645,18 @@ export interface FilesContract {
    * why, and is still sealed.
    */
   'files.unseal': ChannelSpec<{ ids: number[]; subFolder: string; confirmIdentity?: boolean | null }, UnsealFilesResult>
+
+  // The files in an enquiry's folder (block 11C): for whoever may work on the enquiry, and `unavailable` while either switch is off.
+  'enquiryFiles.list': ChannelSpec<{ enquiryId: number }, EnquiryFiles>
+  /** Copies files chosen in the dialog the main process shows into the folder's General, or the sub-folder named. */
+  'enquiryFiles.add': ChannelSpec<{ enquiryId: number; subFolder?: string | null }, EnquiryFilesAdded>
+  /** Files what the clipboard holds: one file, or a picture. */
+  'enquiryFiles.paste': ChannelSpec<{ enquiryId: number; subFolder?: string | null }, EnquiryFilesAdded>
+  /** Opens a file in its own program, or shows it in its folder when its type is not one the app opens. */
+  'enquiryFiles.open': ChannelSpec<{ id: number }, OpenFileResult>
+  'enquiryFiles.show': ChannelSpec<{ id: number }, void>
+  /** Opens the enquiry's folder in File Explorer or Finder, made first if it isn't there. */
+  'enquiryFiles.openFolder': ChannelSpec<{ enquiryId: number }, void>
 }
 
 export const filesChannels = {
@@ -670,5 +682,11 @@ export const filesChannels = {
   'files.tag': { kind: 'write' },
   'files.forget': { kind: 'write' },
   'files.seal': { kind: 'write' },
-  'files.unseal': { kind: 'write' }
+  'files.unseal': { kind: 'write' },
+  'enquiryFiles.list': { kind: 'read' },
+  'enquiryFiles.add': { kind: 'write' },
+  'enquiryFiles.paste': { kind: 'write' },
+  'enquiryFiles.open': { kind: 'read' },
+  'enquiryFiles.show': { kind: 'read' },
+  'enquiryFiles.openFolder': { kind: 'read' }
 } as const satisfies ChannelTable<FilesContract>
