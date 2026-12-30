@@ -5,7 +5,8 @@ import { openMemoryDatabase, type Db } from '@main/db/connection'
 import { migrate } from '@main/db/migrate'
 import { MIGRATIONS } from '@main/db/migrations'
 import { setSetting } from '@main/db/settings'
-import { intakePeriods, readIntakePeriods, saveIntakePeriods, setHeldMessages } from '@main/intake/settings'
+import { setMessagesKeeper } from '@main/intake/messages-keeper'
+import { intakePeriods, readIntakePeriods, saveIntakePeriods } from '@main/intake/settings'
 
 const PARTNER = { id: 1, name: 'Pat Partner', role: 'partner' } as Actor
 const MANAGER = { id: 2, name: 'Mo Manager', role: 'manager' } as Actor
@@ -23,7 +24,7 @@ beforeEach(() => {
   lost.run(3, 'Dock Test', '2026-09-01', '2026-09-01')
   db.prepare("INSERT INTO enquiries (id, name) VALUES (4, 'Pier Test Ltd')").run()
 })
-afterEach(() => setHeldMessages(null))
+afterEach(() => setMessagesKeeper(null))
 
 const days = (): unknown[] => db.prepare('SELECT erase_on FROM enquiries ORDER BY id').pluck().all()
 const DAYS_BEFORE = ['2027-03-29', '2027-02-18', '2026-11-30', null]
@@ -68,7 +69,12 @@ describe('how long enquiries and messages are kept', () => {
 
   it('asks the messages domain about held messages, and has it move them', () => {
     const moved: number[] = []
-    setHeldMessages({ dueBy: (_db, today, d) => (today === '2026-12-30' && d < 90 ? 4 : 1), moveTo: (_db, d) => void moved.push(d) })
+    setMessagesKeeper({
+      dueBy: (_db, today, d) => (today === '2026-12-30' && d < 90 ? 4 : 1),
+      moveTo: (_db, d) => void moved.push(d),
+      erased: () => () => undefined,
+      converting: () => Promise.reject(new Error('not asked for here'))
+    })
     expect(saveIntakePeriods(db, PARTNER, { heldDays: 14 }, NOW)).toEqual({ confirm: { enquiries: 0, messages: 3 } })
     expect(moved).toEqual([])
     expect(saveIntakePeriods(db, PARTNER, { heldDays: 14, confirm: true }, NOW)).toEqual({ saved: { lostDays: 90, heldDays: 14 } })
