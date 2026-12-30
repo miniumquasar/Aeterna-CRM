@@ -83,6 +83,18 @@ export interface ClientFolder {
   missingSince: string | null
 }
 
+/** A folder the app keeps in the place, whosever it is: a client's, at the top of the place, or an enquiry's (block 11C), under `Enquiries`. */
+export interface PlacedFolder {
+  id: number
+  /** The folder's own name: one part of a path. */
+  folderName: string
+  /** True for an enquiry's. */
+  enquiry?: boolean
+}
+
+/** Where a folder is, from the place's path. */
+export const folderPath = (root: string, folder: PlacedFolder): string => (folder.enquiry ? join(root, ENQUIRIES_FOLDER, folder.folderName) : join(root, folder.folderName))
+
 type Who = Actor | SystemActor | null
 
 const COLUMNS = 'id, kind, client_id, folder_name, made_at, seen_at, missing_since, created_at, updated_at, created_by, updated_by'
@@ -161,14 +173,14 @@ export function ensureFolderRow(db: Db, clientId: number, who: Who, now: Date = 
 }
 
 /**
- * Forgets that any client's folder was ever made, because the folders are
+ * Forgets that any folder was ever made, an enquiry's as a client's, because the folders are
  * started again in an empty place: the next pass makes each one anew, under
  * the name its record has, instead of recording them all as missing. The
  * files' own records stay, for the files a backup puts back. Runs inside the
  * caller's transaction.
  */
 export function forgetFoldersMade(db: Db, by: number, now: Date): void {
-  db.prepare("UPDATE file_folders SET made_at = NULL, seen_at = NULL, missing_since = NULL, updated_at = ?, updated_by = ? WHERE kind = 'client'").run(nowIso(now), by)
+  db.prepare("UPDATE file_folders SET made_at = NULL, seen_at = NULL, missing_since = NULL, updated_at = ?, updated_by = ?").run(nowIso(now), by)
 }
 
 /**
@@ -455,7 +467,7 @@ function settle(db: Db, write: Writers, row: FolderRecord, found: Found, who: Wh
   return false
 }
 
-type Made =
+export type Made =
   /** `whole` is false when a sub-folder couldn't be made; `code` is then the system's word for why. */
   | { is: 'made'; whole: boolean; code?: string }
   /** A folder took the name since the top level was read: another PC's pass made it. */
@@ -464,10 +476,16 @@ type Made =
   | { is: 'refused'; code: string }
 
 /**
- * Makes one client folder straight under the place, then its sub-folders.
- * It never replaces anything: a name that is taken stays as it is.
+ * Makes one folder straight under `root` (the place, for a client's), then its
+ * sub-folders. It never replaces anything: a name that is taken stays as it is.
  */
-async function makeOne(root: string, folderName: string, limitMs: number, make: (path: string) => Promise<unknown>): Promise<Made> {
+export async function makeOne(
+  root: string,
+  folderName: string,
+  limitMs: number,
+  make: (path: string) => Promise<unknown>,
+  subFolders: ReadonlyArray<{ readonly name: string }> = SUB_FOLDERS
+): Promise<Made> {
   const target = join(root, folderName)
   // One part of a path, inside the place: the table's own rule, held again here before anything is made.
   if (basename(target) !== folderName || !isInside(root, target)) return { is: 'refused', code: 'EINVAL' }
@@ -481,7 +499,7 @@ async function makeOne(root: string, folderName: string, limitMs: number, make: 
       return { is: 'refused', code: codeOf(again) || 'UNKNOWN' }
     }
   }
-  const subs = await Promise.allSettled(SUB_FOLDERS.map((sub) => within(limitMs, () => make(join(target, sub.name)))))
+  const subs = await Promise.allSettled(subFolders.map((sub) => within(limitMs, () => make(join(target, sub.name)))))
   const failed = subs.find((sub): sub is PromiseRejectedResult => sub.status === 'rejected' && codeOf(sub.reason) !== 'EEXIST')
   return failed ? { is: 'made', whole: false, code: codeOf(failed.reason) || 'UNKNOWN' } : { is: 'made', whole: true }
 }
