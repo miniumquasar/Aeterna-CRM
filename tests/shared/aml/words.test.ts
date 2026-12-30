@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
   actionWords,
@@ -77,6 +79,30 @@ describe('audit words', () => {
     expect(actionWords('people.setRole')).toBe('People · role changed')
     expect(actionWords('something.doThing')).toBe('Something · do thing')
     expect(actionWords('restart')).toBe('Restart')
+  })
+
+  it('have words of their own for everything the files domain records', () => {
+    // Read from the source, so that an action added later can't be left to its key.
+    const root = resolve(__dirname, '../../..')
+    const sources = [join(root, 'src/main/ipc/files.ts'), ...readdirSync(join(root, 'src/main/files')).map((name) => join(root, 'src/main/files', name))]
+    const written = sources.flatMap((path) => [...readFileSync(path, 'utf8').matchAll(/action: ['`](files?[A-Za-z]*\.[^'`]+)['`]/g)].map((match) => match[1]))
+    // One is put together where it is written: `files.folder.${how}`.
+    const found = [...new Set(written)].flatMap((action) => (action === 'files.folder.${how}' ? ['files.folder.adopt', 'files.folder.follow', 'files.folder.find'] : [action]))
+    expect(found.length).toBeGreaterThan(18)
+    for (const action of found) {
+      expect(action).toMatch(/^files\.[A-Za-z.]+$/)
+      const words = actionWords(action)
+      const verb = action.slice('files.'.length)
+      expect(words, action).toMatch(/^Client files · [a-zPC ]+$/)
+      expect(words, `${action} is read from its key`).not.toBe(`Client files · ${wordsFromKey(verb)}`)
+    }
+    expect(actionWords('files.location.startAgain')).toBe('Client files · started again in a new place')
+    expect(actionWords('files.folder.follow')).toBe('Client files · folder renamed outside the app')
+    expect(actionWords('files.add')).toBe('Client files · added')
+    expect(actionWords('backup.restoreClientFolders')).toBe('Backups · client folders put back')
+    expect(actionWords('documents.generate')).toBe('Documents · made by the app')
+    expect(['client_file', 'file_folder', 'file_location', 'file_tag'].map(entityWords)).toEqual(['Client file', 'Client folder', 'Client folders’ place', 'Tag for client files'])
+    expect(['pc', 'subFolder', 'sizeBytes', 'folderName'].map(fieldWords)).toEqual(['PC', 'folder', 'size in bytes', 'folder name'])
   })
 
   it('say who, and give a fingerprint to write down', () => {

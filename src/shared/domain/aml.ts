@@ -382,7 +382,15 @@ const FIELD_WORDS: Record<string, string> = {
   trading_name: 'trading name',
   legacy_ref: 'reference in the old system',
   must_change_password: 'must change password',
-  failed_sign_ins: 'failed sign-ins'
+  failed_sign_ins: 'failed sign-ins',
+  client_file: 'client file',
+  file_folder: 'client folder',
+  file_location: 'client folders’ place',
+  file_tag: 'tag for client files',
+  sub_folder: 'folder',
+  size_bytes: 'size in bytes',
+  already_held_folders: 'already held folders',
+  pc: 'PC'
 }
 
 /**
@@ -455,7 +463,27 @@ const VERB_WORDS: Record<string, string> = {
   enter: 'entered',
   finish: 'finished',
   verify: 'verified',
-  createfirstpartner: 'first partner created'
+  createfirstpartner: 'first partner created',
+  generate: 'made by the app',
+  restoreclientfolders: 'client folders put back',
+  // Client folders and files (block 11B): what follows the area may name what was changed as well.
+  'location.choose': 'place chosen',
+  'location.connect': 'PC connected',
+  'location.adopt': 'place confirmed',
+  'location.startagain': 'started again in a new place',
+  'folder.record': 'folder named',
+  'folder.make': 'folder made',
+  'folder.adopt': 'folder taken as found',
+  'folder.follow': 'folder renamed outside the app',
+  'folder.find': 'folder found again',
+  'folders.make': 'folders made',
+  'tag.save': 'tag saved',
+  'tag.remove': 'tag removed',
+  'tags.set': 'tags changed',
+  move: 'moved',
+  seal: 'sealed',
+  unseal: 'unsealed',
+  forget: 'record removed'
 }
 
 /** The areas the actions start with, in words. */
@@ -488,6 +516,7 @@ const AREA_WORDS: Record<string, string> = {
   comms: 'Communications',
   communications: 'Communications',
   documents: 'Documents',
+  files: 'Client files',
   templates: 'Templates',
   email: 'Email',
   references: 'References',
