@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `docs/phase-11e-design`, from the integration branch at `5699d5e`; the app's code is as at `85ebf2e` · **Last recorded pass:** 402, on `76e7470` (the full check of `feat/mail-on`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `feat/group-reminders`, from the integration branch at `d0a0c1c`; the app's code is as at `aaea4ba` · **Last recorded pass:** 402, on `76e7470` (the full check of `feat/mail-on`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
@@ -45,8 +45,8 @@
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 139 of 139 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 331 of 339 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A, 9B and 9D now (OD-113), 9G, the Mac app, now (OD-132), the later blocks when the owner says yes; *(13 Dec 2026, OD-144)* 9G's P9.61 to P9.68c were built and ticked on `chore/merge-9g`, which never merges here; 9G's Close, P9.69 and every later Mac task are done in Aeterna-CRM-MAC. *(pass 365, F1)* Was: "9G and every later Mac task are built in Aeterna-CRM-MAC" | 73 of 101 done |
-| 11 | Client files, messages and onboarding (the owner's approval of 25 Dec 2026, OD-146; `08_Client_Files_Messages_Onboarding.md`): block 11A, clear the way; then client folders and tags (11B, filed 25 Dec 2026 by P11.6), enquiries and the review list (11C), email in and out (11D), group reminders by email (11E), the WhatsApp link after its trial (11F), onboarding (11G), proposals and letters (11H) and Microsoft 365 mailboxes (11I), each block filed by its own design task | 379 of 423 done |
-| **All** | | **1975 of 2058 done** |
+| 11 | Client files, messages and onboarding (the owner's approval of 25 Dec 2026, OD-146; `08_Client_Files_Messages_Onboarding.md`): block 11A, clear the way; then client folders and tags (11B, filed 25 Dec 2026 by P11.6), enquiries and the review list (11C), email in and out (11D), group reminders by email (11E), the WhatsApp link after its trial (11F), onboarding (11G), proposals and letters (11H) and Microsoft 365 mailboxes (11I), each block filed by its own design task | 394 of 424 done |
+| **All** | | **1990 of 2059 done** |
 | Build order | The owner's actions A1–A26 and the stage steps S2.1–S7.3 and S11.1 (*Build order*). *(25 Dec 2026, OD-146)* Was: "A1–A20", 16 of 44. *(25 Dec 2026, P11.6)* Was: "A1–A25 and the stage steps S2.1–S7.3", 16 of 49. *(28 Dec 2026, A25)* Was: 16 of 51 | 17 of 51 done |
 
 ---
@@ -277,7 +277,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 521 (516 done) | Stage 5 done | S6.5 |
 | **7. Income Tax live** | HMRC's approval after SDST's answer, the production scope, a release and a reconnect; shadow mode and the pilot | 2 | SDST confirms (A4 a) | S7.3 |
 | **8. Later** | 07's C12: Income Tax filing, the Assist APIs, the Self Assessment account, each after its own design pass (parked list) | — | HMRC availability; owner decisions | — |
-| **11. Phase 11: client files, messages and onboarding** | The owner's approval of 25 Dec 2026 (OD-146; `08_Client_Files_Messages_Onboarding.md`). Block 11A clears the way: the decisions, the unzipper override (OD-134 as changed), what else the audits report, the plan tools, the Close of `fix/key-and-temp-store` and block 11B's design. Then blocks 11B to 11I in 08 §11's order, each filed by its own design task and switched on by its own task. *(25 Dec 2026, P11.6)* Block 11B, client folders and tags, is filed: P11.7 to P11.72, on twelve branches | 423 (379 done) | Now (the owner's approval of 25 Dec 2026, OD-146) | Each block's switch-on task and its Installer pass (A21 to A26). For block 11B: P11.71, after A21 and A26 |
+| **11. Phase 11: client files, messages and onboarding** | The owner's approval of 25 Dec 2026 (OD-146; `08_Client_Files_Messages_Onboarding.md`). Block 11A clears the way: the decisions, the unzipper override (OD-134 as changed), what else the audits report, the plan tools, the Close of `fix/key-and-temp-store` and block 11B's design. Then blocks 11B to 11I in 08 §11's order, each filed by its own design task and switched on by its own task. *(25 Dec 2026, P11.6)* Block 11B, client folders and tags, is filed: P11.7 to P11.72, on twelve branches | 424 (394 done) | Now (the owner's approval of 25 Dec 2026, OD-146) | Each block's switch-on task and its Installer pass (A21 to A26). For block 11B: P11.71, after A21 and A26 |
 
 ### The order in full
 
@@ -300,7 +300,7 @@ Only the code spans are the order; the words around them say what each group is.
   - **6A.** The rest of Phase 3, then Phase 4 (with P1.3b to P1.3g, the secret scan widened and `.gitignore` with it, straight after P4.1), ending in the release candidate: `P3.53–P3.59, P3.62, P3.62a, P3.63, P3.63a, P3.64, P3.64a, P3.66–P3.71a, P3.74–P3.81a, P3.86, P3.86a, P3.82–P3.85a, P3.87–P3.91a, P3.93, P3.93a, P3.95–P3.108a, P3.110, P3.110a, P3.111, P3.111c, P3.112, P3.112a, P3.114, P3.114a, P3.115, P3.115a, P3.115b, P3.117–P3.122b, P3.124, P3.124a, P3.124b, P3.125, P3.125a, P3.127, P3.127a, P3.128, P3.128a, P3.128b, P3.130–P3.140a, P3.142–P3.152a, P3.154, P3.154a, P3.156–P3.170va, P3.172, P3.172aa–P3.172dp, P3.173, P3.173a, P3.173b, P3.173c, P3.173d, P3.173e, P3.174, P4.1, P1.3b, P1.3c, P1.3d, P1.3e, P1.3f, P1.3g, P4.1a, P4.2, P4.2a, P4.17, P4.17a, P4.3–P4.16e, P4.18–P4.25d, P4.27, P4.27a, P4.27b, P4.27c, P4.27d, P4.27e, P4.27f, P4.27g, P4.27h, P4.27i, P4.27j, P4.27ja, P4.26, P4.28–P4.43, P4.32a, P4.31, P4.32`. Then S6.1.
   - **6B.** The evidence pack, which follows 6A's accessibility statement, then HMRC's approval and the pilot: `P8.93, P8.97, P8.100`. S6.2 to S6.4 come between HMRC's approval and the pilot, and S6.5 closes the stage.
 - **Stage 7.** `P8.99, P8.1b`, then S7.1 to S7.3.
-- **Stage 11. Phase 11 (OD-146), taken now.** The owner's approval of 25 Dec 2026. Block 11A first: the records; then the unzipper override, what else the audits report and the plan tools on one branch, merged with the first *Full check* since pass 346; then the Close of the fix branch that has waited on that check since 11 Dec 2026; then block 11B's design: `P11.1, P11.2, P11.2a, P11.2b, P11.2c, P11.3, P11.4, P11.5, P11.6`. Then block 11B, client folders and tags (filed by that design on 25 Dec 2026), branch by branch in the order of its table, each branch merged before the next is cut: `P11.7, P11.8, P11.8a, P11.8aa, P11.8ab, P11.8b, P11.8ba, P11.8bb, P11.8c, P11.8d, P11.9, P11.9a, P11.9b, P11.10, P11.11, P11.12, P11.13, P11.14, P11.14a, P11.15, P11.15a, P11.14b, P11.15b, P11.16, P11.16a, P11.16b, P11.17, P11.17a, P11.18, P11.18a, P11.18b, P11.19, P11.19a, P11.20, P11.21, P11.22, P11.23, P11.24, P11.24a, P11.24b, P11.24c, P11.25, P11.26, P11.27, P11.28, P11.28a, P11.28b, P11.28ba, P11.28c, P11.29, P11.29a, P11.29b, P11.29c, P11.30, P11.30a, P11.31, P11.31a, P11.31b, P11.32, P11.33, P11.34, P11.34a, P11.34b, P11.34c, P11.35, P11.36, P11.36a, P11.37, P11.38, P11.38a, P11.38b, P11.39, P11.39a, P11.40, P11.40a, P11.41, P11.41a, P11.42, P11.42a, P11.43, P11.43a, P11.43c, P11.43b, P11.44, P11.44a, P11.44b, P11.45, P11.45a, P11.46, P11.46a, P11.46b, P11.47, P11.47a, P11.47b, P11.48, P11.48a, P11.49, P11.49a, P11.49b, P11.50, P11.50a, P11.50b, P11.51, P11.51a, P11.51b, P11.51c, P11.51d, P11.52, P11.52a, P11.53, P11.53a, P11.53b, P11.53c, P11.53d, P11.54, P11.54a, P11.54b, P11.55, P11.55a, P11.56, P11.56a, P11.57, P11.57a, P11.58, P11.58a, P11.58b, P11.59, P11.59a, P11.59c, P11.59b, P11.59d, P11.60, P11.60a, P11.61, P11.61d, P11.61a, P11.61e, P11.61f, P11.61b, P11.61c, P11.62, P11.62a, P11.63c, P11.63d, P11.63, P11.63a, P11.63b, P11.63e, P11.64, P11.64a, P11.64b, P11.64c, P11.65, P11.65c, P11.65d, P11.65e, P11.65f, P11.65a, P11.65l, P11.65g, P11.65h, P11.65i, P11.65b, P11.65j, P11.65k, P11.66b, P11.66, P11.66a, P11.67, P11.68, P11.69, P11.70, P11.70a, P11.70b, P11.70c, P11.70d, P11.70e, P11.70f, P11.71, P11.71a, P11.71b, P11.72`. Then block 11C, enquiries and the review list (filed by P11.72 on 30 Dec 2026), the same way: `P11.73, P11.74, P11.75, P11.76, P11.77, P11.78, P11.79, P11.80, P11.81, P11.82, P11.83, P11.84, P11.85, P11.86, P11.87, P11.88, P11.89, P11.89a, P11.89b, P11.90, P11.91, P11.92, P11.93, P11.94, P11.95, P11.96, P11.97, P11.98, P11.99, P11.100, P11.101, P11.102, P11.102a, P11.103, P11.104, P11.105, P11.106, P11.107, P11.108, P11.109, P11.110, P11.111, P11.112, P11.113, P11.114, P11.115, P11.116, P11.117, P11.118, P11.119, P11.120, P11.121, P11.122, P11.123, P11.124, P11.125, P11.125a, P11.126, P11.127, P11.128, P11.129, P11.130, P11.131, P11.132, P11.133, P11.134, P11.135, P11.136, P11.137, P11.138, P11.139, P11.140, P11.141, P11.142, P11.143, P11.144, P11.145, P11.146, P11.147, P11.148, P11.149, P11.150, P11.151, P11.152, P11.153, P11.154, P11.155, P11.156, P11.157, P11.158, P11.159, P11.160, P11.161, P11.162, P11.163, P11.164, P11.165, P11.166, P11.167, P11.168, P11.169, P11.170, P11.171, P11.172, P11.173, P11.174, P11.175, P11.176, P11.177, P11.178, P11.178a, P11.178b, P11.178c, P11.179, P11.180, P11.181, P11.182, P11.183, P11.184, P11.185, P11.186, P11.187, P11.188, P11.189, P11.190, P11.191, P11.192, P11.193, P11.194, P11.195, P11.196, P11.197, P11.197a, P11.198, P11.199, P11.200, P11.201, P11.202, P11.203`. Then block 11D, email in and out (filed by P11.202 on 31 Dec 2026), the same way: `P11.204, P11.205, P11.206, P11.207, P11.208, P11.209, P11.210, P11.211, P11.212, P11.213, P11.214, P11.215, P11.216, P11.217, P11.218, P11.219, P11.220, P11.221, P11.222, P11.223, P11.224, P11.225, P11.226, P11.227, P11.228, P11.229, P11.230, P11.231, P11.232, P11.233, P11.234, P11.235, P11.236, P11.237, P11.238, P11.239, P11.240, P11.241, P11.242, P11.243, P11.244, P11.245, P11.246, P11.247, P11.248, P11.249, P11.250, P11.251, P11.252, P11.253, P11.254, P11.255, P11.256, P11.257`. Then block 11E, group reminders by email (filed by P11.256 on 31 Dec 2026), the same way: `P11.258, P11.259, P11.260, P11.261, P11.262, P11.263, P11.264, P11.265, P11.266, P11.267, P11.268, P11.269, P11.270, P11.271, P11.272, P11.273, P11.274, P11.275, P11.276, P11.277, P11.278, P11.279, P11.280, P11.281, P11.282, P11.283, P11.284, P11.285, P11.286, P11.287, P11.288, P11.289, P11.290, P11.291, P11.292, P11.293, P11.294, P11.295, P11.296`. The switch goes on with the last branch but one, after the owner's Installer pass on real PCs (A26); the design of block 11C can be done while that pass is awaited. Each later block's rows join this bullet when its design task files them.
+- **Stage 11. Phase 11 (OD-146), taken now.** The owner's approval of 25 Dec 2026. Block 11A first: the records; then the unzipper override, what else the audits report and the plan tools on one branch, merged with the first *Full check* since pass 346; then the Close of the fix branch that has waited on that check since 11 Dec 2026; then block 11B's design: `P11.1, P11.2, P11.2a, P11.2b, P11.2c, P11.3, P11.4, P11.5, P11.6`. Then block 11B, client folders and tags (filed by that design on 25 Dec 2026), branch by branch in the order of its table, each branch merged before the next is cut: `P11.7, P11.8, P11.8a, P11.8aa, P11.8ab, P11.8b, P11.8ba, P11.8bb, P11.8c, P11.8d, P11.9, P11.9a, P11.9b, P11.10, P11.11, P11.12, P11.13, P11.14, P11.14a, P11.15, P11.15a, P11.14b, P11.15b, P11.16, P11.16a, P11.16b, P11.17, P11.17a, P11.18, P11.18a, P11.18b, P11.19, P11.19a, P11.20, P11.21, P11.22, P11.23, P11.24, P11.24a, P11.24b, P11.24c, P11.25, P11.26, P11.27, P11.28, P11.28a, P11.28b, P11.28ba, P11.28c, P11.29, P11.29a, P11.29b, P11.29c, P11.30, P11.30a, P11.31, P11.31a, P11.31b, P11.32, P11.33, P11.34, P11.34a, P11.34b, P11.34c, P11.35, P11.36, P11.36a, P11.37, P11.38, P11.38a, P11.38b, P11.39, P11.39a, P11.40, P11.40a, P11.41, P11.41a, P11.42, P11.42a, P11.43, P11.43a, P11.43c, P11.43b, P11.44, P11.44a, P11.44b, P11.45, P11.45a, P11.46, P11.46a, P11.46b, P11.47, P11.47a, P11.47b, P11.48, P11.48a, P11.49, P11.49a, P11.49b, P11.50, P11.50a, P11.50b, P11.51, P11.51a, P11.51b, P11.51c, P11.51d, P11.52, P11.52a, P11.53, P11.53a, P11.53b, P11.53c, P11.53d, P11.54, P11.54a, P11.54b, P11.55, P11.55a, P11.56, P11.56a, P11.57, P11.57a, P11.58, P11.58a, P11.58b, P11.59, P11.59a, P11.59c, P11.59b, P11.59d, P11.60, P11.60a, P11.61, P11.61d, P11.61a, P11.61e, P11.61f, P11.61b, P11.61c, P11.62, P11.62a, P11.63c, P11.63d, P11.63, P11.63a, P11.63b, P11.63e, P11.64, P11.64a, P11.64b, P11.64c, P11.65, P11.65c, P11.65d, P11.65e, P11.65f, P11.65a, P11.65l, P11.65g, P11.65h, P11.65i, P11.65b, P11.65j, P11.65k, P11.66b, P11.66, P11.66a, P11.67, P11.68, P11.69, P11.70, P11.70a, P11.70b, P11.70c, P11.70d, P11.70e, P11.70f, P11.71, P11.71a, P11.71b, P11.72`. Then block 11C, enquiries and the review list (filed by P11.72 on 30 Dec 2026), the same way: `P11.73, P11.74, P11.75, P11.76, P11.77, P11.78, P11.79, P11.80, P11.81, P11.82, P11.83, P11.84, P11.85, P11.86, P11.87, P11.88, P11.89, P11.89a, P11.89b, P11.90, P11.91, P11.92, P11.93, P11.94, P11.95, P11.96, P11.97, P11.98, P11.99, P11.100, P11.101, P11.102, P11.102a, P11.103, P11.104, P11.105, P11.106, P11.107, P11.108, P11.109, P11.110, P11.111, P11.112, P11.113, P11.114, P11.115, P11.116, P11.117, P11.118, P11.119, P11.120, P11.121, P11.122, P11.123, P11.124, P11.125, P11.125a, P11.126, P11.127, P11.128, P11.129, P11.130, P11.131, P11.132, P11.133, P11.134, P11.135, P11.136, P11.137, P11.138, P11.139, P11.140, P11.141, P11.142, P11.143, P11.144, P11.145, P11.146, P11.147, P11.148, P11.149, P11.150, P11.151, P11.152, P11.153, P11.154, P11.155, P11.156, P11.157, P11.158, P11.159, P11.160, P11.161, P11.162, P11.163, P11.164, P11.165, P11.166, P11.167, P11.168, P11.169, P11.170, P11.171, P11.172, P11.173, P11.174, P11.175, P11.176, P11.177, P11.178, P11.178a, P11.178b, P11.178c, P11.179, P11.180, P11.181, P11.182, P11.183, P11.184, P11.185, P11.186, P11.187, P11.188, P11.189, P11.190, P11.191, P11.192, P11.193, P11.194, P11.195, P11.196, P11.197, P11.197a, P11.198, P11.199, P11.200, P11.201, P11.202, P11.203`. Then block 11D, email in and out (filed by P11.202 on 31 Dec 2026), the same way: `P11.204, P11.205, P11.206, P11.207, P11.208, P11.209, P11.210, P11.211, P11.212, P11.213, P11.214, P11.215, P11.216, P11.217, P11.218, P11.219, P11.220, P11.221, P11.222, P11.223, P11.224, P11.225, P11.226, P11.227, P11.228, P11.229, P11.230, P11.231, P11.232, P11.233, P11.234, P11.235, P11.236, P11.237, P11.238, P11.239, P11.240, P11.241, P11.242, P11.243, P11.244, P11.245, P11.246, P11.247, P11.248, P11.249, P11.250, P11.251, P11.252, P11.253, P11.254, P11.255, P11.256, P11.257`. Then block 11E, group reminders by email (filed by P11.256 on 31 Dec 2026), the same way: `P11.258, P11.259, P11.260, P11.261, P11.262, P11.263, P11.264, P11.264a, P11.265, P11.266, P11.267, P11.268, P11.269, P11.270, P11.271, P11.272, P11.273, P11.274, P11.275, P11.276, P11.277, P11.278, P11.279, P11.280, P11.281, P11.282, P11.283, P11.284, P11.285, P11.286, P11.287, P11.288, P11.289, P11.290, P11.291, P11.292, P11.293, P11.294, P11.295, P11.296`. The switch goes on with the last branch but one, after the owner's Installer pass on real PCs (A26); the design of block 11C can be done while that pass is awaited. Each later block's rows join this bullet when its design task files them.
 
 ### Owner actions and stage steps
 
@@ -22040,11 +22040,11 @@ What every task of the block keeps to:
 
 ### 11E. Group reminders by email (stage 4; OD-152, OD-153)
 
-Stage 4 of 08 §11, filed by P11.256 on 31 Dec 2026. 08 §7.5 is the plan, and what this design settled stands after it. `01_PRD.md` §4.20, `02_AppFlow.md` §11.5 and §13.15, `03_UI_Spec.md` §7.9, `04_TRD.md` §9.23 and `05_Schema.md` §6.7.17 to §6.7.20 hold its stories, screens, rules and tables, all marked *target* until P11.293 reads each against the code. 39 tasks on 6 branches, taken in this order, each cut from the integration branch once the one before it has merged:
+Stage 4 of 08 §11, filed by P11.256 on 31 Dec 2026. 08 §7.5 is the plan, and what this design settled stands after it. `01_PRD.md` §4.20, `02_AppFlow.md` §11.5 and §13.15, `03_UI_Spec.md` §7.9, `04_TRD.md` §9.23 and `05_Schema.md` §6.7.17 to §6.7.20 hold its stories, screens, rules and tables, all marked *target* until P11.293 reads each against the code. 40 tasks on 6 branches, taken in this order, each cut from the integration branch once the one before it has merged:
 
 | Branch | Tasks | What it brings |
 |---|---|---|
-| `feat/group-reminders` | P11.258 to P11.271 (14) | A group reminder in the main process: its switch, words and tables, who gets one and why the rest don’t, sending one at a time, and its channels |
+| `feat/group-reminders` | P11.258 to P11.271 (15) | A group reminder in the main process: its switch, words and tables, who gets one and why the rest don’t, sending one at a time, and its channels |
 | `feat/came-back` | P11.272 to P11.278 (7) | An email that came back: read from the mail server’s report, and put on the email it is about |
 | `feat/group-screens` | P11.279 to P11.289 (11) | The screens: one reminder, a new one in two steps, the tab of Communications, the client’s switch and the pace |
 | `feat/group-on` | P11.290 to P11.294 (5) | The flow in the built app, the guides, the checks for real PCs, the specifications brought in line, the review |
@@ -22059,7 +22059,7 @@ What every task of the block keeps to:
 - **Nothing personal in the app's log or the audit log** of a group reminder: how many, and not whom (`04_TRD.md` §9.23).
 - **Made-up data only**; the tests' mail servers run on the computer that runs the tests.
 
-- [ ] P11.258 Add the switch for group reminders
+- [x] P11.258 Add the switch for group reminders — 11fa74d
   - Why: OD-146 (2): each stage stays behind a switch of its own; 08 §7.5.
   - Files: `src/shared/files-and-messages.ts`, `src/main/files/switch.ts`, `tests/shared/files/switches.test.ts`
   - Depends on: P11.256, P11.255
@@ -22067,8 +22067,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/shared/files tests/main/files/switch.test.ts`
   - Branch: `feat/group-reminders`
   - Commit: `feat(messages): add the switch for group reminders`
+  - Note: `11fa74d`. `src/main/files/switch.ts`, `src/shared/files-and-messages.ts`, `tests/shared/files/switches.test.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.259 Hold the main process and the page to that switch
+- [x] P11.259 Hold the main process and the page to that switch — 29de4da
   - Why: The task before.
   - Files: `tests/main/files/switch.test.ts`, `src/renderer/src/lib/switches.ts`
   - Depends on: P11.258
@@ -22076,8 +22077,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/main/files/switch.test.ts`
   - Branch: `feat/group-reminders`
   - Commit: `test(messages): hold group reminders to their switch`
+  - Note: `29de4da`. `src/renderer/src/lib/switches.ts`, `tests/main/files/switch.test.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.260 Say what a group reminder is, for both processes
+- [x] P11.260 Say what a group reminder is, for both processes — 2fca081
   - Why: OD-152, OD-153; 08 §7.5; US-GRP-01.
   - Files: `src/shared/domain/group-messages.ts` (new), `src/shared/domain/comms.ts`
   - Depends on: P11.259
@@ -22085,8 +22087,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/repo`
   - Branch: `feat/group-reminders`
   - Commit: `feat(messages): say what a group reminder is, for both processes`
+  - Note: `2fca081`. `src/shared/domain/comms.ts`, `src/shared/domain/group-messages.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.261 Say in words what the audit log has of group reminders
+- [x] P11.261 Say in words what the audit log has of group reminders — 1fdcede
   - Why: 08 §7.5; each thing recorded has words of its own in the audit log, held by a test that reads the code.
   - Files: `src/shared/domain/aml.ts`, `tests/shared/aml/words.test.ts`
   - Depends on: P11.260
@@ -22094,8 +22097,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/shared/aml`
   - Branch: `feat/group-reminders`
   - Commit: `feat(messages): give the audit log words for group reminders`
+  - Note: `1fdcede`. `src/shared/domain/aml.ts`, `tests/shared/aml/words.test.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.262 Write the migration for group reminders and emails that came back
+- [x] P11.262 Write the migration for group reminders and emails that came back — a06f412
   - Why: `CLAUDE.md` (*Schema changes only through migrations*); OD-76: one unit with the row that follows.
   - Files: `src/main/db/migrations/1500_messages/1503_group_messages.ts` (new)
   - Depends on: P11.261
@@ -22103,8 +22107,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/main/migrate.test.ts`
   - Branch: `feat/group-reminders`
   - Commit: `feat(messages): add the tables for group reminders`
+  - Note: `a06f412`. `src/main/db/migrations/1500_messages/1503_group_messages.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.263 Apply it, and describe the four tables
+- [x] P11.263 Apply it, and describe the four tables — 9bb65a4
   - Why: OD-76: the second half of the pair; the branch does not merge with only the first done.
   - Files: `src/main/db/migrations/1500_messages/index.ts`, `src/shared/contracts/import-dictionary.ts`, `tests/main/schema-enums.test.ts`; `src/main/db/schema.generated.ts` is regenerated
   - Depends on: P11.262
@@ -22113,8 +22118,9 @@ What every task of the block keeps to:
   - Branch: `feat/group-reminders`
   - Commit: `feat(messages): apply the group reminders' tables, and describe them`
   - Documents in the same commit: `05_Schema.md` (§4, §5.2, §6.7.17 to §6.7.20), `04_TRD.md` §7
+  - Note: `9bb65a4`. `src/main/db/migrations/1500_messages/index.ts`, `src/main/db/schema.generated.ts`, `src/shared/contracts/import-dictionary.ts`, `tests/main/schema-enums.test.ts`. Checks: typecheck, lint, the related tests, `tests/repo`. Docs: `05_Schema.md` (§4, §5.2, §6.7.17 to §6.7.20), `04_TRD.md` §7.
 
-- [ ] P11.264 Keep with an email that it came back
+- [x] P11.264 Keep with an email that it came back — c8c6048
   - Why: 08 §7.5: a non-delivery report is shown against the client and the batch.
   - Files: `src/main/records/comms/returns.ts` (new), `src/main/records/comms/communications.ts`, `src/shared/contracts/comms.ts`
   - Depends on: P11.263
@@ -22122,8 +22128,19 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/main/comms`
   - Branch: `feat/group-reminders`
   - Commit: `feat(comms): keep with an email that it came back`
+  - Note: `c8c6048`. `src/main/records/comms/communications.ts`, `src/main/records/comms/returns.ts`, `src/shared/contracts/comms.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.265 Work out who gets a group reminder, and exactly what
+- [x] P11.264a Take the type of an email that came back from the schema — aaea4ba
+  - Why: the branch’s first *Full check* (31 Dec 2026): P1.29 lets no row type be written by hand, and P11.264 wrote one.
+  - Files: `src/main/records/comms/returns.ts`
+  - Depends on: P11.264
+  - Acceptance: What `recordReturn()` reads of the email is the generated `CommunicationsRow`’s, with the names it is joined to beside it. Nothing it does changes, and the count of hand-written row types is as it was.
+  - Verify: `npm run gate`; `npm test -- tests/main/row-types-ratchet.test.ts tests/main/comms`
+  - Branch: `feat/group-reminders`
+  - Commit: `refactor(comms): take the type of an email that came back from the schema`
+  - Note: `aaea4ba`. Checks: typecheck, lint, the related tests, `tests/main/row-types-ratchet.test.ts`, `tests/repo`.
+
+- [x] P11.265 Work out who gets a group reminder, and exactly what — 69cf307
   - Why: US-GRP-01, US-GRP-02. The contract starts with its shapes; its channels come with their handlers.
   - Files: `src/shared/contracts/group-messages.ts` (new), `src/main/messages/group/recipients.ts` (new), `src/shared/ipc/events.ts`
   - Depends on: P11.264
@@ -22131,8 +22148,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/main/ipc.contract.test.ts`
   - Branch: `feat/group-reminders`
   - Commit: `feat(messages): work out who gets a group reminder, and what`
+  - Note: `69cf307`. `src/main/messages/group/recipients.ts`, `src/shared/contracts/group-messages.ts`, `src/shared/ipc/events.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.266 Start one, send it one at a time, pause it and end it
+- [x] P11.266 Start one, send it one at a time, pause it and end it — bc776b3
   - Why: OD-152; US-GRP-03, US-GRP-04.
   - Files: `src/main/messages/group/batches.ts` (new), `src/main/messages/group/run.ts` (new), `tests/main/messages/group/kit.ts` (new)
   - Depends on: P11.265
@@ -22140,8 +22158,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/main/access`
   - Branch: `feat/group-reminders`
   - Commit: `feat(messages): send a group reminder, one client at a time`
+  - Note: `bc776b3`. `src/main/messages/group/batches.ts`, `src/main/messages/group/run.ts`, `tests/main/messages/group/kit.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.267 Test who gets one, and the sending
+- [x] P11.267 Test who gets one, and the sending — d17558e
   - Why: The two tasks before.
   - Files: `tests/main/messages/group/batches.test.ts` (new), `tests/main/messages/group/run.test.ts` (new)
   - Depends on: P11.266
@@ -22149,8 +22168,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/main/messages/group`
   - Branch: `feat/group-reminders`
   - Commit: `test(messages): who gets a group reminder, and its sending`
+  - Note: `d17558e`. `tests/main/messages/group/batches.test.ts`, `tests/main/messages/group/run.test.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.268 Send them while the app is open
+- [x] P11.268 Send them while the app is open — 6f517aa
   - Why: 08 §7.5: at a steady pace. The contract is wired with no channel yet.
   - Files: `src/main/ipc/group-messages.ts` (new), `src/main/ipc/register-all.ts`, `src/shared/ipc/contract.ts`
   - Depends on: P11.267
@@ -22158,8 +22178,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/main/ipc.contract.test.ts tests/main/access-matrix.test.ts`
   - Branch: `feat/group-reminders`
   - Commit: `feat(messages): send group reminders while the app is open`
+  - Note: `6f517aa`. `src/main/ipc/group-messages.ts`, `src/main/ipc/register-all.ts`, `src/shared/ipc/contract.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.269 Give them their channels
+- [x] P11.269 Give them their channels — 7656345
   - Why: `04_TRD.md` §5: a channel arrives with its handler and its class.
   - Files: `src/shared/contracts/group-messages.ts`, `src/main/ipc/group-messages.ts`, `tests/main/messages/group/channels.test.ts` (new)
   - Depends on: P11.268
@@ -22167,8 +22188,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/main/messages/group tests/main/access-matrix.test.ts`
   - Branch: `feat/group-reminders`
   - Commit: `feat(messages): give group reminders their channels`
+  - Note: `7656345`. `src/main/ipc/group-messages.ts`, `src/shared/contracts/group-messages.ts`, `tests/main/messages/group/channels.test.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.270 Let a manager set the pace
+- [x] P11.270 Let a manager set the pace — 7a9519f
   - Why: US-GRP-05.
   - Files: `src/shared/contracts/group-messages.ts`, `src/main/ipc/group-messages.ts`, `tests/main/access-matrix.test.ts`
   - Depends on: P11.269
@@ -22176,8 +22198,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/main/messages/group tests/main/access-matrix.test.ts`
   - Branch: `feat/group-reminders`
   - Commit: `feat(messages): let a manager set how fast group reminders go`
+  - Note: `7a9519f`. `src/main/ipc/group-messages.ts`, `src/shared/contracts/group-messages.ts`, `tests/main/access-matrix.test.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.271 Test the pace
+- [x] P11.271 Test the pace — f8a057e
   - Why: The task before.
   - Files: `tests/main/messages/group/pace.test.ts` (new)
   - Depends on: P11.270
@@ -22185,6 +22208,7 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/main/messages/group`
   - Branch: `feat/group-reminders`
   - Commit: `test(messages): the pace of group reminders`
+  - Note: `f8a057e`. `tests/main/messages/group/pace.test.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
 - [ ] P11.272 Keep the words of an email’s headers in a module of their own
   - Why: The next task reads headers too.

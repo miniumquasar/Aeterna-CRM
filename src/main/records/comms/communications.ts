@@ -32,6 +32,7 @@ import type { Db } from '../../db/connection'
 import { UserFacingError, notFound } from '../../ipc/errors'
 import { oneOf, optionalDate, optionalInteger, optionalOneOf, optionalText, record, requiredId, requiredText } from '../../ipc/input'
 import { CLIENT_COLUMNS, auditChange, clientFor, commsClient, has, insertRow, many, matches, onlyChanged, optionalInstant, person, previewOf, updateRow, words, type ClientColumns, type Row } from './common'
+import { returnsOf } from './returns'
 
 interface CommRow extends ClientColumns {
   id: number
@@ -139,7 +140,8 @@ export function getCommunication(db: Db, actor: Actor, id: number, now: Date): C
   const row = rowOf(db, id)
   assertClientAccess(db, actor, row.client_id)
   const files = filesWith(db, [id]).get(id)
-  return { ...toCommunication(row, actor, todayInLondon(now)), ...(files ? { files } : {}) }
+  const cameBack = returnsOf(db, [id]).get(id)
+  return { ...toCommunication(row, actor, todayInLondon(now)), ...(files ? { files } : {}), ...(cameBack ? { cameBack } : {}) }
 }
 
 /** What an item is, for an audit summary: 'a call with', 'an email to', 'a note about'. */
@@ -240,7 +242,8 @@ export function clientTimeline(db: Db, actor: Actor, clientId: number, now: Date
   const today = todayInLondon(now)
   const rows = db.prepare(`${SELECT} WHERE x.client_id = ? ORDER BY x.happened_at DESC, x.id DESC LIMIT ?`).all(clientId, TIMELINE_LIMIT) as CommRow[]
   const files = filesWith(db, rows.map((r) => r.id))
-  const items = rows.map((r) => ({ ...toCommunication(r, actor, today), ...(files.has(r.id) ? { files: files.get(r.id) } : {}) }))
+  const returns = returnsOf(db, rows.map((r) => r.id))
+  const items = rows.map((r) => ({ ...toCommunication(r, actor, today), ...(files.has(r.id) ? { files: files.get(r.id) } : {}), ...(returns.has(r.id) ? { cameBack: returns.get(r.id) } : {}) }))
   const followUps = items.filter((i) => i.followUpState === 'due' || i.followUpState === 'overdue').sort((a, b) => (a.followUpOn! < b.followUpOn! ? -1 : a.followUpOn! > b.followUpOn! ? 1 : a.id - b.id))
   const contacts = db
     .prepare('SELECT id, name, role, email, phone, mobile, is_primary FROM client_contacts WHERE client_id = ? ORDER BY is_primary DESC, name COLLATE NOCASE, id')

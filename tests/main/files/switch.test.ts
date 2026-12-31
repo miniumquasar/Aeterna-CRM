@@ -1,23 +1,27 @@
 /**
  * The Phase 11 switches as the main process reads them
  * (src/main/files/switch.ts): the constants; AETERNA_CLIENT_FOLDERS=1,
- * AETERNA_ENQUIRIES=1 or AETERNA_MAILBOXES=1 in a copy run from source; a variable ignored, with a warning, in an installed
+ * AETERNA_ENQUIRIES=1, AETERNA_MAILBOXES=1 or AETERNA_GROUP_REMINDERS=1 in a
+ * copy run from source; a variable ignored, with a warning, in an installed
  * copy; a test's stand-in; and the refusal every channel of the files domain
  * starts with while the switch is off.
  */
 import { afterEach, describe, expect, it } from 'vitest'
-import { ENQUIRIES_OVERRIDE, FILES_AND_MESSAGES, MAILBOXES_OVERRIDE } from '@shared/files-and-messages'
+import { ENQUIRIES_OVERRIDE, FILES_AND_MESSAGES, GROUP_REMINDERS_OVERRIDE, MAILBOXES_OVERRIDE } from '@shared/files-and-messages'
 import {
   CLIENT_FOLDERS_IGNORED_WARNING,
   CLIENT_FOLDERS_OFF,
   CLIENT_FOLDERS_OVERRIDE,
   ENQUIRIES_IGNORED_WARNING,
   ENQUIRIES_OFF,
+  GROUP_REMINDERS_IGNORED_WARNING,
+  GROUP_REMINDERS_OFF,
   MAILBOXES_IGNORED_WARNING,
   MAILBOXES_OFF,
   filesSwitches,
   requireClientFolders,
   requireEnquiries,
+  requireGroupReminders,
   requireMailboxes,
   setFilesSwitches,
   switchesFor
@@ -154,5 +158,19 @@ describe('the refusal while no mailbox is read', () => {
   it('is lifted from source by a variable of its own, which an installed copy ignores', () => {
     expect(switchesFor({ [MAILBOXES_OVERRIDE]: '1' }, false)).toEqual({ switches: { ...FILES_AND_MESSAGES, mailboxes: true }, warnings: [] })
     expect(switchesFor({ [MAILBOXES_OVERRIDE]: '1' }, true)).toEqual({ switches: FILES_AND_MESSAGES, warnings: [MAILBOXES_IGNORED_WARNING] })
+  })
+})
+
+describe('the refusal while group reminders are off', () => {
+  it('is unavailable, in words of its own, whatever the other switches are', () => {
+    setFilesSwitches({ clientFolders: true, enquiries: true, mailboxes: true })
+    expect(() => requireGroupReminders()).toThrow(new UserFacingError('unavailable', GROUP_REMINDERS_OFF))
+    setFilesSwitches({ groupReminders: true })
+    expect(() => requireGroupReminders()).not.toThrow()
+  })
+
+  it('is lifted from source by a variable of its own, which an installed copy ignores', () => {
+    expect(switchesFor({ [GROUP_REMINDERS_OVERRIDE]: '1' }, false)).toEqual({ switches: { ...FILES_AND_MESSAGES, groupReminders: true }, warnings: [] })
+    expect(switchesFor({ [GROUP_REMINDERS_OVERRIDE]: '1' }, true)).toEqual({ switches: FILES_AND_MESSAGES, warnings: [GROUP_REMINDERS_IGNORED_WARNING] })
   })
 })

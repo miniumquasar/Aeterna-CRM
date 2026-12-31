@@ -113,7 +113,7 @@ describe('audit words', () => {
     expect(found.length).toBeGreaterThan(5)
     for (const action of found) {
       const [area = '', verb = ''] = action.split('.')
-      expect(['enquiries', 'intake', 'mailboxes', 'messages'], action).toContain(area)
+      expect(['enquiries', 'groupMessages', 'intake', 'mailboxes', 'messages'], action).toContain(area)
       // 'settings' reads the same from its key; every other has words of its own.
       if (verb !== 'settings') expect(actionWords(action).split(' · ')[1], `${action} is read from its key`).not.toBe(wordsFromKey(verb))
     }
@@ -121,6 +121,7 @@ describe('audit words', () => {
       'Enquiries · added', 'Enquiries · status changed', 'Enquiries · logged on', 'Enquiries · entry removed', 'Enquiries and messages · settings'
     ])
     expect(['messages.fileToClient', 'messages.deleteOverdue', 'messages.dismiss'].map(actionWords)).toEqual(['Review list · attached to a client', 'Review list · deleted when their time was up', 'Review list · dismissed'])
+    expect(['mailboxes.save', 'groupMessages.start', 'groupMessages.setTakes'].map(actionWords)).toEqual(['Mailboxes · saved', 'Group reminders · started', 'Group reminders · changed for a client'])
     expect(['enquiry', 'message', 'message_sender'].map(entityWords)).toEqual(['Enquiry', 'Message', 'Message sender'])
     expect(['inFolder', 'notKept', 'messagesDeleted', 'keptFiles'].map(fieldWords)).toEqual(['in folder', 'not kept', 'messages deleted', 'kept files'])
   })

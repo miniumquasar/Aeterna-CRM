@@ -21,7 +21,7 @@ Paths are relative to the repository root. `src/main/…` is the Electron main p
 3. Conventions and type safety
 4. Migrations
 5. Relationships and delete behaviour
-6. Table reference (all 92 tables, by data-dictionary domain)
+6. Table reference (all 96 tables, by data-dictionary domain)
 7. Data-access permissions (the Row-Level Security equivalent)
 8. Encryption at rest
 9. The audit log and its hash chain
@@ -82,7 +82,7 @@ AETERNA CRM is a local-first desktop app with no web server and no database serv
 
 ### 3.1 STRICT tables
 
-**All 92 tables are `STRICT`** (verified on every `CREATE TABLE` in the dump). STRICT makes SQLite refuse a value whose storage class does not match the declared type instead of silently coercing it: `'12.50'` into an `INTEGER` column fails (`tests/main/schema.test.ts:13`). The schema uses three types only: `TEXT` (839 columns), `INTEGER` (458) and `REAL` (2: `backup_document_hashes.mtime_ms`, `ctime_ms`). There are no `BLOB` or `ANY` columns.
+**All 96 tables are `STRICT`** (verified on every `CREATE TABLE` in the dump). STRICT makes SQLite refuse a value whose storage class does not match the declared type instead of silently coercing it: `'12.50'` into an `INTEGER` column fails (`tests/main/schema.test.ts:13`). The schema uses three types only: `TEXT` (866 columns), `INTEGER` (471) and `REAL` (2: `backup_document_hashes.mtime_ms`, `ctime_ms`). There are no `BLOB` or `ANY` columns.
 
 ### 3.2 Column conventions
 
@@ -96,7 +96,7 @@ AETERNA CRM is a local-first desktop app with no web server and no database serv
 | JSON | `TEXT` | `CHECK (json_valid(c))` (`sa_registrations.filing_routes` also `json_type = 'array'`) | — | Current on every JSON column |
 | Field-crypto sealed | `TEXT` `v1:<base64>`, column `*_enc` | `CHECK (c IS NULL OR c GLOB 'v[0-9]*:*')` (a plain NI number is refused, `schema.test.ts:12`) | `encryptedCheck()` `sql.ts:17` | Current (4 columns) |
 | Vault sealed | `TEXT` `vault1:<base64>` | `CHECK (… GLOB 'vault[0-9]*:*')` | local `vaultSealed()` in 0901 | Current (2 columns) |
-| Row timestamps | `created_at` on 74 of 92 tables (not `notification_seen`, which has `seen_at`, `schema_migrations`, which has `applied_at`, `hmrc_payment_journeys` and `hmrc_sync_runs`, which have `started_at`, `hmrc_sync_client_results`, which takes its time from its run, `hmrc_snapshots`, which has `fetched_at`, or `vat_obligations`, `vat_liabilities`, `vat_payments`, `vat_penalties`, `vat_customer_info`, `itsa_status`, `itsa_businesses`, `itsa_obligations`, `itsa_calculations`, `sa_penalties` and `itsa_biss`, which have `first_seen_at` and `last_seen_at`, or `sa_account_snapshots`, which has `retrieved_at` and `changed_at`); `updated_at` on 52 tables, where rows change | `NOT NULL DEFAULT NOW`, except `audit_log.created_at`, `credential_consents.created_at` and `vault_keys.created_at`, which are `NOT NULL` with no default (the code sets them) | `TIMESTAMPS` `sql.ts:22` | Current. `updated_at` is set by the code on update; there is no trigger. |
+| Row timestamps | `created_at` on 78 of 96 tables (not `notification_seen`, which has `seen_at`, `schema_migrations`, which has `applied_at`, `hmrc_payment_journeys` and `hmrc_sync_runs`, which have `started_at`, `hmrc_sync_client_results`, which takes its time from its run, `hmrc_snapshots`, which has `fetched_at`, or `vat_obligations`, `vat_liabilities`, `vat_payments`, `vat_penalties`, `vat_customer_info`, `itsa_status`, `itsa_businesses`, `itsa_obligations`, `itsa_calculations`, `sa_penalties` and `itsa_biss`, which have `first_seen_at` and `last_seen_at`, or `sa_account_snapshots`, which has `retrieved_at` and `changed_at`); `updated_at` on 52 tables, where rows change | `NOT NULL DEFAULT NOW`, except `audit_log.created_at`, `credential_consents.created_at` and `vault_keys.created_at`, which are `NOT NULL` with no default (the code sets them) | `TIMESTAMPS` `sql.ts:22` | Current. `updated_at` is set by the code on update; there is no trigger. |
 | Who changed it | `created_by`, `updated_by` → `users(id) ON DELETE SET NULL` | FK | local `BY` constant per migration | Current |
 | Codes and names compared without case | `COLLATE NOCASE` | `users.username`, `invites.username`, `clients.code`, `invoices.number`; indexes `clients_name` and `sign_in_events_username` | — | Current |
 | Enumerations | `TEXT` | `CHECK (c IN (…))` with the list written out in the migration "so this migration never changes once released" (e.g. `0501_compliance.ts:21`–`:22`) | — | Current; drift risk (GAP-SC-02) |
@@ -181,7 +181,7 @@ Migrations are the only source of the schema (`src/main/db/migrate.ts:1`). Core'
 | integrations | 1200–1299 | `1200_integrations/` | `1201_companies_house`, `1202_assistant`, `1203_conversation_client`, `1210_hmrc_connections`, `1211_hmrc_api_log`, `1212_hmrc_relationships`, `1213_hmrc_invitations`, `1214_vat_obligations`, `1215_vat_liabilities`, `1216_vat_payments`, `1217_vat_penalties`, `1218_vat_customer_info`, `1219_vat_returns`, `1220_hmrc_payment_journeys`, `1221_hmrc_sync_runs`, `1222_hmrc_sync_client_results`, `1223_hmrc_snapshots`, `1224_itsa_status`, `1225_itsa_businesses`, `1226_itsa_obligations`, `1227_itsa_calculations`, `1228_sa_account_snapshots`, `1229_sa_penalties`, `1230_vat_return_drafts`, `1231_hmrc_identity_fp`, `1232_itsa_biss`, `1233_instant_shape` | `ch_company_state`, `ch_changes`, `assistant_conversations`, `assistant_messages`, `hmrc_connections`, `hmrc_api_log`, `hmrc_relationships`, `hmrc_invitations`, `vat_obligations`, `vat_liabilities`, `vat_payments`, `vat_penalties`, `vat_customer_info`, `vat_returns`, `hmrc_payment_journeys`, `hmrc_sync_runs`, `hmrc_sync_client_results`, `hmrc_snapshots`, `itsa_status`, `itsa_businesses`, `itsa_obligations`, `itsa_calculations`, `sa_account_snapshots`, `sa_penalties`, `vat_return_drafts`, `itsa_biss` | `assistant_conversations` (`assistant_conversations_client` in 1203); the two instant triggers (OD-9) on every table of 1200–1299 with an `*_at` column the app writes, 25 tables, in 1233 |
 | files | 1300–1399 | `1300_files/` | `1301_client_files`, `1302_file_tags` | `file_folders`, `client_files`, `file_scans` (1301); `file_tags` (seeded with the sixteen ready-made tags), `client_file_tags` (1302); each with its own two instant triggers (OD-9) | — |
 | intake | 1400–1499 | `1400_intake/` | `1401_enquiries` | `enquiries`, `enquiry_entries`, each with its own two instant triggers (OD-9) | — |
-| messages | 1500–1599 | `1500_messages/` | `1501_messages`, `1502_mailboxes` | `messages`, `message_files`, `message_senders`, `mailboxes`, `mailbox_folders`, `communication_files`, each with its own two instant triggers (OD-9; `communication_files` has `created_at` alone) | — |
+| messages | 1500–1599 | `1500_messages/` | `1501_messages`, `1502_mailboxes`, `1503_group_messages` | `messages`, `message_files`, `message_senders`, `mailboxes`, `mailbox_folders`, `communication_files`, `group_messages`, `group_message_clients`, `group_opt_outs`, `communication_returns`, each with its own two instant triggers (OD-9; `communication_files` and `communication_returns` have `created_at` alone) | — |
 
 **HMRC's tables and what is still to come (P8.104).** Every table of `docs/07_Onboarding_Corrections.md` §27.2, integrations 1210 to 1230 and 1232, is in the code and has its full entry below (§6.3.5 to §6.3.19, §6.8.7 and §6.8.8, §6.9.7 to §6.9.11); so is `1231_hmrc_identity_fp`, which adds a column and triggers to `hmrc_relationships` and no table (§6.8.7, OD-72 (b)); so are clients `0414_vat_registered_on` (OD-35 (a)) and compliance `0503_deadline_historic` (OD-21 (b)). Clients `0415_client_stop_dates` (`ceased_on`, `trading_ceased_on`; §6.1.1, P7.38) is in the code too. So is compliance `0505_accounting_periods` (§6.3.20, P7.45; 0504 went to the instant triggers), with `0506_ct_notice_served`, which adds `ct_notice_served_on` to it and no table (§6.3.20, P7.46b; OD-54, row 12 as corrected). So is import `1003_import_held_rows` (§6.10.4, P5.1; it makes its own instant triggers, as `1103_instant_shape` ran its fixed list without it). So is aml `0704_issue_params` (`data_issues.params_json`, §6.5.2, P5.37; the plan proposed 0703, which went to the instant triggers). The deadline rule markers (`manual`, `manual:override:`, `retired:`) need no migration; they are values of `deadlines.rule` (§6.3.1).
 
@@ -191,7 +191,7 @@ Migrations are the only source of the schema (`src/main/db/migrate.ts:1`). Core'
 
 **Phase 11, block 11D.** *Current since P11.206:* the *messages* range gains `1502_mailboxes`: `mailboxes`, `mailbox_folders` and `communication_files` (§6.7.14 to §6.7.16). `messages` gains `mailbox_id` (→ `mailboxes.id` ON DELETE SET NULL), `answers_id` (→ `communications.id` ON DELETE SET NULL) and `waits_for` (NULL, or one of `unknown`, `several`, `folder`, `too_large`, `unreadable`), with an index for each reference; `message_files` gains `part` (`file`, or `email` for the email itself); and `communications` gains the index `communications_message` on `message_id`, where not NULL.
 
-**Target (Phase 11, block 11E).** The *messages* range gains `1503_group_messages` (P11.263): `group_messages`, `group_message_clients`, `group_opt_outs` and `communication_returns` (§6.7.17 to §6.7.20). No table before it changes.
+**Phase 11, block 11E.** *Current since P11.263:* the *messages* range gains `1503_group_messages`: `group_messages`, `group_message_clients`, `group_opt_outs` and `communication_returns` (§6.7.17 to §6.7.20). No table before it changes.
 
 `schema_migrations` is not created by a migration: `ensureMigrationTable()` (`migrate.ts:58`) creates it on first use.
 
@@ -215,7 +215,7 @@ Tested in `tests/main/migrate.test.ts`: order and idempotence (`:10`), ranges an
 | 2 | The id's number lies inside your domain's range and is not shared | `migrate.test.ts:22`; `validateMigrations()` | Current |
 | 3 | A released migration is never edited or renamed; write a new one | `CLAUDE.md` (*Schema changes only through migrations*: "no edits to a released migration"); `migrate.ts:5` (comment); applied ids stay in `schema_migrations`; `tests/main/migration-rules.test.ts` (*released migrations*) against `tests/fixtures/released-migrations.json` | Rule (`CLAUDE.md`, since `acd6f22`), tested since P1.26: each released migration's file must still exist, still hold its id, and match the SHA-256 it shipped with, and its id must still be in `MIGRATIONS`, so an edit, move or rename fails CI (GAP-SC-08) |
 | 4 | Never drop user data, and change the schema only by a migration: no `CREATE`, `ALTER` or `DROP` run by hand, from a script or from a handler | `CLAUDE.md` (*Schema changes only through migrations*); `migrate.ts:4` (comment); `tests/main/migration-rules.test.ts` (*released migrations*) | Rule (`CLAUDE.md`, since `acd6f22`); partly tested since P1.26: the checksum test holds each released migration as it shipped, so a schema change has to be a new migration. A new migration that drops data, and DDL run from a script or a handler, are caught only in review (GAP-SC-08) |
-| 5 | STRICT tables, the `sql.ts` helpers, `*_pence` money, `TEXT` dates, `created_at`/`updated_at`, `*_enc` for sealed values | `docs/BUILDING.md` (Migrations) | Convention; STRICT holds today on all 92 tables |
+| 5 | STRICT tables, the `sql.ts` helpers, `*_pence` money, `TEXT` dates, `created_at`/`updated_at`, `*_enc` for sealed values | `docs/BUILDING.md` (Migrations) | Convention; STRICT holds today on all 96 tables |
 | 6 | Reference core tables and lower-numbered domains only | each folder's `index.ts` comment; `tests/main/migration-rules.test.ts` (*foreign keys between migrations*) | Tested since P1.26 (GAP-SC-08): the migrations are applied to a fresh database one at a time, each foreign key is traced to the migration that added it (a `CREATE TABLE`, or an `ALTER TABLE … ADD COLUMN … REFERENCES`), and it must point at a table created by that migration or an earlier one, and still there at the end. As ranges rise domain by domain, that is core or a lower-numbered domain. Holds today for all 193 keys. |
 | 7 | Write enum lists out in the migration rather than importing them | comments in 0501, 0601, 0701, 0801, 0802, 0901; for 0801's template seed, `tests/main/schema.test.ts` (*migration 0801's template seed*) against `tests/fixtures/email-templates-0801.json`; for 0802's, the same file (*migration 0802's template seed*) against a literal copy in the test | Convention; broken once by 0801's template seed, which still imports `DEFAULT_TEMPLATES`: 0801 is left as released (OD-59 (b)) and the test pins what it seeds, so a change to the constant fails it (P1.25; GAP-SC-02). `0802_hmrc_authorisation_template` writes its template out; the test pins it and holds it equal to `HMRC_AUTHORISATION_TEMPLATE`, the wording `templates.reset` puts back (P8.29f) |
 | 8 | Changing a core table: in your own range, by `ALTER TABLE … ADD COLUMN` or an index (as 0410 and 0702 do) | `docs/DOMAINS.md` (shared files) | Current |
@@ -234,7 +234,7 @@ There are no down-migrations. Recovery from a bad release is by restoring a back
 
 ### 5.1 The shape
 
-`clients.id` is the hub: 54 foreign keys point at it. `users.id` is the other: 124 foreign keys point at it — 97 `ON DELETE SET NULL` (77 of them `created_by`/`updated_by` stamps), 23 NO ACTION and 4 CASCADE (counted from the migrated schema, P11.206). Every foreign key is `ON UPDATE NO ACTION` (ids never change).
+`clients.id` is the hub: 56 foreign keys point at it. `users.id` is the other: 128 foreign keys point at it — 101 `ON DELETE SET NULL` (81 of them `created_by`/`updated_by` stamps), 23 NO ACTION and 4 CASCADE (counted from the migrated schema, P11.263). Every foreign key is `ON UPDATE NO ACTION` (ids never change).
 
 ```
 users ─┬─< sessions, user_totp, notifications(recipient), assistant_conversations (CASCADE: personal)
@@ -271,8 +271,8 @@ Tables with no foreign keys at all: `app_meta`, `audit_log` (deliberately: entri
 
 | ON DELETE | Count | Meaning | Examples |
 |---|---|---|---|
-| CASCADE | 62 | The child belongs to the parent and goes with it. | A client's contacts, registers, deadlines, tasks, conversation, HMRC relationships, authorisation requests, VAT obligations, VAT liabilities, VAT payments, VAT penalties, VAT customer information, HMRC payment journeys, HMRC sync results, HMRC snapshots, Income Tax statuses, Income Tax businesses, Income Tax obligations, Income Tax calculations, Self Assessment account snapshots, Income Tax penalties, VAT return drafts and Income Tax year-to-date summaries; a VAT obligation's draft; a sync run's client results; a person's sessions and second factor; an invoice's lines; a client's folder record, while the folder holds no file's record (§6.7.4); a sealed file's record with the stored document it became (§6.7.5); a tag on a file, with the file's record and with the tag (§6.7.8); an enquiry that was won, with its client (§6.7.9), and an enquiry's timeline and the messages attached to it (§6.7.10, §6.7.11); a message's files (§6.7.12); a sender remembered for a client, with the client (§6.7.13); how far a mailbox is read, with the mailbox (§6.7.15), and a message's files, with the message (§6.7.16). |
-| SET NULL | 120 | The child stays; the link is cleared. | Who-did-it stamps, among them who triggered an Income Tax calculation; a task's deadline; a VAT return's deadline and client approval document; a VAT return draft's client approval document, who prepared it and who last changed it; a receipt's or WIP entry's invoice; a credit note's original; an assistant conversation's client; an HMRC API log row's connection, person and client; an HMRC relationship's connection and who confirmed its identity; an HMRC authorisation request's connection; an HMRC snapshot's sync run; an enquiry's folder record (§6.7.9); what an attached message became, and the sealed file a file of it became (§6.7.11, §6.7.12); the mailbox a message came from, what it answers, and the file a message's file is (§6.7.11, §6.7.16). |
+| CASCADE | 66 | The child belongs to the parent and goes with it. | A client's contacts, registers, deadlines, tasks, conversation, HMRC relationships, authorisation requests, VAT obligations, VAT liabilities, VAT payments, VAT penalties, VAT customer information, HMRC payment journeys, HMRC sync results, HMRC snapshots, Income Tax statuses, Income Tax businesses, Income Tax obligations, Income Tax calculations, Self Assessment account snapshots, Income Tax penalties, VAT return drafts and Income Tax year-to-date summaries; a VAT obligation's draft; a sync run's client results; a person's sessions and second factor; an invoice's lines; a client's folder record, while the folder holds no file's record (§6.7.4); a sealed file's record with the stored document it became (§6.7.5); a tag on a file, with the file's record and with the tag (§6.7.8); an enquiry that was won, with its client (§6.7.9), and an enquiry's timeline and the messages attached to it (§6.7.10, §6.7.11); a message's files (§6.7.12); a sender remembered for a client, with the client (§6.7.13); how far a mailbox is read, with the mailbox (§6.7.15), a message's files, with the message (§6.7.16); a client's part in a group reminder, with either (§6.7.18), that they take none, with the client (§6.7.19), and that an email came back, with the email (§6.7.20). |
+| SET NULL | 125 | The child stays; the link is cleared. | Who-did-it stamps, among them who triggered an Income Tax calculation; a task's deadline; a VAT return's deadline and client approval document; a VAT return draft's client approval document, who prepared it and who last changed it; a receipt's or WIP entry's invoice; a credit note's original; an assistant conversation's client; an HMRC API log row's connection, person and client; an HMRC relationship's connection and who confirmed its identity; an HMRC authorisation request's connection; an HMRC snapshot's sync run; an enquiry's folder record (§6.7.9); what an attached message became, and the sealed file a file of it became (§6.7.11, §6.7.12); the mailbox a message came from, what it answers, the file a message's file is (§6.7.11, §6.7.16); and the email a client's part in a group reminder became (§6.7.18). |
 | NO ACTION | 39 | The parent cannot be deleted while the child names it. | **Kept records** on clients (invoices, receipts, WIP, HMRC submissions, VAT returns and their obligations, AML checks, documents, consents); the files in a client's folder, which keep the folder's record and, through it, the client (`client_files.folder_id`, §6.7.5); **attribution** of people on those records and on deadlines, tasks and communications, of who added a file, and of who looks after an enquiry or wrote an entry on its timeline; the import journal; vault key versions; a file tag that has tags under it (`file_tags.parent_id`, §6.7.7). |
 
 The code turns each NO ACTION refusal into a plain sentence *before* the database refuses: kept-record delete checks for clients (§7.4) and person-link checks for people (§7.5). The schema is the last line of defence (`tests/main/schema.test.ts:30`).
@@ -2461,7 +2461,7 @@ Indexes:
 
 ### 6.7 Communications and documents
 
-Emails, calls, meetings and notes, templates, stored documents, the client folders with the index of their files, the tags on those files, the enquiries with their timelines, the messages held for review with their files and senders, the mailboxes they are read from, and the files that go with a message. (16 tables: `communications`, `email_templates`, `documents`, `file_folders`, `client_files`, `file_scans`, `file_tags`, `client_file_tags`, `enquiries`, `enquiry_entries`, `messages`, `message_files`, `message_senders`, `mailboxes`, `mailbox_folders`, `communication_files`.)
+Emails, calls, meetings and notes, templates, stored documents, the client folders with the index of their files, the tags on those files, the enquiries with their timelines, the messages held for review with their files and senders, the mailboxes they are read from, the files that go with a message, the group reminders with who each was for, the clients who take none, and the emails that came back. (20 tables: `communications`, `email_templates`, `documents`, `file_folders`, `client_files`, `file_scans`, `file_tags`, `client_file_tags`, `enquiries`, `enquiry_entries`, `messages`, `message_files`, `message_senders`, `mailboxes`, `mailbox_folders`, `communication_files`, `group_messages`, `group_message_clients`, `group_opt_outs`, `communication_returns`.)
 
 #### 6.7.1 `communications` — Communications
 
@@ -3069,13 +3069,13 @@ Columns:
 
 Indexes: `communication_files_communication` (`communication_id`), `communication_files_client_file` (where not NULL).
 
-#### 6.7.17 `group_messages` — Group reminders (target, P11.263)
+#### 6.7.17 `group_messages` — Group reminders
 
 | | |
 |---|---|
 | Purpose | One message sent to a group of clients, each with an email of their own (OD-153; 08 §7.5). |
 | Grain | One row per group reminder. |
-| Created by | `1503_group_messages`, with its own pair of instant triggers (OD-9) |
+| Created by | `1503_group_messages` (`src/main/db/migrations/1500_messages/1503_group_messages.ts`), with its own pair of instant triggers (OD-9) |
 | Owning domain | messages |
 | STRICT | yes |
 | Primary key | `id` (INTEGER PRIMARY KEY, the rowid) |
@@ -3104,13 +3104,13 @@ Columns:
 
 Indexes: `group_messages_open` (`started_at`, partial, where `sending` or `paused`), `group_messages_created_by` and `group_messages_updated_by` (partial, where not NULL). `updated_by` is whoever sends it: the last person who started it or went on with it.
 
-#### 6.7.18 `group_message_clients` — Who a group reminder is for (target, P11.263)
+#### 6.7.18 `group_message_clients` — Who a group reminder is for
 
 | | |
 |---|---|
 | Purpose | What became of each client of a group reminder. |
 | Grain | One row per client of each. |
-| Created by | `1503_group_messages`, with its own pair of instant triggers (OD-9) |
+| Created by | `1503_group_messages` (`src/main/db/migrations/1500_messages/1503_group_messages.ts`), with its own pair of instant triggers (OD-9) |
 | Owning domain | messages |
 | STRICT | yes |
 | Primary key | `id` (INTEGER PRIMARY KEY, the rowid) |
@@ -3137,13 +3137,13 @@ Columns:
 
 Indexes: `group_message_clients_once` (UNIQUE on `group_message_id`, `client_id`), `group_message_clients_client`, `group_message_clients_communication` (partial, where not NULL).
 
-#### 6.7.19 `group_opt_outs` — Clients who take no group reminders (target, P11.263)
+#### 6.7.19 `group_opt_outs` — Clients who take no group reminders
 
 | | |
 |---|---|
 | Purpose | The clients left out of every group reminder. Everybody else gets them. |
 | Grain | One row per client who takes none. |
-| Created by | `1503_group_messages`, with its own pair of instant triggers (OD-9) |
+| Created by | `1503_group_messages` (`src/main/db/migrations/1500_messages/1503_group_messages.ts`), with its own pair of instant triggers (OD-9) |
 | Owning domain | messages |
 | STRICT | yes |
 | Primary key | `id` (INTEGER PRIMARY KEY, the rowid) |
@@ -3163,13 +3163,13 @@ Columns:
 
 Indexes: `group_opt_outs_created_by` and `group_opt_outs_updated_by` (partial, where not NULL).
 
-#### 6.7.20 `communication_returns` — Emails that came back (target, P11.263)
+#### 6.7.20 `communication_returns` — Emails that came back
 
 | | |
 |---|---|
 | Purpose | The emails a mail server said didn’t arrive (08 §7.5). |
 | Grain | At most one row per email. |
-| Created by | `1503_group_messages`, with its own pair of instant triggers (OD-9) |
+| Created by | `1503_group_messages` (`src/main/db/migrations/1500_messages/1503_group_messages.ts`), with its own pair of instant triggers (OD-9) |
 | Owning domain | comms |
 | STRICT | yes |
 | Primary key | `id` (INTEGER PRIMARY KEY, the rowid) |

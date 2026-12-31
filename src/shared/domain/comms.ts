@@ -364,3 +364,6 @@ export const isDocumentCategory = (value: unknown): value is DocumentCategory =>
 
 /** Largest file accepted: 200 MB. */
 export const MAX_DOCUMENT_BYTES = 200 * 1024 * 1024
+
+/** Said of an email that came back when the report on it has no reason in it. */
+export const NO_REASON_GIVEN = 'The mail server gave no reason.'

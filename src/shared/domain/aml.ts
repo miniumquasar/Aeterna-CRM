@@ -497,7 +497,16 @@ const VERB_WORDS: Record<string, string> = {
   forgetsender: 'sender forgotten',
   deleteoverdue: 'deleted when their time was up',
   filetoclient: 'attached to a client',
-  filetoenquiry: 'attached to an enquiry'
+  filetoenquiry: 'attached to an enquiry',
+  // Group reminders (block 11E).
+  start: 'started',
+  pause: 'paused',
+  resume: 'gone on with',
+  stop: 'stopped',
+  done: 'done with',
+  tryagain: 'tried again',
+  savepace: 'pace changed',
+  settakes: 'changed for a client'
 }
 
 /** The areas the actions start with, in words. */
@@ -534,6 +543,7 @@ const AREA_WORDS: Record<string, string> = {
   enquiries: 'Enquiries',
   intake: 'Enquiries and messages',
   messages: 'Review list',
+  groupMessages: 'Group reminders',
   templates: 'Templates',
   email: 'Email',
   references: 'References',
