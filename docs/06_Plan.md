@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** the integration branch `claude/aeterna-crm-build` at `70162cb`; the app's code is as at `9196570` · **Last recorded pass:** 397, on `70162cb` (the full check of `feat/email-in`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `feat/mail-channels`, from the integration branch at `7f0d03f`; the app's code is as at `41b23b6` · **Last recorded pass:** 397, on `70162cb` (the full check of `feat/email-in`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
@@ -45,8 +45,8 @@
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 139 of 139 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 331 of 339 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A, 9B and 9D now (OD-113), 9G, the Mac app, now (OD-132), the later blocks when the owner says yes; *(13 Dec 2026, OD-144)* 9G's P9.61 to P9.68c were built and ticked on `chore/merge-9g`, which never merges here; 9G's Close, P9.69 and every later Mac task are done in Aeterna-CRM-MAC. *(pass 365, F1)* Was: "9G and every later Mac task are built in Aeterna-CRM-MAC" | 73 of 101 done |
-| 11 | Client files, messages and onboarding (the owner's approval of 25 Dec 2026, OD-146; `08_Client_Files_Messages_Onboarding.md`): block 11A, clear the way; then client folders and tags (11B, filed 25 Dec 2026 by P11.6), enquiries and the review list (11C), email in and out (11D), group reminders by email (11E), the WhatsApp link after its trial (11F), onboarding (11G), proposals and letters (11H) and Microsoft 365 mailboxes (11I), each block filed by its own design task | 347 of 384 done |
-| **All** | | **1943 of 2019 done** |
+| 11 | Client files, messages and onboarding (the owner's approval of 25 Dec 2026, OD-146; `08_Client_Files_Messages_Onboarding.md`): block 11A, clear the way; then client folders and tags (11B, filed 25 Dec 2026 by P11.6), enquiries and the review list (11C), email in and out (11D), group reminders by email (11E), the WhatsApp link after its trial (11F), onboarding (11G), proposals and letters (11H) and Microsoft 365 mailboxes (11I), each block filed by its own design task | 353 of 384 done |
+| **All** | | **1949 of 2019 done** |
 | Build order | The owner's actions A1–A26 and the stage steps S2.1–S7.3 and S11.1 (*Build order*). *(25 Dec 2026, OD-146)* Was: "A1–A20", 16 of 44. *(25 Dec 2026, P11.6)* Was: "A1–A25 and the stage steps S2.1–S7.3", 16 of 49. *(28 Dec 2026, A25)* Was: 16 of 51 | 17 of 51 done |
 
 ---
@@ -277,7 +277,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 521 (516 done) | Stage 5 done | S6.5 |
 | **7. Income Tax live** | HMRC's approval after SDST's answer, the production scope, a release and a reconnect; shadow mode and the pilot | 2 | SDST confirms (A4 a) | S7.3 |
 | **8. Later** | 07's C12: Income Tax filing, the Assist APIs, the Self Assessment account, each after its own design pass (parked list) | — | HMRC availability; owner decisions | — |
-| **11. Phase 11: client files, messages and onboarding** | The owner's approval of 25 Dec 2026 (OD-146; `08_Client_Files_Messages_Onboarding.md`). Block 11A clears the way: the decisions, the unzipper override (OD-134 as changed), what else the audits report, the plan tools, the Close of `fix/key-and-temp-store` and block 11B's design. Then blocks 11B to 11I in 08 §11's order, each filed by its own design task and switched on by its own task. *(25 Dec 2026, P11.6)* Block 11B, client folders and tags, is filed: P11.7 to P11.72, on twelve branches | 384 (347 done) | Now (the owner's approval of 25 Dec 2026, OD-146) | Each block's switch-on task and its Installer pass (A21 to A26). For block 11B: P11.71, after A21 and A26 |
+| **11. Phase 11: client files, messages and onboarding** | The owner's approval of 25 Dec 2026 (OD-146; `08_Client_Files_Messages_Onboarding.md`). Block 11A clears the way: the decisions, the unzipper override (OD-134 as changed), what else the audits report, the plan tools, the Close of `fix/key-and-temp-store` and block 11B's design. Then blocks 11B to 11I in 08 §11's order, each filed by its own design task and switched on by its own task. *(25 Dec 2026, P11.6)* Block 11B, client folders and tags, is filed: P11.7 to P11.72, on twelve branches | 384 (353 done) | Now (the owner's approval of 25 Dec 2026, OD-146) | Each block's switch-on task and its Installer pass (A21 to A26). For block 11B: P11.71, after A21 and A26 |
 
 ### The order in full
 
@@ -21707,7 +21707,7 @@ What every task of the block keeps to:
   - Commit: `fix(messages): make a new client's folder for the first thing filed there`
   - Note: `9196570`. `src/main/files/folders.ts`, `src/main/messages/file-to-client.ts`, `tests/main/messages/mail/take.test.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.225 Add the `mailboxes` switch, off
+- [x] P11.225 Add the `mailboxes` switch, off — 7e02201
   - Why: OD-146 (2): each stage merges behind a switch that is off.
   - Files: `src/shared/files-and-messages.ts`, `src/main/files/switch.ts`, `tests/shared/files/switches.test.ts`
   - Depends on: P11.224
@@ -21715,8 +21715,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/shared/files tests/main/files/switch.test.ts`
   - Branch: `feat/mail-channels`
   - Commit: `feat(messages): add the mailboxes switch, off`
+  - Note: `7e02201`. `src/main/files/switch.ts`, `src/shared/files-and-messages.ts`, `tests/shared/files/switches.test.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.226 Read the mailboxes switch in the page and under Node
+- [x] P11.226 Read the mailboxes switch in the page and under Node — fb953ce
   - Why: As the enquiries switch.
   - Files: `src/renderer/src/lib/switches.ts`, `tests/main/files/switch.test.ts`
   - Depends on: P11.225
@@ -21724,8 +21725,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/main/files/switch.test.ts tests/renderer/files/switches.test.ts`
   - Branch: `feat/mail-channels`
   - Commit: `feat(messages): read the mailboxes switch in the page`
+  - Note: `fb953ce`. `src/renderer/src/lib/switches.ts`, `tests/main/files/switch.test.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.227 Start the mailboxes’ handlers
+- [x] P11.227 Start the mailboxes’ handlers — 3f4f262
   - Why: Each channel arrives with its handler and its class.
   - Files: `src/main/ipc/mailboxes.ts` (new), `src/main/ipc/register-all.ts`, `src/shared/ipc/contract.ts`
   - Depends on: P11.226
@@ -21733,8 +21735,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/contract.test.ts`
   - Branch: `feat/mail-channels`
   - Commit: `feat(messages): start the mailboxes' handlers`
+  - Note: `3f4f262`. `src/main/ipc/mailboxes.ts`, `src/main/ipc/register-all.ts`, `src/shared/ipc/contract.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.228 Say when the mail’s state has changed, and share what filing needs
+- [x] P11.228 Say when the mail’s state has changed, and share what filing needs — 8bac96d
   - Why: US-MAIL-02.
   - Files: `src/shared/ipc/events.ts`, `src/main/ipc/messages.ts`
   - Depends on: P11.227
@@ -21742,8 +21745,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/main/messages`
   - Branch: `feat/mail-channels`
   - Commit: `feat(messages): say when the mail's state has changed`
+  - Note: `8bac96d`. `src/main/ipc/messages.ts`, `src/shared/ipc/events.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.229 Add the mailboxes’ channels and the hourly check
+- [x] P11.229 Add the mailboxes’ channels and the hourly check — f046874
   - Why: 08 §7.1, §7.2.
   - Files: `src/shared/contracts/mailboxes.ts`, `src/main/ipc/mailboxes.ts`, `tests/main/access-matrix.test.ts`
   - Depends on: P11.228
@@ -21751,8 +21755,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/main/access-matrix.test.ts tests/contract.test.ts tests/main/access`
   - Branch: `feat/mail-channels`
   - Commit: `feat(messages): add the mailboxes' channels and the hourly check`
+  - Note: `f046874`. `src/main/ipc/mailboxes.ts`, `src/shared/contracts/mailboxes.ts`, `tests/main/access-matrix.test.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.230 Hold the channels and the check
+- [x] P11.230 Hold the channels and the check — 41b23b6
   - Why: Split from the task before under plan rule 2.
   - Files: `tests/main/messages/mail/channels.test.ts` (new)
   - Depends on: P11.229
@@ -21760,6 +21765,7 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/main/messages/mail/channels.test.ts`
   - Branch: `feat/mail-channels`
   - Commit: `test(messages): hold the mailboxes' channels and the check`
+  - Note: `41b23b6`. `tests/main/messages/mail/channels.test.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
 - [ ] P11.231 Let an email have files, and an email it answers
   - Why: 08 §7.4.

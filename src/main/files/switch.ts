@@ -5,19 +5,21 @@
  * each stage's own switch-on task. Two things can stand in for them:
  *
  *   - A copy run from source can turn client folders on for itself with
- *     AETERNA_CLIENT_FOLDERS=1, and enquiries with AETERNA_ENQUIRIES=1, for
- *     tests, the smoke test and the flows, as AETERNA_ROOT_KIND forces a kind
- *     of data root (src/main/app/paths.ts). An installed copy ignores both
- *     variables and says so once in the log.
+ *     AETERNA_CLIENT_FOLDERS=1, enquiries with AETERNA_ENQUIRIES=1 and the
+ *     mailboxes with AETERNA_MAILBOXES=1, for tests, the smoke test and the
+ *     flows, as AETERNA_ROOT_KIND forces a kind of data root
+ *     (src/main/app/paths.ts). An installed copy ignores these variables and
+ *     says so once in the log.
  *   - A test sets them with setFilesSwitches(), as it sets a platform
  *     stand-in, and puts them back with setFilesSwitches(null).
  *
  * Every channel of the files domain starts with requireClientFolders(), so
  * while the switch is off the domain answers `unavailable` and looks at
  * nothing. The intake and messages domains (block 11C) start theirs with
- * requireEnquiries() in the same way. Owned by the files domain.
+ * requireEnquiries() in the same way, and the mailboxes' channels (block 11D)
+ * with requireMailboxes(). Owned by the files domain.
  */
-import { CLIENT_FOLDERS_OVERRIDE, FILES_AND_MESSAGES, SWITCH_NAMES, SWITCH_OVERRIDES, type FilesAndMessagesSwitches } from '@shared/files-and-messages'
+import { CLIENT_FOLDERS_OVERRIDE, FILES_AND_MESSAGES, readsMailboxes, SWITCH_NAMES, SWITCH_OVERRIDES, type FilesAndMessagesSwitches } from '@shared/files-and-messages'
 import { log } from '../app/logger'
 import { runtimeInfo } from '../app/runtime'
 import { UserFacingError } from '../ipc/errors'
@@ -37,9 +39,16 @@ export const ENQUIRIES_IGNORED_WARNING = 'AETERNA_ENQUIRIES is set but ignored: 
 /** What a channel of the intake or messages domain answers while the switch is off. */
 export const ENQUIRIES_OFF = 'Enquiries and the review list aren’t switched on in this version of AETERNA CRM.'
 
+/** The warning logged when an installed copy finds AETERNA_MAILBOXES set. */
+export const MAILBOXES_IGNORED_WARNING = 'AETERNA_MAILBOXES is set but ignored: an installed copy keeps the mailboxes switched as it was built.'
+
+/** What a channel of the mailboxes' answers while the switch, or the review list's, is off. */
+export const MAILBOXES_OFF = 'Reading mailboxes isn’t switched on in this version of AETERNA CRM.'
+
 const IGNORED_WARNINGS: Readonly<Record<keyof FilesAndMessagesSwitches, string>> = {
   clientFolders: CLIENT_FOLDERS_IGNORED_WARNING,
-  enquiries: ENQUIRIES_IGNORED_WARNING
+  enquiries: ENQUIRIES_IGNORED_WARNING,
+  mailboxes: MAILBOXES_IGNORED_WARNING
 }
 
 export interface SwitchReading {
@@ -96,4 +105,9 @@ export function requireClientFolders(switches: Pick<FilesAndMessagesSwitches, 'c
 /** Refuses, as `unavailable`, while enquiries and the review list are switched off. */
 export function requireEnquiries(switches: Pick<FilesAndMessagesSwitches, 'enquiries'> = filesSwitches()): void {
   if (!switches.enquiries) throw new UserFacingError('unavailable', ENQUIRIES_OFF)
+}
+
+/** Refuses, as `unavailable`, while the app reads no mailboxes. */
+export function requireMailboxes(switches: Pick<FilesAndMessagesSwitches, 'enquiries' | 'mailboxes'> = filesSwitches()): void {
+  if (!readsMailboxes(switches)) throw new UserFacingError('unavailable', MAILBOXES_OFF)
 }

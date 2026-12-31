@@ -1,13 +1,15 @@
 /**
  * The switches of Phase 11 (src/shared/files-and-messages.ts): each stage's
  * behaviour merges switched off, and only its own switch-on task turns it on
- * (docs/06_Plan.md: P11.71 for `clientFolders`, block 11C's last for `enquiries`). Then the one
+ * (docs/06_Plan.md: P11.71 for `clientFolders`, block 11C's last for `enquiries`, block 11D's for `mailboxes`). Then the one
  * argument by which the main process tells the page's process which are on.
  */
 import { describe, expect, it } from 'vitest'
 import {
   CLIENT_FOLDERS_OVERRIDE,
   ENQUIRIES_OVERRIDE,
+  MAILBOXES_OVERRIDE,
+  readsMailboxes,
   FILES_AND_MESSAGES,
   SWITCH_NAMES,
   SWITCH_OVERRIDES,
@@ -26,8 +28,13 @@ describe('the switches for client files, messages and onboarding', () => {
     expect(FILES_AND_MESSAGES.enquiries).toBe(false)
   })
 
+  it('keeps the mailboxes off until theirs, and reads none without the review list', () => {
+    expect(FILES_AND_MESSAGES.mailboxes).toBe(false)
+    expect([[false, false], [true, false], [false, true], [true, true]].map(([enquiries, mailboxes]) => readsMailboxes({ enquiries, mailboxes }))).toEqual([false, false, false, true])
+  })
+
   it('names every switch, and only those', () => {
-    const expected: Record<keyof FilesAndMessagesSwitches, boolean> = { clientFolders: false, enquiries: false }
+    const expected: Record<keyof FilesAndMessagesSwitches, boolean> = { clientFolders: false, enquiries: false, mailboxes: false }
     expect(FILES_AND_MESSAGES).toEqual(expected)
   })
 
@@ -41,10 +48,10 @@ describe('the switches for client files, messages and onboarding', () => {
 })
 
 describe('the argument that tells the page which switches are on', () => {
-  const ON: FilesAndMessagesSwitches = { clientFolders: true, enquiries: false }
-  const OFF: FilesAndMessagesSwitches = { clientFolders: false, enquiries: false }
-  const ENQUIRIES: FilesAndMessagesSwitches = { clientFolders: false, enquiries: true }
-  const BOTH: FilesAndMessagesSwitches = { clientFolders: true, enquiries: true }
+  const ON: FilesAndMessagesSwitches = { clientFolders: true, enquiries: false, mailboxes: false }
+  const OFF: FilesAndMessagesSwitches = { clientFolders: false, enquiries: false, mailboxes: false }
+  const ENQUIRIES: FilesAndMessagesSwitches = { clientFolders: false, enquiries: true, mailboxes: false }
+  const ALL: FilesAndMessagesSwitches = { clientFolders: true, enquiries: true, mailboxes: true }
   /** What a page's process is started with, before the app's own argument. */
   const CHROMIUM = ['/opt/AETERNA CRM/aeterna-crm', '--type=renderer', '--enable-sandbox', '--lang=en-GB']
 
@@ -57,12 +64,12 @@ describe('the argument that tells the page which switches are on', () => {
     expect(switchesArgument(ON)).toBe('--aeterna-switches=clientFolders')
     expect(switchesArgument(OFF)).toBe('--aeterna-switches=')
     expect(switchesArgument(ENQUIRIES)).toBe('--aeterna-switches=enquiries')
-    expect(switchesArgument(BOTH)).toBe('--aeterna-switches=clientFolders,enquiries')
+    expect(switchesArgument(ALL)).toBe('--aeterna-switches=clientFolders,enquiries,mailboxes')
     expect(switchesArgument(FILES_AND_MESSAGES)).toBe(SWITCHES_ARGUMENT)
   })
 
   it('is read back as the switches it was written from', () => {
-    for (const switches of [ON, OFF, ENQUIRIES, BOTH]) {
+    for (const switches of [ON, OFF, ENQUIRIES, ALL]) {
       expect(switchesFromArguments([...CHROMIUM, switchesArgument(switches)])).toEqual(switches)
     }
   })
@@ -93,6 +100,7 @@ describe('the argument that tells the page which switches are on', () => {
   it('names the source-only overrides the main process and a registry under Node both read, one for each switch', () => {
     expect(CLIENT_FOLDERS_OVERRIDE).toBe('AETERNA_CLIENT_FOLDERS')
     expect(ENQUIRIES_OVERRIDE).toBe('AETERNA_ENQUIRIES')
-    expect(SWITCH_OVERRIDES).toEqual({ clientFolders: 'AETERNA_CLIENT_FOLDERS', enquiries: 'AETERNA_ENQUIRIES' })
+    expect(MAILBOXES_OVERRIDE).toBe('AETERNA_MAILBOXES')
+    expect(SWITCH_OVERRIDES).toEqual({ clientFolders: 'AETERNA_CLIENT_FOLDERS', enquiries: 'AETERNA_ENQUIRIES', mailboxes: 'AETERNA_MAILBOXES' })
   })
 })

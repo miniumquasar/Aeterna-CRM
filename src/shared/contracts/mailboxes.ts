@@ -9,7 +9,7 @@
  */
 import type { CivilDate } from '../domain/dates'
 import type { MailSecurity, ReadBackDays } from '../domain/mailboxes'
-import type { ChannelTable } from '../ipc/spec'
+import type { ChannelSpec, ChannelTable } from '../ipc/spec'
 
 export interface Mailbox {
   id: number
@@ -77,7 +77,39 @@ export interface MailCheck {
   problems: Array<{ mailbox: string; problem: string }>
 }
 
-/** The mailboxes' channels: none yet. They arrive with their handlers. */
-export type MailboxesContract = Record<never, never>
+/** Where the mail stands, for the screens that show messages. */
+export interface MailStatus {
+  /** How many mailboxes are read; 0 when none is set up, or all are paused. */
+  mailboxes: number
+  checking: boolean
+  /** The oldest of the mailboxes' last checks, an instant; null while one hasn't been checked. */
+  lastCheckedAt: string | null
+  /** Why no mailbox is read at present, in words; null when nothing stands in the way. The mail waits on the server. */
+  stopped: string | null
+  problems: Array<{ mailbox: string; problem: string }>
+}
 
-export const mailboxesChannels = {} as const satisfies ChannelTable<MailboxesContract>
+export interface MailboxesContract {
+  /** The mailboxes, for managers and partners. */
+  'mailboxes.list': ChannelSpec<void, Mailbox[]>
+  /** Where the mail stands. For managers and partners. */
+  'mailboxes.status': ChannelSpec<void, MailStatus>
+  /** Signs in with what was typed and says what was found. Partners. */
+  'mailboxes.try': ChannelSpec<SaveMailboxInput, MailboxTried>
+  /** Adds or changes one. Partners. */
+  'mailboxes.save': ChannelSpec<SaveMailboxInput, Mailbox>
+  /** Stops reading one and forgets its password. What came from it stays. Partners. */
+  'mailboxes.remove': ChannelSpec<{ id: number }, void>
+  /** Checks every mailbox now, or waits for the check that is running. Managers and partners. */
+  'mailboxes.check': ChannelSpec<void, MailCheck>
+}
+
+export const mailboxesChannels = {
+  'mailboxes.list': { kind: 'read' },
+  'mailboxes.status': { kind: 'read' },
+  'mailboxes.try': { kind: 'read' },
+  'mailboxes.save': { kind: 'write' },
+  'mailboxes.remove': { kind: 'write' },
+  // Each email it files has its own entry in the audit log; that it looked is no change.
+  'mailboxes.check': { kind: 'write', audited: false }
+} as const satisfies ChannelTable<MailboxesContract>
