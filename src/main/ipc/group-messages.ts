@@ -19,7 +19,7 @@ import { sendEmail } from '../email/service'
 import { filesSwitches, requireGroupReminders } from '../files/switch'
 import { registerJob, type Job, type JobContext } from '../jobs'
 import { isReadOnly } from '../licence/gate'
-import { groupMessageDetail, groupSeconds, listGroupMessages, pauseGroup, previewGroup, resumeGroup, setTakesGroupMessages, startGroup, stopGroup, takesGroupMessages, tryGroupAgain } from '../messages/group/batches'
+import { groupMessageDetail, groupSeconds, listGroupMessages, pauseGroup, previewGroup, resumeGroup, saveGroupSeconds, setTakesGroupMessages, startGroup, stopGroup, takesGroupMessages, tryGroupAgain } from '../messages/group/batches'
 import { beingSent, pauseInterrupted, sendNext, type RunDeps } from '../messages/group/run'
 import { commsPlatform } from '../records/comms/platform'
 import type { HandlerContext } from './context'
@@ -156,6 +156,11 @@ export function registerGroupMessagesHandlers(): void {
       return now
     })
   }
+  handle('groupMessages.savePace', (req, ctx) => {
+    const saved = saveGroupSeconds(ctx.db, caller(ctx), req, ctx.now())
+    changed(ctx)
+    return saved
+  })
   handle('groupMessages.takes', (req, ctx) => takesGroupMessages(ctx.db, caller(ctx), clientIdOf(req)))
   handle('groupMessages.setTakes', (req, ctx) => {
     const actor = caller(ctx)

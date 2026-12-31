@@ -109,6 +109,8 @@ export interface GroupMessagesContract {
   'groupMessages.tryAgain': ChannelSpec<{ id: number }, GroupMessage>
   /** Ends it for good. */
   'groupMessages.stop': ChannelSpec<{ id: number }, GroupMessage>
+  /** The seconds from one email to the next. */
+  'groupMessages.savePace': ChannelSpec<{ seconds: number }, { seconds: number }>
   /** Whether a client takes group reminders. For anyone who sees the client, as the next. */
   'groupMessages.takes': ChannelSpec<{ clientId: number }, { takes: boolean }>
   'groupMessages.setTakes': ChannelSpec<{ clientId: number; takes: boolean }, { takes: boolean }>
@@ -123,6 +125,7 @@ export const groupMessagesChannels = {
   'groupMessages.resume': { kind: 'write' },
   'groupMessages.tryAgain': { kind: 'write' },
   'groupMessages.stop': { kind: 'write' },
+  'groupMessages.savePace': { kind: 'write' },
   'groupMessages.takes': { kind: 'read' },
   'groupMessages.setTakes': { kind: 'write' }
 } as const satisfies ChannelTable<GroupMessagesContract>
