@@ -40,7 +40,7 @@ export interface SmtpConfig {
 
 /** Why an SMTP send failed, in plain words. */
 export function explainSmtpError(err: unknown): string {
-  const e = err as { code?: string; responseCode?: number; message?: string }
+  const e = err as { code?: string; responseCode?: number; response?: string; message?: string }
   const msg = String(e?.message ?? '')
   if (e?.code === 'EAUTH' || e?.responseCode === 535) {
     return /basic authentication is disabled|SmtpClientAuthentication/i.test(msg)
@@ -52,7 +52,7 @@ export function explainSmtpError(err: unknown): string {
     return 'The mail server couldn’t be reached. Check the server name and port, and that this computer is online.'
   }
   if (/STARTTLS|TLS/i.test(msg)) return 'The mail server didn’t offer a secure connection on that port. Try port 465 with “TLS”, or 587 with “STARTTLS”.'
-  if (e?.responseCode && e.responseCode >= 500) return `The mail server refused the message: ${msg.replace(/^[A-Z]+:?\s*/, '').slice(0, 200)}`
+  if (e?.responseCode && e.responseCode >= 500) return `The mail server refused the message: ${(e.response?.trim() || msg).slice(0, 200)}`
   return `The email couldn’t be sent: ${msg.slice(0, 200) || 'unknown error'}`
 }
 
