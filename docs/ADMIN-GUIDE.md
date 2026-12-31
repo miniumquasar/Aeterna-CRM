@@ -151,6 +151,20 @@ The app can read the practice's mailboxes and put clients' emails on their recor
 
 **Sending files.** In Settings → Email, the SMTP server can send clients' files with an email. A manager sets the most they may come to with one email (1 to 50 MB; many mailboxes refuse more than about 25). Microsoft 365 and Resend can't send files from the app yet.
 
+## 6b. Group reminders — Communications → Group reminders (managers and partners)
+
+*Being finished behind a switch and not yet offered in the released app; this section describes it as it will work.*
+
+What they are and how to send one is in [USER-GUIDE.md](USER-GUIDE.md) §8e. They need a way of sending from the app itself: the SMTP server, Microsoft 365 or Resend, in Settings → Email. The mail app on a computer can't send one to each client.
+
+**The pace.** Settings → Email → *Group reminders*: from 5 to 300 seconds between two emails, 20 to start with. Many mail services slow down or stop an account that sends in a rush, and most allow only so many emails a day. Look up your provider's limit before you write to more clients than that, and send to a part of them at a time.
+
+**Who is responsible.** Every one is started by a person, and the audit log says who, how many clients it went to and which filter was used. It goes on only while somebody is signed in on the PC that sends it, so a long one needs someone at the computer: Settings → People has how long without use signs a person out. If whoever started it leaves or becomes staff before it ends, it pauses until somebody else goes on with it, and the rest go in their name.
+
+**After putting back a backup,** look at each group reminder that is paused before going on with it: the backup doesn't know who had theirs after it was made.
+
+**Reminders, not marketing.** An email that sells or promotes something falls under the marketing rules (PECR): many clients have to have agreed to it, and each has to be able to refuse. The app has no unsubscribe link, because these are reminders about work you do for the client. Whoever asks not to have them is switched off in their conversation.
+
 ## 7. The Companies House key — Settings → Companies House (managers)
 
 Companies House look-ups (searching the register, a company's profile, officers, people with significant control, filing history) and the check of every live client company (at start and every four hours while the app is open, with its own watch screen: [COMPANIES-HOUSE.md](COMPANIES-HOUSE.md)) use the firm's own, free API key. The app sends only company numbers and search terms to Companies House, and nothing else leaves the computer.

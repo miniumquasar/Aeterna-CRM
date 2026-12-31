@@ -171,6 +171,34 @@ Once a partner has added a mailbox, the app reads it every hour while it is open
 
 An email that came from a mailbox can't be reworded in the app. You can set a follow-up on it; a manager or a partner can remove it from the conversation, and it doesn't come back.
 
+## 8e. Group reminders — one message to many clients
+
+*Being finished behind a switch and not yet offered in the released app; this section describes it as it will work.*
+
+For managers and partners, under **Communications → Group reminders**. Use it for reminders about work in hand: records for a VAT quarter, a tax return's papers. It isn't for newsletters or offers, which clients have to have agreed to.
+
+**1. Who and what.** Press **New group reminder**. Choose the clients by service, type, status or who looks after them; only those you act for now are counted, and at most 500. Pick a template or write your own. Fields such as {client_name} stay as they are here and are filled in for each client.
+
+**2. Who gets it.** **See who gets it** shows the list before anything goes. Press a client's name to read exactly what they get. Untick anyone who shouldn't have it. *Can't* lists the others and why: no email address, a field their record can't fill in, or they take no group reminders. Go back, put things right, and look again as often as you like. Then press **Send to 38 clients**, or however many it is.
+
+Each client gets an email of their own; nobody sees who else got one. They go one at a time, every 20 seconds unless the practice has changed that, and only while the app is open and somebody is signed in. You can do other work meanwhile. Each is in the client's conversation like any other email.
+
+A hundred clients take about half an hour. **Signing out stops it,** and so does being signed out because nobody has used the computer for a while (30 minutes, unless the practice has changed that). The rest then wait until somebody signs in and presses **Go on**.
+
+**Watching it.** The list says how far it has come. **Pause** and **Go on** whenever you like; **Stop…** ends it for good, and whoever hasn't had theirs gets none. What has gone can't be called back.
+
+**It pauses by itself** when three emails in a row can't be sent, when email can't be sent at all, or when the app was closed or everybody signed out before the end. It never goes on by itself: look at why, then press **Go on** or **Stop…**.
+
+| It says | What to do |
+|---|---|
+| *Not sent* | The reason is under it. Put the client's address right on their record, then press **Try the 2 not sent again**, or however many it is: they go to the address the record has now. If it is paused, the rest get theirs after them. |
+| *Came back* | It was sent, but a mail server says it didn't arrive. Check the address with the client, and write to them from their conversation. |
+| *May have gone* | The app was closed while that one was being sent. It isn't sent again; ask the client, or look in your mail account's Sent folder. |
+
+*Came back* shows on any email you send to one client too, if the practice's mailbox is read (§8d): the app has to see the mail server's answer to know.
+
+**A client who doesn't want them.** Turn off **Takes group reminders** in their conversation. You can still write to them yourself.
+
 ## 9. Reports and the forecast
 
 Reports has the practice report (as a PDF, named for the licensed firm) and the exports. Forecast shows deadlines, work and money over the months ahead, by month and by person. The optional local assistant, when a manager has set it up, writes a briefing on Forecast and on each client's Overview; it runs on this computer and is never given a client's references.
