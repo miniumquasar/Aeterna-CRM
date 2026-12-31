@@ -52,6 +52,8 @@ const MICROSOFT_MODULE = 'src/main/email/microsoft.ts'
 const TRANSPORTS = 'src/main/email/transports.ts'
 /** The comms platform: net.fetch for Microsoft 365 and Resend; the mail app, WhatsApp and Microsoft's sign-in page handed to the OS. */
 const COMMS_PLATFORM = 'src/main/records/comms/platform.ts'
+/** The practice's mailboxes, read by IMAP (block 11D). */
+const MAILBOX_READER = 'src/main/messages/mail/imap.ts'
 const EXTERNAL_LINKS = 'src/main/app/external-links.ts'
 /**
  * HMRC (Phase 8, still to write when P8.20 registered it): config.ts holds
@@ -128,6 +130,15 @@ export const EGRESS: readonly EgressDestination[] = [
     hosts: [],
     ports: null,
     modules: [TRANSPORTS]
+  },
+  {
+    destination: "Firm's IMAP host:port",
+    purpose: 'Reading the practice’s mailboxes, on the servers the practice enters',
+    direction: 'outbound',
+    schemes: ['imap'],
+    hosts: [],
+    ports: null,
+    modules: [MAILBOX_READER]
   },
   {
     destination: 'http://localhost:<random>, served on 127.0.0.1 and [::1] (inbound, loopback)',

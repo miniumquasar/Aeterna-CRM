@@ -50,7 +50,7 @@ interface Named {
 }
 
 /** Modules that open connections: importing one for more than its types is a network call. */
-const NETWORK_MODULES = new Set(['http', 'https', 'http2', 'net', 'tls', 'dgram', 'dns', 'nodemailer', 'undici', 'ws', 'axios', 'node-fetch', 'got', 'electron-updater'])
+const NETWORK_MODULES = new Set(['http', 'https', 'http2', 'net', 'tls', 'dgram', 'dns', 'nodemailer', 'imapflow', 'undici', 'ws', 'axios', 'node-fetch', 'got', 'electron-updater'])
 /** What node:net offers that opens nothing. */
 const HARMLESS_IMPORTS = new Set(['isIP', 'isIPv4', 'isIPv6'])
 /** Classes that open a connection when made. */
