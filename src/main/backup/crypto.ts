@@ -166,12 +166,23 @@ export async function hashFile(path: string): Promise<{ sha256: string; bytes: n
   return { sha256: hash.digest('hex'), bytes }
 }
 
+/** What is read a chunk at a time: a file by its path, or bytes the app holds itself and that never lie plain on the disk (a file of an email). */
+async function sourceOf(source: string | Buffer): Promise<{ next: () => Promise<Buffer>; close: () => Promise<void> }> {
+  if (typeof source !== 'string') {
+    let at = 0
+    return { next: () => Promise.resolve(source.subarray(at, (at += CHUNK))), close: () => Promise.resolve() }
+  }
+  const file = await open(source, 'r')
+  return { next: () => readChunk(file), close: () => file.close() }
+}
+
 /**
- * Encrypts a file into `target` (which must not exist yet). Returns the SHA-256
- * and size of what was read, so the caller can check the file didn't change.
+ * Encrypts a file, or bytes, into `target` (which must not exist yet). Returns
+ * the SHA-256 and size of what was read, so the caller can check the file
+ * didn't change.
  */
-export async function encryptFile(keys: ContentKeys, purpose: Purpose, source: string, target: string): Promise<{ sha256: string; bytes: number }> {
-  const src = await open(source, 'r')
+export async function encryptFile(keys: ContentKeys, purpose: Purpose, source: string | Buffer, target: string): Promise<{ sha256: string; bytes: number }> {
+  const src = await sourceOf(source)
   let out: FileHandle | null = null
   const hash = createHash('sha256')
   let bytes = 0
@@ -180,10 +191,10 @@ export async function encryptFile(keys: ContentKeys, purpose: Purpose, source: s
     const salt = randomBytes(SALT_BYTES)
     const key = keys.content(salt)
     await out.write(Buffer.concat([lead(purpose), salt]))
-    let current = await readChunk(src)
+    let current = await src.next()
     for (let i = 0; ; i++) {
       // Look one chunk ahead: the last chunk is marked as the last.
-      const next = current.length === CHUNK ? await readChunk(src) : Buffer.alloc(0)
+      const next = current.length === CHUNK ? await src.next() : Buffer.alloc(0)
       const final = next.length === 0
       hash.update(current)
       bytes += current.length

@@ -202,7 +202,7 @@ export async function syncFolder(dir: string): Promise<void> {
  * encrypted copy is given its place it is read back whole and must come to
  * what was read, and its place is then made durable.
  */
-export async function writeStored(keys: ContentKeys | null, source: string, target: string, readBack = false): Promise<{ bytes: number; sha256: string | null }> {
+export async function writeStored(keys: ContentKeys | null, source: string | Buffer, target: string, readBack = false): Promise<{ bytes: number; sha256: string | null }> {
   const working = workingName(target)
   try {
     mkdirSync(dirname(target), { recursive: true })
@@ -215,7 +215,7 @@ export async function writeStored(keys: ContentKeys | null, source: string, targ
         if (!back || back.sha256 !== written.sha256 || back.bytes !== written.bytes) throw conflict(NOT_READ_BACK)
       }
     } else {
-      withRetry(() => copyFileSync(source, working))
+      withRetry(() => (typeof source === 'string' ? copyFileSync(source, working) : writeFileSync(working, source, { mode: 0o600 })))
       written = { bytes: statSync(working).size, sha256: null }
     }
     if (existsSync(target)) throw Object.assign(new Error('taken'), { code: 'EEXIST' })
