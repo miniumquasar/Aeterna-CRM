@@ -22536,16 +22536,16 @@ What every task of the block keeps to:
   - Why: 08 §9: a drafted message. US-ONB-06.
   - Files: `src/shared/domain/comms.ts`, `src/main/records/comms/templates.ts`, `tests/main/comms/templates.test.ts`
   - Depends on: P11.301
-  - Acceptance: The template’s words, which a reset puts back; and the merge field `{onboarding_items}`, which whoever opens the reminder fills in, since no record holds it.
+  - Acceptance: The template’s words, which P11.303 puts among the built-in ones; and the merge field `{onboarding_items}`, which whoever opens the reminder fills in, since no record holds it.
   - Verify: `npm run gate`; `npm test -- tests/main/comms/templates.test.ts`
   - Branch: `feat/onboarding`
   - Commit: `feat(comms): write the onboarding reminder`
 
 - [ ] P11.303 Seed it among the practice’s templates
   - Why: New wording for a built-in template is a migration (OD-59 (b)).
-  - Files: `src/main/db/migrations/0800_comms/0803_onboarding_template.ts` (new), `src/main/db/migrations/0800_comms/index.ts`, `tests/main/intake/onboarding/template.test.ts` (new)
+  - Files: `src/main/db/migrations/0800_comms/index.ts`, `src/shared/domain/comms.ts`, `tests/main/intake/onboarding/template.test.ts` (new)
   - Depends on: P11.302
-  - Acceptance: Built in, in the wording a reset puts back; a template the practice already has under that key stays as it is.
+  - Acceptance: The migration is applied and the reminder joins the built-in templates in the same commit, so the two lists never differ. Built in, in the wording a reset puts back; a template the practice already has under that key stays as it is; filled with what is still owed, one to a line.
   - Verify: `npm run gate`; `npm test -- tests/main/intake/onboarding tests/main/migrate.test.ts tests/main/schema.test.ts`
   - Branch: `feat/onboarding`
   - Commit: `feat(comms): seed the onboarding reminder`
