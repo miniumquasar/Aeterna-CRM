@@ -663,7 +663,7 @@ Each step is timed and logged to `logs/startup.log`. A failure throws `StartupFa
 | `integrations.companiesHouse` | daily check 2 min after start; then looks every 60 min; at start whatever was last read over an hour ago is re-read, then every four hours while the app is open, with *Refresh now* (OD-66); stream if switched on | continuous | `src/main/ipc/integrations.ts:154`; `integrations/companies-house/service.ts` |
 | `appearance.osTheme` | on `nativeTheme` `updated` | event-driven | `src/main/ipc/appearance.ts:61` |
 
-**Phase 11, each registered only with its switch on** (`clientFolders` for block 11B's two, `enquiries` for block 11C's).
+**Phase 11, each registered only with its switch on** (`clientFolders` for block 11B's two, `enquiries` for block 11C's, `mailboxes` for block 11D's).
 
 | Job name | First run | Every | Source |
 |---|---|---|---|
@@ -671,6 +671,7 @@ Each step is timed and logged to `logs/startup.log`. A failure throws `StartupFa
 | `files.watch` | when the place is ready and on a local disk | event-driven: `fs.watch`, a folder scanned two seconds after its last change, at most once in ten seconds; 20 s of reading | `src/main/ipc/files-jobs.ts` (P11.57a); `src/main/files/watch.ts` (P11.27) |
 | `intake.erase` | 5 min | 24 h; erases the lost enquiries whose day has come, with their folders; nothing while read-only | `src/main/ipc/intake.ts` (P11.123); `src/main/intake/erase.ts` |
 | `messages.tidy` | 10 min | 24 h; deletes the held messages nobody acted on in time, and files no message names; nothing while read-only | `src/main/ipc/messages.ts`; `src/main/messages/dismiss.ts` |
+| `messages.mail` | 2 min | 60 min; reads what is new in each mailbox, ten minutes at most; nothing while read-only, while none is set up or while the client folders' place can't be reached | `src/main/ipc/mailboxes.ts` (P11.229); `src/main/messages/mail/check.ts` |
 
 Jobs never run in tests unless a test starts them (`src/main/jobs.ts:8-10`). A failing run is logged, and the job carries on.
 
@@ -1095,7 +1096,7 @@ OD-147 changes OD-13 from P11.71: everyday client files are plain files in a pla
 - **Never twice, never kept by mistake.** One outside id is held once for its channel. A dismissed or overdue message keeps only its channel, its outside id and the day, so that a mailbox read again doesn't bring it back. A blocked sender's message is counted and not stored.
 - **What a message is not trusted with.** Its text is shown as text: no HTML is rendered, no link is followed and no picture is fetched. Its sender's name is shown beside the address, since anyone can write any name.
 
-### 9.22 Email read from a mailbox, and files sent with one (target, block 11D)
+### 9.22 Email read from a mailbox, and files sent with one (block 11D; behind `mailboxes`)
 
 - **The server is never changed.** A folder is opened with `EXAMINE` and a message is fetched with `BODY.PEEK`, so nothing is moved, marked as read or deleted, and the code has no command that could (P11.209).
 - **The password** is sealed with the field keys (§9.3) in `mailboxes.password_enc`, is given back to no screen and to no log, and is only ever sent to the server it was typed for: a change of server or user name asks for it again (P11.212). Signing in is over TLS 1.2 or later, or not at all; a certificate that isn't trusted ends it before anything is sent.

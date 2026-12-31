@@ -240,6 +240,39 @@ The owner's *Installer* pass for enquiries and the review list (A27 in `06_Plan.
 
 Record it as §3c says.
 
+## 3e. Stage 3 on real PCs, with a real mailbox: email in and out
+
+The owner's *Installer* pass for email (A28 in `06_Plan.md`; 08 §12.4), on a real Windows PC and on his Mac, before its switch goes on. It needs the mailbox of A22: one with test messages only, with its IMAP and SMTP server names, its user name and an app password. Type the password into the app and nowhere else: not into this list, a message or a screenshot. Use a build from the branch that turns the switch on, client folders already chosen, and a second mailbox of your own (any provider) to write from, whose address is on a made-up client's record.
+
+### The checklist
+
+1. **Trying it.** Settings → Mailboxes → **Add a mailbox**. Try it with a wrong password, then with a wrong server name, then as it should be.
+   *Pass if:* each of the first two is refused in words that say what to put right; the third says how many messages the Inbox has and names the Sent folder. Then add it.
+2. **A client's email.** From the second mailbox send an email with a PDF and a Word document. Press **Check now**.
+   *Pass if:* it is in the client's conversation with both files; the files are in *Incoming* and the email in *Correspondence*; the email opens in the computer's mail program from there. In the mailbox itself, seen in a browser, it is **still unread**.
+3. **The marks a file has.** Open the Word document from the client's folder, with File Explorer or Finder.
+   *Pass if:* on Windows Word opens it in Protected View; on a Mac, Finder's *Get Info* shows it came from the internet, or Office says so.
+4. **Somebody nobody knows.** Send one from an address that is on no record.
+   *Pass if:* it waits on the review list and says why.
+5. **Sent from another program.** Write to the client from the provider's own web page or phone app. **Check now**.
+   *Pass if:* it is in the conversation as sent.
+6. **Answering with files.** In Settings → Email choose the SMTP server and give it the same mailbox. Press **Reply** on the client's email, attach two files, and send. **Check now** twice.
+   *Pass if:* it arrives in the second mailbox in the same thread as the first email, with both files whole; it is in the conversation once, not twice.
+7. **Too much.** Attach files that come to more than the limit. Then set the limit to 50 MB and send about 30 MB.
+   *Pass if:* the first isn't sent and says why. For the second, either it arrives, or the app says that the server refused it and records it as not sent.
+8. **The mail app.** Choose **Mail app** in Settings → Email. Write to the client with one file attached.
+   *Pass if:* the mail program opens with the email, a window shows the file, and dragging it into the email works. Say which mail program.
+9. **The network goes.** With twenty emails or more waiting, press **Check now** and turn Wi-Fi off a second later. Turn it on again and check again.
+   *Pass if:* the app says the server stopped answering; the second check brings in the rest, and none twice.
+10. **Asleep, and signed out.** Leave the app open, let the computer sleep for more than an hour, send an email meanwhile, wake it and sign in again if it asks.
+    *Pass if:* the email is in a few minutes after signing in, or within an hour of waking if you were still signed in, with nobody pressing anything.
+11. **Pausing, and stopping.** Pause the mailbox, send an email, check; go on with it, check. Then **Stop reading it**.
+    *Pass if:* nothing comes while it is paused; the email comes after; and when it is stopped, everything that came stays.
+12. **Nothing on the server changed.** Look at the mailbox in a browser.
+    *Pass if:* every message is where it was, and what you hadn't read is unread.
+
+Record it as §3c says. Then change or delete the app password with the provider.
+
 ## 4. Publishing
 
 1. Download the run's artifact, and put the installer on the download page with its SHA-256 from `SHA256SUMS.txt` and the release notes (what's new, from step 1). Keep the SBOM with the release's records, and give it to a firm that asks what the app is made of. The installer itself puts the third-party notices, `THIRD-PARTY-NOTICES.txt`, in the folder the app is installed in, beside Electron's `LICENSE.electron.txt` and Chromium's `LICENSES.chromium.html`, so a firm can read every package's licence there, with the code the database module compiles in (About and help says where, and holds the typefaces' licences); the download holds no separate copy. `SHA256SUMS.txt` doesn't list it: that file holds one line per installer, the file a firm checks before it installs, and the SBOM isn't installed.

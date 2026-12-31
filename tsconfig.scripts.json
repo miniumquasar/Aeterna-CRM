@@ -1,5 +1,5 @@
 {
-  "//": "The JavaScript scripts and the e2e driver, type-checked from their JSDoc (P4.16, GAP-TRD-07). They run under Node; the e2e driver also hands functions to the page (page.evaluate), so the DOM's types are in too.",
+  "//": "The JavaScript scripts and the e2e driver, type-checked from their JSDoc (P4.16, GAP-TRD-07). They run under Node; the e2e driver also hands functions to the page (page.evaluate), so the DOM's types are in too. The three test files are the mail servers the mailbox flow runs against.",
   "extends": "./tsconfig.base.json",
   "compilerOptions": {
     "tsBuildInfoFile": "./node_modules/.cache/tsconfig.scripts.tsbuildinfo",
@@ -8,5 +8,5 @@
     "allowJs": true,
     "checkJs": true
   },
-  "include": ["scripts/**/*.mjs", "e2e/**/*.mjs"]
+  "include": ["scripts/**/*.mjs", "e2e/**/*.mjs", "tests/main/comms/test-cert.ts", "tests/main/comms/mail-server.ts", "tests/main/messages/mail/imap-server.ts"]
 }

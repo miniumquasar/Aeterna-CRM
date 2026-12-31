@@ -142,7 +142,7 @@ Someone who has asked about the practice's services is an **enquiry**, not a cli
 
 *Being finished behind a switch and not yet offered in the released app; this section describes it as it will work.*
 
-**Communications → Review list** holds messages from people the app can't place. For now you put them there yourself with **Add a message**; the practice's mailboxes will fill it by themselves in a later version. Nothing in it is on a client's record until somebody decides.
+**Communications → Review list** holds messages from people the app can't place. The practice's mailboxes fill it (§8d), and you can put one there yourself with **Add a message**. Nothing in it is on a client's record until somebody decides.
 
 Open a message to read it and to open its files. A file opens as a read-only copy. A program or a script that came with a message is named, and isn't kept. Then choose one:
 
@@ -152,6 +152,24 @@ Open a message to read it and to open its files. A file opens as a read-only cop
 - **Dismiss…** deletes the message and its files at once.
 
 For each file you say where it goes: the *Incoming* folder, the encrypted store (for a passport, say), or nowhere. On a client's record it has the tag *Source / Email* or *Source / WhatsApp*, so you can filter for what came that way. A message nobody deals with is deleted after 90 days, and it says on which day.
+
+## 8d. Emails from the practice's mailbox
+
+*Being finished behind a switch and not yet offered in the released app; this section describes it as it will work.*
+
+Once a partner has added a mailbox, the app reads it every hour while it is open and somebody is signed in, and two minutes after somebody signs in again.
+
+**On a client's record by itself.** An email from an address on a client's record, or on one of their contacts', is in that client's conversation with no one filing it, and so is one the practice sent them from any mail program. Its files are under it, and in the client's folder: what came in *Incoming*, and the email itself in *Correspondence*, where any mail program can open it. The same goes for an open enquiry. Keep clients' and contacts' addresses up to date: the address decides.
+
+**An address can be made up.** The app goes by the address an email says it is from, as your mail program does, and anyone can write one. When an email asks for a change of bank details, or for papers to go somewhere new, ring the client on a number you already have before you act on it.
+
+**On the review list.** An email from someone nobody knows, or from an address two clients share, waits there and says why (§8c). Nothing is guessed.
+
+**Left in the mailbox.** What the practice's own people send each other, newsletters from people nobody knows, blocked senders, and what was sent to people who aren't clients. The app never moves, marks or deletes anything in the mailbox, so everything is still there too.
+
+**Answering.** **Reply** on a client's email starts one with its subject and the words it answers. **Attach the client's files** picks from their folder: up to 20 files, and 20 MB together unless the practice has set another limit. A sealed file goes as an ordinary copy, which whoever gets it can open, so think before sending one. If emails open in your mail app, the app can't put files in them: it shows them in a window, and you drag them into the email.
+
+An email that came from a mailbox can't be reworded in the app. You can set a follow-up on it; a manager or a partner can remove it from the conversation, and it doesn't come back.
 
 ## 9. Reports and the forecast
 

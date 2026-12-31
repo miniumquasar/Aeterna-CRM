@@ -180,9 +180,9 @@ Password re-entry (`auth.reauth`, valid `REAUTH_MINUTES = 5`, `src/shared/contra
 | See the review list; make an enquiry from a message, attach it, block, dismiss, add one | — | Yes | Yes | `messages.*` |
 | See the two periods / change them | — / — | Yes / — | Yes / Yes | `intake.settings` / `intake.saveSettings` |
 
-**Email in and out (Target, block 11D; proposed by P11.202, OD-150, OD-151).** Each row names the channel that will enforce it.
+**Email in and out (block 11D, OD-150, OD-151; current behind `mailboxes`).** Each row names the channel that enforces it.
 
-| Capability | Staff | Manager | Partner | Enforced at (target) |
+| Capability | Staff | Manager | Partner | Enforced at |
 |---|---|---|---|---|
 | Add a mailbox, change it, try it, stop reading it | — | — | Yes | `mailboxes.save`, `.try`, `.remove` |
 | See the mailboxes and where the mail stands; check now | — | Yes | Yes | `mailboxes.list`, `.status`, `.check` |
@@ -620,9 +620,9 @@ Acceptance criteria (each current behind the switch):
 - **Who.** Managers and partners.
 - **What stays out.** Nothing is sent, and nothing is read from a mailbox or a phone, before blocks 11D and 11F. No package is added and nothing leaves the PC.
 
-### 4.19 messages — email in and out (Target, block 11D)
+### 4.19 messages — email in and out (block 11D; current behind its switch)
 
-Filed by P11.202 on 31 Dec 2026 from the owner's decisions OD-150 and OD-151 (`08_Client_Files_Messages_Onboarding.md` §7). **Target** throughout: it stays behind the `mailboxes` switch until P11.257, and with the switch on nothing is read until a partner adds a mailbox.
+Filed by P11.202 on 31 Dec 2026 from the owner's decisions OD-150 and OD-151 (`08_Client_Files_Messages_Onboarding.md` §7). **Current** throughout since P11.251 (each story and criterion read against the code by P11.254), but only with the `mailboxes` switch on, which P11.257 turns on, and with the switch on nothing is read until a partner adds a mailbox.
 
 | ID | Story |
 |---|---|
@@ -633,7 +633,7 @@ Filed by P11.202 on 31 Dec 2026 from the owner's decisions OD-150 and OD-151 (`0
 | US-MAIL-05 | As anyone, I want to send my client's files with an email. |
 | US-MAIL-06 | As anyone, I want to answer a client's email from their record. |
 
-Acceptance criteria (each **Target**):
+Acceptance criteria (each current behind the switch):
 - **Read, never changed.** The Inbox and the Sent folder are read; nothing on the server is moved, marked or deleted (P11.209). A new mailbox is read from the day it is added, or from 7, 30 or 90 days before.
 - **When.** Two minutes after somebody signs in, every hour after that, and by **Check now**. Only on the PC that has the data open, and only while somebody is signed in, since the data is closed after the last sign-out (07 §53): the mail waits on the server (P11.229).
 - **Whose it is goes by the address alone.** Exactly one client or open enquiry has it: the email is theirs at once, its files in *Incoming*, the email itself in *Correspondence*, dated as it was sent. More than one: it is theirs whose email it answers, or it waits. Nobody: it waits. The app never guesses (P11.222).
