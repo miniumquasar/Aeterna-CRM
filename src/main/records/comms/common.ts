@@ -8,8 +8,8 @@ import type { PersonRef } from '@shared/contracts/clients'
 import type { CommsClient } from '@shared/contracts/comms'
 import { noLongerLabel } from '@shared/domain/client-status'
 import type { Actor } from '@shared/domain/roles'
-import { changedFields, recordChange, type SystemActor } from '../../access/audit'
-import { assertClientAccess } from '../../access/policy'
+import { changedFields, recordChange } from '../../access/audit'
+import { assertClientAccess, personIdOf, type Doer } from '../../access/policy'
 import type { Db } from '../../db/connection'
 import { invalid } from '../../ipc/errors'
 
@@ -41,7 +41,7 @@ export interface ClientRecord extends ClientColumns {
 }
 
 /** A client the person may work on, or a refusal ('not_found' or 'forbidden'). */
-export function clientFor(db: Db, actor: Actor, clientId: number): ClientRecord {
+export function clientFor(db: Db, actor: Doer, clientId: number): ClientRecord {
   assertClientAccess(db, actor, clientId)
   return db
     .prepare(`SELECT ${CLIENT_COLUMNS}, c.type AS client_type, c.email AS client_email, c.phone AS client_phone, c.engagement_letter_on AS client_engagement_letter_on FROM clients c WHERE c.id = ?`)
@@ -86,8 +86,8 @@ export function updateRow(db: Db, table: string, id: number, values: Row, actor:
 }
 
 /** Inserts a row with the timestamps and who made it; returns its id. */
-export function insertRow(db: Db, table: string, values: Row, actor: Actor | SystemActor, now: Date): number {
-  const by = 'id' in actor ? actor.id : null
+export function insertRow(db: Db, table: string, values: Row, actor: Doer, now: Date): number {
+  const by = personIdOf(actor)
   const all: Row = { ...values, created_at: now.toISOString(), updated_at: now.toISOString(), created_by: by, updated_by: by }
   for (const [k, v] of Object.entries(all)) if (typeof v === 'boolean') all[k] = v ? 1 : 0
   const cols = Object.keys(all)
@@ -114,7 +114,7 @@ export function diffForAudit(before: Row | null, after: Row | null): { before: R
 /** Records a change, with the values before and after of what changed. */
 export function auditChange(
   db: Db,
-  actor: Actor | SystemActor,
+  actor: Doer,
   change: { action: string; entity: string; entityId: number | string | null; clientId: number | null; summary: string; before?: Row | null; after?: Row | null },
   now: Date
 ): void {
