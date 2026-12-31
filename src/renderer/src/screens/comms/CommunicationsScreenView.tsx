@@ -5,13 +5,13 @@
  * needing a look first), with a way to start with any client, beside the
  * chosen client's conversation; or, with no client chosen, the follow-ups due
  * today and the invitation to choose one. For those it is for, the Review
- * list is a tab too, with how many messages wait (block 11C), and so are the
- * group reminders (block 11E). Visual only (CLAUDE.md, State
+ * list is a tab too, with how many messages wait (block 11C), and so are whom
+ * to ask again (block 11G) and the group reminders (block 11E). Visual only (CLAUDE.md, State
  * Separation; 03_UI_Spec §7.1): everything it shows and does comes from
  * useCommunicationsScreen(). Owned by the comms domain.
  */
 import { Suspense, lazy } from 'react'
-import { CalendarClock, FileText, MailQuestion, MessagesSquare, Search, Send } from 'lucide-react'
+import { BellRing, CalendarClock, FileText, MailQuestion, MessagesSquare, Search, Send } from 'lucide-react'
 import { CONVERSATION_FILTERS, CONVERSATION_FILTER_LABELS } from '@shared/domain/comms'
 import { EmptyState, GlassBadge, GlassCard, GlassPanel, Loading, LoadProblem, PageHeader, SearchInput, Segmented, Tabs, type TabItem } from '@renderer/components/ui'
 import { formatCount, formatDate, plural } from '@renderer/lib/format'
@@ -23,6 +23,7 @@ import type { CommunicationsScreenState } from './useCommunicationsScreen'
 
 const TemplatesTab = lazy(() => import('./TemplatesTab'))
 const ReviewTab = lazy(() => import('@renderer/screens/messages/ReviewTab'))
+const ChasersTab = lazy(() => import('@renderer/screens/onboarding/ChasersTab'))
 const GroupTab = lazy(() => import('@renderer/screens/messages/GroupTab'))
 
 const TABS = [
@@ -30,10 +31,11 @@ const TABS = [
   { id: 'templates', label: 'Templates', icon: FileText }
 ] as const
 
-/** Between them stand the review list, conversations not yet anyone's, and the group reminders, where there are any. */
-const tabsFor = ({ reviews, waiting, sendsToGroups }: CommunicationsScreenState): readonly TabItem[] => [
+/** Between them stand the review list, conversations not yet anyone's, whom to ask again, and the group reminders, where there are any. */
+const tabsFor = ({ reviews, waiting, onboards, toAsk, sendsToGroups }: CommunicationsScreenState): readonly TabItem[] => [
   TABS[0],
   ...(reviews ? [{ id: 'review', label: 'Review list', icon: MailQuestion, ...(waiting ? { badge: formatCount(waiting) } : {}) }] : []),
+  ...(onboards ? [{ id: 'chasers', label: 'Chasers due', icon: BellRing, ...(toAsk ? { badge: formatCount(toAsk) } : {}) }] : []),
   ...(sendsToGroups ? [{ id: 'group', label: 'Group reminders', icon: Send }] : []),
   TABS[1]
 ]
@@ -46,7 +48,7 @@ export function CommunicationsScreenView(s: CommunicationsScreenState): JSX.Elem
       <PageHeader title="Communications" subtitle="Every client conversation in one place: emails, WhatsApp messages, calls, meetings and notes, with follow-ups" icon={MessagesSquare} />
       <Tabs label="Communications" tabs={tabsFor(s)} value={s.tab} onChange={s.chooseTab}>
         {s.tab !== 'conversations' ? (
-          <Suspense fallback={<Loading />}>{s.tab === 'review' ? <ReviewTab /> : s.tab === 'group' ? <GroupTab /> : <TemplatesTab />}</Suspense>
+          <Suspense fallback={<Loading />}>{s.tab === 'review' ? <ReviewTab /> : s.tab === 'chasers' ? <ChasersTab /> : s.tab === 'group' ? <GroupTab /> : <TemplatesTab />}</Suspense>
         ) : (
           <Conversations {...s} />
         )}
