@@ -25,7 +25,7 @@ import type { Db } from '@main/db/connection'
 import { MOST_FILES_ADDED, SKIPPED, TOO_MANY_FILES } from '@main/files/add'
 import { MAC_FILE_FORMAT, PASTED_PREFIX, setFilingClipboard, WINDOWS_FILE_FORMAT } from '@main/files/clipboard'
 import { newLocationId, recordPracticeLocation, writeMarker, writePcPath } from '@main/files/location'
-import { FOLDER_NOT_MADE, NOT_A_SUB_FOLDER, NO_SUCH_SUB_FOLDER } from '@main/files/place'
+import { NOT_A_SUB_FOLDER, NO_SUCH_SUB_FOLDER } from '@main/files/place'
 import { setFilesSwitches } from '@main/files/switch'
 import { bindSession } from '@main/ipc/context'
 import { clearClientChangeListeners, clearClientDeleteChecks } from '@main/records/clients'
@@ -217,7 +217,6 @@ describe('files.paste', () => {
     expect((await refusal('partner', {})).code).toBe('invalid')
     expect(await refusal('staff', { clientId: alder, subFolder: '../Outside' })).toEqual({ code: 'invalid', message: NOT_A_SUB_FOLDER, field: 'subFolder' })
     expect(await refusal('staff', { clientId: alder, subFolder: 'Board minutes' })).toEqual({ code: 'invalid', message: NO_SUCH_SUB_FOLDER, field: 'subFolder' })
-    expect(await refusal('partner', { clientId: birch })).toEqual({ code: 'conflict', message: FOLDER_NOT_MADE })
     expect(await refusal('staff', { clientId: alder, sealAs: 'identity', subFolder: 'General' })).toMatchObject({ code: 'invalid', field: 'subFolder' })
     expect(await refusal('staff', { clientId: alder, sealAs: 'passport' })).toMatchObject({ code: 'invalid', field: 'sealAs' })
     practice()
@@ -322,9 +321,19 @@ describe('files.addDropped', () => {
     expect((await dropRefusal('staff', { clientId: birch, paths })).code).toBe('forbidden')
     expect((await dropRefusal('partner', { clientId: 9_999, paths })).code).toBe('not_found')
     expect(await dropRefusal('staff', { clientId: alder, paths, subFolder: 'Board minutes' })).toEqual({ code: 'invalid', message: NO_SUCH_SUB_FOLDER, field: 'subFolder' })
-    expect(await dropRefusal('partner', { clientId: birch, paths })).toEqual({ code: 'conflict', message: FOLDER_NOT_MADE })
     expect(filesIn()).toEqual([])
     expect(changes()).toEqual([])
+    // Nor is a folder made for a client whose request was refused.
+    expect(readdirSync(place).filter((name) => name.startsWith('CL0042'))).toEqual([])
+  })
+
+  it('makes the folder of a client who has none yet, for a file that is dropped or pasted', async () => {
+    practice()
+    await connected()
+    expect((await as('partner').ok('files.addDropped', { clientId: birch, paths: [inInbox('Letter.pdf')] })).added).toHaveLength(1)
+    holds({ png: PICTURE })
+    expect((await as('partner').ok('files.paste', { clientId: birch })).added).toHaveLength(1)
+    expect(readdirSync(join(place, 'CL0042 Birch Bakery Ltd', 'General'))).toHaveLength(2)
   })
 
   it('is refused while the app is read-only, while client folders are switched off, and signed out', async () => {

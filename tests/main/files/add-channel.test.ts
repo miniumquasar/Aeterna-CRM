@@ -21,7 +21,7 @@ import { createSession } from '@main/auth/service'
 import type { Db } from '@main/db/connection'
 import { MOST_FILES_ADDED, SKIPPED, TOO_MANY_FILES } from '@main/files/add'
 import { MARKER_FILE, newLocationId, recordPracticeLocation, writeMarker, writePcPath } from '@main/files/location'
-import { FOLDER_NOT_MADE, NOT_A_SUB_FOLDER, NO_SUCH_SUB_FOLDER } from '@main/files/place'
+import { FOLDER_MISSING, NOT_A_SUB_FOLDER, NO_SUCH_SUB_FOLDER } from '@main/files/place'
 import { setFilesSwitches } from '@main/files/switch'
 import { bindSession } from '@main/ipc/context'
 import { clearClientChangeListeners, clearClientDeleteChecks } from '@main/records/clients'
@@ -208,16 +208,36 @@ describe('files.add', () => {
     expect(dialogs).toEqual([])
   })
 
-  it('settles the sub-folder and the folder before the dialog is shown', async () => {
+  it('settles the sub-folder before the dialog is shown', async () => {
     practice()
     await connected()
     chosen('Letter.pdf')
     expect(await refusal('staff', { clientId: alder, subFolder: '../Outside' })).toEqual({ code: 'invalid', message: NOT_A_SUB_FOLDER, field: 'subFolder' })
     expect(await refusal('staff', { clientId: alder, subFolder: 'Board minutes' })).toEqual({ code: 'invalid', message: NO_SUCH_SUB_FOLDER, field: 'subFolder' })
-    // Birch has no folder yet.
-    expect(await refusal('partner', { clientId: birch })).toEqual({ code: 'conflict', message: FOLDER_NOT_MADE })
     expect(dialogs).toEqual([])
     expect(filesIn()).toEqual([])
+  })
+
+  it('makes the folder of a client added since the last scan, and puts their first file in it', async () => {
+    practice()
+    await connected()
+    chosen('Letter.pdf')
+    const BIRCH = 'CL0042 Birch Bakery Ltd'
+    expect(readdirSync(place)).not.toContain(BIRCH)
+    const { added } = await as('partner').ok('files.add', { clientId: birch })
+    expect(added).toMatchObject([{ fileName: 'Letter.pdf', subFolder: 'General' }])
+    expect(readdirSync(join(place, BIRCH, 'General'))).toEqual(['Letter.pdf'])
+    expect(filesIn()).toEqual([])
+  })
+
+  it('makes no folder again that was made and has gone', async () => {
+    practice()
+    await connected()
+    chosen('Letter.pdf')
+    rmSync(join(place, ALDER), { recursive: true })
+    expect(await refusal('staff', { clientId: alder })).toEqual({ code: 'conflict', message: FOLDER_MISSING })
+    expect(readdirSync(place)).not.toContain(ALDER)
+    expect(dialogs).toEqual([])
   })
 
   it('says, in words that hold no path, why the place can’t be used from this PC, before the dialog is shown', async () => {
