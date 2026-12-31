@@ -6,7 +6,8 @@
  * (src/preload/index.ts). So the page's registries show a block's screens
  * exactly when the main process serves them, also in a copy run from source
  * that turned a switch on for itself (AETERNA_CLIENT_FOLDERS=1,
- * AETERNA_ENQUIRIES=1 or AETERNA_MAILBOXES=1, src/main/files/switch.ts).
+ * AETERNA_ENQUIRIES=1, AETERNA_MAILBOXES=1 or AETERNA_GROUP_REMINDERS=1,
+ * src/main/files/switch.ts).
  *
  * Where no bridge tells them (the browser preview, a test's stand-in bridge)
  * the constants stand, with one exception: under Node, where there is no
