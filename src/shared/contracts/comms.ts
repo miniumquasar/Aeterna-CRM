@@ -320,6 +320,8 @@ export interface Communication {
   can: { change: boolean; delete: boolean }
   /** What came or went with it, for an email or a message; not there when nothing did. */
   files?: CommunicationFile[]
+  /** For an email a mail server says didn't arrive: when it said so, whom it didn't reach, and why in its own words. */
+  cameBack?: { at: string; address: string | null; reason: string | null }
 }
 
 /** A file that came or went with a message, or the email itself as it was. */
