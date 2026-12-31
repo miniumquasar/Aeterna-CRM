@@ -170,9 +170,9 @@ Password re-entry (`auth.reauth`, valid `REAUTH_MINUTES = 5`, `src/shared/contra
 | Change the accounting period | — | Yes | Yes; a period over 18 months, or a second extension within 5 years, partner only with the recorded exception | `accountingPeriods.*` (P7.49) |
 | Set or clear `ceased_on` and `trading_ceased_on` | — | Only through *Stop deadlines…* and its undo | Same | Refused by `clients.update` (P7.39) |
 
-**Enquiries and the review list (Target, block 11C; proposed by P11.72, OD-151, OD-154).** Each row names the channel that will enforce it.
+**Enquiries and the review list (block 11C, OD-151, OD-154; current behind `enquiries`).** Each row names the channel that enforces it.
 
-| Capability | Staff | Manager | Partner | Enforced at (target) |
+| Capability | Staff | Manager | Partner | Enforced at |
 |---|---|---|---|---|
 | Add an enquiry; see it, change it, move it on, log on its timeline, use its folder, convert it | Own | All | All | `enquiries.save`, `.list`, `.get`, `.setStatus`, `.logEntry`, `.convert`; `enquiryFiles.*` |
 | Give an enquiry to someone else | — | Yes | Yes | `enquiries.save` |
@@ -180,14 +180,16 @@ Password re-entry (`auth.reauth`, valid `REAUTH_MINUTES = 5`, `src/shared/contra
 | See the review list; make an enquiry from a message, attach it, block, dismiss, add one | — | Yes | Yes | `messages.*` |
 | See the two periods / change them | — / — | Yes / — | Yes / Yes | `intake.settings` / `intake.saveSettings` |
 
-**Client files (Target, block 11B; proposed by P11.6, OD-147).** None of these is in the code yet; each row names the channel that will enforce it.
+**Client files (block 11B, OD-147; current behind `clientFolders`).** Each row names the channel that enforces it.
 
-| Capability | Staff | Manager | Partner | Enforced at (target) |
+| Capability | Staff | Manager | Partner | Enforced at |
 |---|---|---|---|---|
 | See a client's files; add (file dialog, drop, paste), open, show in folder, make the folder, rename, move between sub-folders, tag, seal | Own | All | All | `files.list`, `.add`, `.addDropped`, `.paste`, `.open`, `.show`, `.openFolder`, `.makeFolder`, `.update`, `.move`, `.tag`, `.seal` |
 | Move a file to another client's folder | Between own clients | Any | Any | `files.move` |
 | Search files across clients | Own clients' files | All | All | `files.search` |
 | Unseal a file (an identity document asks twice) | — | Yes | Yes | `files.unseal` |
+| Change what a sealed file is filed under | Own | All | All | `documents.update` |
+| Delete a sealed file | — | — | Yes | `documents.delete` |
 | Forget the record of a file that is gone | — | — | Yes | `files.forget` |
 | Add a tag to the practice's list, or change one | Yes | Yes | Yes | `fileTags.save` |
 | Remove a tag from the practice's list (never a file) | — | Yes | Yes | `fileTags.remove` |
@@ -207,7 +209,7 @@ Password re-entry (`auth.reauth`, valid `REAUTH_MINUTES = 5`, `src/shared/contra
 
 ## 4. MVP scope: user stories by domain
 
-Grouped by the 15 domains in `docs/DOMAINS.md` (Wave A: design, auth, licence, backup, clients, compliance, work, aml, comms; Wave B: references, import, insights, analytics, integrations, release). *(25 Dec 2026, P11.6)* Phase 11 adds a sixteenth, *files*, whose stories are in §4.16 and are **Target** until block 11B builds them. Acceptance criteria describe what the code does today; each is **Current** unless marked otherwise. Story IDs are stable for `06_Plan`.
+Grouped by the 15 domains in `docs/DOMAINS.md` (Wave A: design, auth, licence, backup, clients, compliance, work, aml, comms; Wave B: references, import, insights, analytics, integrations, release). *(25 Dec 2026, P11.6)* Phase 11 adds three more: *files* (§4.16), *intake* and *messages* (from §4.17), each block of them behind its switch. Acceptance criteria describe what the code does today; each is **Current** unless marked otherwise. Story IDs are stable for `06_Plan`.
 
 ### 4.1 design — theme, design system, shell
 
@@ -569,9 +571,9 @@ Acceptance criteria (each current behind the switch):
 - **Backups.** A backup holds the folders' files, encrypted and once per content, and says so; one made while the place couldn't be reached, or with no room for them on the backup folder's drive, says that instead. *Test this backup* checks them. *Put the client folders back* (a partner, with the password entered again; from the list or a chosen file; also while the app is read-only) writes them into the place the PC is connected to, with their dates, and overwrites nothing: a different file of the same name stays, and the one put back takes a number (P11.63 to P11.65l).
 - **What stays out.** No preview pane, no folder sizes, no export of the tag list, no Finder tags (08 §5.4, §11). Nothing leaves the PC, and no package is added.
 
-### 4.17 intake — enquiries (Target, block 11C)
+### 4.17 intake — enquiries (block 11C; current behind its switch)
 
-Filed by P11.72 on 30 Dec 2026 from the owner's decision OD-154 (`08_Client_Files_Messages_Onboarding.md` §6). **Target** throughout: it stays behind the `enquiries` switch until P11.203. With §4.18 it closes the first half of GAP-32; the onboarding checklist and gate (block 11G) close the rest.
+Filed by P11.72 on 30 Dec 2026 from the owner's decision OD-154 (`08_Client_Files_Messages_Onboarding.md` §6). **Current** throughout since P11.197 (each story and criterion read against the code by P11.200), but only with the `enquiries` switch on, which P11.203 turns on. With §4.18 it closes the first half of GAP-32; the onboarding checklist and gate (block 11G) close the rest.
 
 | ID | Story |
 |---|---|
@@ -582,16 +584,16 @@ Filed by P11.72 on 30 Dec 2026 from the owner's decision OD-154 (`08_Client_File
 | US-ENQ-05 | As anyone, I want an enquiry to have a folder for what it sends, which I can open from the app and from File Explorer or Finder. |
 | US-ENQ-06 | As anyone, I want to turn an enquiry into a client once, with its details, its timeline and its folder. |
 
-Acceptance criteria (each **Target**):
+Acceptance criteria (each current behind the switch):
 - **The record.** A name; a client type or none yet; a contact, an address and a number; a company number, looked up at Companies House; where it came from and who referred it; what they want; an owner. A likely duplicate among the clients and the open enquiries is shown, and never refuses (P11.90 to P11.102).
 - **Who sees it.** Staff see the enquiries they own; managers and partners see all, and those with no owner. An enquiry has no client code, no deadlines, no risk score and no place in any count of clients.
 - **Its folder.** `Enquiries/<name>` in the practice's client folders, with *Incoming* and *General*, scanned with the clients' folders. It is made with the enquiry, or when it is first opened or added to. Tags and sealing come with the client; until then an attachment that must not lie in the open is kept encrypted with the enquiry (P11.103 to P11.115).
 - **Converting.** Once: a client with the next code and the status Onboarding, the contact, the owner as who looks after it, what they asked for as the client's notes, the timeline as its communications, the folder renamed as the client's, and the kept attachments as sealed documents. All of it or none of it (P11.118, P11.169).
-- **Losing one.** A lost enquiry's details, timeline, messages and folder are erased 90 days after it is marked lost; the period is a setting; a partner can erase one sooner. The screens say the day. The audit log holds which fields of an enquiry changed and never what they held, so nothing personal is left behind in it; a backup made before still holds it until that backup goes, and the guide says so; putting files back from one leaves an erased enquiry's out (P11.112, P11.114, P11.122 to P11.125).
+- **Losing one.** A lost enquiry's details, timeline, messages and folder are erased 90 days after it is marked lost; the period is a setting; a partner can erase one sooner. The screens say the day. The audit log holds which fields of an enquiry changed and never what they held, so nothing personal is left behind in it; a backup made before still holds it until that backup goes, and the guide says so; putting files back from one leaves an erased enquiry's out. One opened again before its folder goes keeps it (P11.112, P11.114, P11.122 to P11.125a).
 
-### 4.18 messages — the review list (Target, block 11C)
+### 4.18 messages — the review list (block 11C; current behind the same switch)
 
-Filed by P11.72 on 30 Dec 2026 from OD-151. Block 11C builds the list and what a person does with it, filled by hand; block 11D's mailboxes and block 11F's WhatsApp link then feed it. **Target** throughout, behind the same switch.
+Filed by P11.72 on 30 Dec 2026 from OD-151. Block 11C builds the list and what a person does with it, filled by hand; block 11D's mailboxes and block 11F's WhatsApp link then feed it. **Current** throughout since P11.197 (read against the code by P11.200), with the same switch on.
 
 | ID | Story |
 |---|---|
@@ -601,10 +603,10 @@ Filed by P11.72 on 30 Dec 2026 from OD-151. Block 11C builds the list and what a
 | US-MSG-04 | As a manager, I want to block a sender, or dismiss a message, and know that nothing of it is kept. |
 | US-MSG-05 | As a manager, I want to add a message that reached us another way. |
 
-Acceptance criteria (each **Target**):
+Acceptance criteria (each current behind the switch):
 - **Held, not filed.** A held message's files are encrypted in the app's documents folder, open only as read-only copies marked as from the internet, and are in backups. A message nobody acts on is deleted after 90 days; the period is a setting (P11.155 to P11.178).
 - **Never a guess.** The clients and enquiries a sender may be are offered, each with why; a person chooses.
-- **Four actions.** New enquiry; attach to a client, or to an open enquiry; block the sender; dismiss. For each file the person says where it goes: the folder's *Incoming*, or encrypted. A program or a script is never saved and never opened.
+- **Four actions.** New enquiry; attach to a client, or to an open enquiry; block the sender; dismiss. For each file the person says where it goes: the folder's *Incoming*, encrypted under a category, or nowhere. On a client's record it takes the ready-made tag for how it came, *Source / Email* or *Source / WhatsApp* (P11.178a, P11.178b). A program or a script is never saved and never opened.
 - **Nothing left behind.** Dismissing deletes the text, the sender and the files at once; a blocked sender's later messages are not stored. The audit log names no sender.
 - **Who.** Managers and partners.
 - **What stays out.** Nothing is sent, and nothing is read from a mailbox or a phone, before blocks 11D and 11F. No package is added and nothing leaves the PC.

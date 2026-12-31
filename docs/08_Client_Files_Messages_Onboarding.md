@@ -199,6 +199,22 @@ P11.72 designed the block from this section and the code, and filed it as P11.73
 - **Until a mailbox is read** (stage 3), the review list is filled by hand, with **Add a message**.
 - **One switch**, `enquiries`, for both lists.
 
+### 6.2 What building the stage settled (31 Dec 2026, P11.73 to P11.201)
+
+What building enquiries and the review list settled, where the sections above had left it open (`04_TRD.md` §9.20 and §9.21 have the detail).
+
+- **What they asked for** becomes the client's notes when an enquiry is converted; its own steps ("Moved to Contacted") stay with it.
+- **Files of a message** are named with the day it was sent and who sent it, then their own name, so that ten "scan.pdf" from ten people can be told apart in *Incoming*.
+- **When a folder won't take a file:** attaching to a client stops there and the message still waits; attaching to an enquiry goes on, and the file is kept encrypted with the enquiry instead.
+- **Remembering a sender** is ticked by itself only where the address or the number wouldn't find the client again.
+- **Blocked senders** are unblocked in Settings, which says how many of their messages were not kept.
+- **Nothing is erased or deleted while the app is read-only:** nobody could open a lost enquiry again, or act on a message, before its day.
+- **An enquiry opened again while it is being erased.** The folder goes before the records, so one that is being erased can't be opened again until that has ended, and one opened before its folder went keeps it.
+- **A folder of an enquiry's renamed or moved outside the app** is no longer known as its folder, so erasing leaves it where it is. The guide says so.
+- **A shorter period** is saved only after the app has said how many enquiries and messages it takes at once.
+- **Lists somebody comes back to** are read again if anything changed meanwhile, on every screen of the app.
+- **The first-load file** had no room left for the new screens: the backup lists' code, which the first screen doesn't need, left it (P11.153, P11.154).
+
 ## 7. Email in and out (stages 3, 4 and 8; blocks 11D, 11E and 11I)
 
 **Today.** The app only sends (`src/main/email/`): through the mail app (the default), SMTP, Microsoft 365 or Resend, with no attachments. It reads no mailbox.
