@@ -14,10 +14,11 @@ import { plural } from '@renderer/lib/format'
 import { toast } from '@renderer/stores/toast'
 
 /** What a check came to, in one line. */
-export function checkWords({ read, filed, waiting }: MailCheck): string {
+export function checkWords({ read, filed, waiting, returned = 0 }: MailCheck): string {
   if (read === 0) return 'Nothing new.'
   const parts = [filed > 0 ? `${plural(filed, 'email')} went on a record` : null, waiting > 0 ? `${plural(waiting, 'email')} ${waiting === 1 ? 'waits' : 'wait'} on the review list` : null].filter(Boolean)
-  return parts.length > 0 ? `${parts.join(' and ')}.` : 'Nothing new for a client or the review list.'
+  const words = parts.length > 0 ? `${parts.join(' and ')}.` : returned > 0 ? '' : 'Nothing new for a client or the review list.'
+  return [words, returned > 0 ? `${plural(returned, 'email')} you sent came back; the conversation says why.` : ''].filter(Boolean).join(' ')
 }
 
 export interface MailNow {
