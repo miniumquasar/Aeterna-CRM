@@ -1,7 +1,7 @@
 /**
  * The switches of Phase 11 (src/shared/files-and-messages.ts): each stage's
  * behaviour merges switched off, and only its own switch-on task turns it on
- * (docs/06_Plan.md: P11.71 for `clientFolders`, block 11C's last for `enquiries`, block 11D's for `mailboxes`). Then the one
+ * (docs/06_Plan.md: P11.71 for `clientFolders`, block 11C's last for `enquiries`, block 11D's for `mailboxes`, block 11E's for `groupReminders`). Then the one
  * argument by which the main process tells the page's process which are on.
  */
 import { describe, expect, it } from 'vitest'
@@ -34,7 +34,7 @@ describe('the switches for client files, messages and onboarding', () => {
   })
 
   it('names every switch, and only those', () => {
-    const expected: Record<keyof FilesAndMessagesSwitches, boolean> = { clientFolders: false, enquiries: false, mailboxes: false }
+    const expected: Record<keyof FilesAndMessagesSwitches, boolean> = { clientFolders: false, enquiries: false, mailboxes: false, groupReminders: false }
     expect(FILES_AND_MESSAGES).toEqual(expected)
   })
 
@@ -48,10 +48,10 @@ describe('the switches for client files, messages and onboarding', () => {
 })
 
 describe('the argument that tells the page which switches are on', () => {
-  const ON: FilesAndMessagesSwitches = { clientFolders: true, enquiries: false, mailboxes: false }
-  const OFF: FilesAndMessagesSwitches = { clientFolders: false, enquiries: false, mailboxes: false }
-  const ENQUIRIES: FilesAndMessagesSwitches = { clientFolders: false, enquiries: true, mailboxes: false }
-  const ALL: FilesAndMessagesSwitches = { clientFolders: true, enquiries: true, mailboxes: true }
+  const ON: FilesAndMessagesSwitches = { clientFolders: true, enquiries: false, mailboxes: false, groupReminders: false }
+  const OFF: FilesAndMessagesSwitches = { clientFolders: false, enquiries: false, mailboxes: false, groupReminders: false }
+  const ENQUIRIES: FilesAndMessagesSwitches = { clientFolders: false, enquiries: true, mailboxes: false, groupReminders: false }
+  const ALL: FilesAndMessagesSwitches = { clientFolders: true, enquiries: true, mailboxes: true, groupReminders: true }
   /** What a page's process is started with, before the app's own argument. */
   const CHROMIUM = ['/opt/AETERNA CRM/aeterna-crm', '--type=renderer', '--enable-sandbox', '--lang=en-GB']
 
@@ -64,7 +64,7 @@ describe('the argument that tells the page which switches are on', () => {
     expect(switchesArgument(ON)).toBe('--aeterna-switches=clientFolders')
     expect(switchesArgument(OFF)).toBe('--aeterna-switches=')
     expect(switchesArgument(ENQUIRIES)).toBe('--aeterna-switches=enquiries')
-    expect(switchesArgument(ALL)).toBe('--aeterna-switches=clientFolders,enquiries,mailboxes')
+    expect(switchesArgument(ALL)).toBe('--aeterna-switches=clientFolders,enquiries,mailboxes,groupReminders')
     expect(switchesArgument(FILES_AND_MESSAGES)).toBe(SWITCHES_ARGUMENT)
   })
 
@@ -101,6 +101,6 @@ describe('the argument that tells the page which switches are on', () => {
     expect(CLIENT_FOLDERS_OVERRIDE).toBe('AETERNA_CLIENT_FOLDERS')
     expect(ENQUIRIES_OVERRIDE).toBe('AETERNA_ENQUIRIES')
     expect(MAILBOXES_OVERRIDE).toBe('AETERNA_MAILBOXES')
-    expect(SWITCH_OVERRIDES).toEqual({ clientFolders: 'AETERNA_CLIENT_FOLDERS', enquiries: 'AETERNA_ENQUIRIES', mailboxes: 'AETERNA_MAILBOXES' })
+    expect(SWITCH_OVERRIDES).toEqual({ clientFolders: 'AETERNA_CLIENT_FOLDERS', enquiries: 'AETERNA_ENQUIRIES', mailboxes: 'AETERNA_MAILBOXES', groupReminders: 'AETERNA_GROUP_REMINDERS' })
   })
 })
