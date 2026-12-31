@@ -53,7 +53,7 @@ import { DOCUMENT_CATEGORIES, MAX_DOCUMENT_BYTES, type DocumentCategory } from '
 import type { ClientFileSource } from '@shared/domain/files'
 import type { Actor } from '@shared/domain/roles'
 import { recordChange, type ChangeRecord } from '../access/audit'
-import { assertClientAccess } from '../access/policy'
+import { assertClientAccess, personIdOf, type Doer } from '../access/policy'
 import { hashFile } from '../backup/crypto'
 import type { Db } from '../db/connection'
 import { nowIso } from '../db/sql'
@@ -147,7 +147,7 @@ async function lookAt(given: string, limitMs: number, dataRoot: string): Promise
 type Added = Omit<AddedFile, 'already'> & { sha256: string }
 
 /** The files just added, each with where the same content was filed before it: one question for all of them. An empty file is no file's copy, so nothing is asked of its content. */
-function withAlreadyFiled(db: Db, actor: Actor, clientId: number, added: readonly Added[]): AddedFile[] {
+function withAlreadyFiled(db: Db, actor: Doer, clientId: number, added: readonly Added[]): AddedFile[] {
   const holders = sameContentOf(db, actor, clientId, added.flatMap((file) => (file.sizeBytes > 0 ? [file.sha256] : [])))
   const mine = new Set(added.map((file) => file.id))
   const namesOf = db.prepare('SELECT id, file_name, rel_path, state FROM client_files WHERE id IN (SELECT value FROM json_each(?))')
@@ -186,7 +186,7 @@ interface CopyTarget {
  * may not see, a sub-folder that can't be one, more than MOST_FILES_ADDED
  * files, and a folder that is not there to add to.
  */
-export async function addFiles(db: Db, actor: Actor, target: AddTarget, sources: ReadonlyArray<string | FileToWrite>, source: ClientFileSource, deps: AddDeps, now: Date = new Date()): Promise<AddFilesResult> {
+export async function addFiles(db: Db, actor: Doer, target: AddTarget, sources: ReadonlyArray<string | FileToWrite>, source: ClientFileSource, deps: AddDeps, now: Date = new Date()): Promise<AddFilesResult> {
   assertClientAccess(db, actor, target.clientId)
   const wanted = target.subFolder === undefined || target.subFolder === null ? DEFAULT_SUB_FOLDER : subFolderName(target.subFolder)
   if (sources.length > MOST_FILES_ADDED) throw invalid(TOO_MANY_FILES)
@@ -208,7 +208,7 @@ export async function addFiles(db: Db, actor: Actor, target: AddTarget, sources:
  */
 export async function addEnquiryFiles(
   db: Db,
-  actor: Actor,
+  actor: Doer,
   target: { folderId: number; subFolder?: unknown },
   sources: ReadonlyArray<string | FileToWrite>,
   source: ClientFileSource,
@@ -227,7 +227,7 @@ export async function addEnquiryFiles(
 /** Copies each file into the sub-folder and records it, or says why it was skipped. */
 async function copyIn(
   db: Db,
-  actor: Actor,
+  actor: Doer,
   { place, sub, audit, also }: CopyTarget,
   sources: ReadonlyArray<string | FileToWrite>,
   source: ClientFileSource,
@@ -242,7 +242,7 @@ async function copyIn(
   // A name is taken by anything the sub-folder holds, and by any file the index still has there.
   const taken = await takenIn(db, place.folder.id, sub, deps)
 
-  const index = fileIndex(db, actor.id)
+  const index = fileIndex(db, personIdOf(actor))
   const added: Added[] = []
   const skipped: FileSkipped[] = []
 
@@ -407,12 +407,12 @@ export async function addSealedFiles(db: Db, actor: Actor, target: AddSealedTarg
  * named: its document and its own record, each with its audit entry. Run
  * inside the change that says where the file went. Gives the record's id.
  */
-export function recordSealedCopy(db: Db, actor: Actor, target: { clientId: number; category: DocumentCategory }, stored: StoredCopy, source: ClientFileSource, now: Date): number {
+export function recordSealedCopy(db: Db, actor: Doer, target: { clientId: number; category: DocumentCategory }, stored: StoredCopy, source: ClientFileSource, now: Date): number {
   assertClientAccess(db, actor, target.clientId)
   const folder = ensureFolderRow(db, target.clientId, actor, now)
   const documentId = stored.record(target.clientId, target.category, now)
-  const sealed = { documentId, fileName: stored.fileName, size: stored.sizeBytes, sha256: stored.sha256, note: null, addedBy: actor.id, addedAt: nowIso(now) }
-  const id = fileIndex(db, actor.id).insertSealed(folder.id, sealed, source, now)
+  const sealed = { documentId, fileName: stored.fileName, size: stored.sizeBytes, sha256: stored.sha256, note: null, addedBy: personIdOf(actor), addedAt: nowIso(now) }
+  const id = fileIndex(db, personIdOf(actor)).insertSealed(folder.id, sealed, source, now)
   const after = { fileName: stored.fileName, sealedAs: target.category, sizeBytes: stored.sizeBytes, source }
   recordChange(db, actor, { action: 'files.add', entity: 'client_file', entityId: id, clientId: target.clientId, summary: `Added the file ${stored.fileName} to the encrypted store`, after }, now)
   tagBySource(db, { id }, now)
