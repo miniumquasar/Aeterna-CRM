@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `docs/phase-11d-design`, from the integration branch at `468ffec`; the app's code is as at `bca86ef` · **Last recorded pass:** 395, on `ff2dd14` (the full check of `feat/intake-on`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `feat/mailboxes`, from the integration branch at `5998d55`; the app's code is as at `c5768d0` · **Last recorded pass:** 395, on `ff2dd14` (the full check of `feat/intake-on`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
@@ -45,8 +45,8 @@
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 139 of 139 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 331 of 339 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A, 9B and 9D now (OD-113), 9G, the Mac app, now (OD-132), the later blocks when the owner says yes; *(13 Dec 2026, OD-144)* 9G's P9.61 to P9.68c were built and ticked on `chore/merge-9g`, which never merges here; 9G's Close, P9.69 and every later Mac task are done in Aeterna-CRM-MAC. *(pass 365, F1)* Was: "9G and every later Mac task are built in Aeterna-CRM-MAC" | 73 of 101 done |
-| 11 | Client files, messages and onboarding (the owner's approval of 25 Dec 2026, OD-146; `08_Client_Files_Messages_Onboarding.md`): block 11A, clear the way; then client folders and tags (11B, filed 25 Dec 2026 by P11.6), enquiries and the review list (11C), email in and out (11D), group reminders by email (11E), the WhatsApp link after its trial (11F), onboarding (11G), proposals and letters (11H) and Microsoft 365 mailboxes (11I), each block filed by its own design task | 326 of 384 done |
-| **All** | | **1922 of 2019 done** |
+| 11 | Client files, messages and onboarding (the owner's approval of 25 Dec 2026, OD-146; `08_Client_Files_Messages_Onboarding.md`): block 11A, clear the way; then client folders and tags (11B, filed 25 Dec 2026 by P11.6), enquiries and the review list (11C), email in and out (11D), group reminders by email (11E), the WhatsApp link after its trial (11F), onboarding (11G), proposals and letters (11H) and Microsoft 365 mailboxes (11I), each block filed by its own design task | 335 of 384 done |
+| **All** | | **1931 of 2019 done** |
 | Build order | The owner's actions A1–A26 and the stage steps S2.1–S7.3 and S11.1 (*Build order*). *(25 Dec 2026, OD-146)* Was: "A1–A20", 16 of 44. *(25 Dec 2026, P11.6)* Was: "A1–A25 and the stage steps S2.1–S7.3", 16 of 49. *(28 Dec 2026, A25)* Was: 16 of 51 | 17 of 51 done |
 
 ---
@@ -277,7 +277,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 521 (516 done) | Stage 5 done | S6.5 |
 | **7. Income Tax live** | HMRC's approval after SDST's answer, the production scope, a release and a reconnect; shadow mode and the pilot | 2 | SDST confirms (A4 a) | S7.3 |
 | **8. Later** | 07's C12: Income Tax filing, the Assist APIs, the Self Assessment account, each after its own design pass (parked list) | — | HMRC availability; owner decisions | — |
-| **11. Phase 11: client files, messages and onboarding** | The owner's approval of 25 Dec 2026 (OD-146; `08_Client_Files_Messages_Onboarding.md`). Block 11A clears the way: the decisions, the unzipper override (OD-134 as changed), what else the audits report, the plan tools, the Close of `fix/key-and-temp-store` and block 11B's design. Then blocks 11B to 11I in 08 §11's order, each filed by its own design task and switched on by its own task. *(25 Dec 2026, P11.6)* Block 11B, client folders and tags, is filed: P11.7 to P11.72, on twelve branches | 384 (326 done) | Now (the owner's approval of 25 Dec 2026, OD-146) | Each block's switch-on task and its Installer pass (A21 to A26). For block 11B: P11.71, after A21 and A26 |
+| **11. Phase 11: client files, messages and onboarding** | The owner's approval of 25 Dec 2026 (OD-146; `08_Client_Files_Messages_Onboarding.md`). Block 11A clears the way: the decisions, the unzipper override (OD-134 as changed), what else the audits report, the plan tools, the Close of `fix/key-and-temp-store` and block 11B's design. Then blocks 11B to 11I in 08 §11's order, each filed by its own design task and switched on by its own task. *(25 Dec 2026, P11.6)* Block 11B, client folders and tags, is filed: P11.7 to P11.72, on twelve branches | 384 (335 done) | Now (the owner's approval of 25 Dec 2026, OD-146) | Each block's switch-on task and its Installer pass (A21 to A26). For block 11B: P11.71, after A21 and A26 |
 
 ### The order in full
 
@@ -21494,7 +21494,7 @@ What every task of the block keeps to:
 - **A file goes only to the client it belongs to**, named by its record.
 - **Made-up data only**, on the addresses kept for examples (`.example`, `example.com`); the tests' mail servers run on the computer that runs the tests.
 
-- [ ] P11.204 Say what a mailbox is, for both processes
+- [x] P11.204 Say what a mailbox is, for both processes — 69a939a
   - Why: OD-150; 08 §7.1; US-MAIL-01.
   - Files: `src/shared/domain/mailboxes.ts` (new), `src/shared/domain/messages.ts`, `tests/shared/aml/words.test.ts`
   - Depends on: P11.202, P11.201
@@ -21502,8 +21502,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/shared/messages`
   - Branch: `feat/mailboxes`
   - Commit: `feat(messages): say what a mailbox is, for both processes`
+  - Note: `69a939a`. `src/shared/domain/mailboxes.ts`, `src/shared/domain/messages.ts`, `tests/shared/aml/words.test.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.205 Write the migration for mailboxes and for files with messages
+- [x] P11.205 Write the migration for mailboxes and for files with messages — a799f2e
   - Why: `CLAUDE.md` (*Schema changes only through migrations*); OD-76: one unit with the row that follows.
   - Files: `src/main/db/migrations/1500_messages/1502_mailboxes.ts` (new)
   - Depends on: P11.204
@@ -21511,8 +21512,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/main/migrate.test.ts`
   - Branch: `feat/mailboxes`
   - Commit: `feat(messages): add the tables for mailboxes and for files with messages`
+  - Note: `a799f2e`. `src/main/db/migrations/1500_messages/1502_mailboxes.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.206 Apply it, and describe the three mailbox tables
+- [x] P11.206 Apply it, and describe the three mailbox tables — 8d17ed2
   - Why: OD-76: the second half of the pair; the branch does not merge with only the first done.
   - Files: `src/main/db/migrations/1500_messages/index.ts`, `src/shared/contracts/import-dictionary.ts`, `tests/main/schema-enums.test.ts`; `src/main/db/schema.generated.ts` is regenerated
   - Depends on: P11.205
@@ -21521,8 +21523,9 @@ What every task of the block keeps to:
   - Branch: `feat/mailboxes`
   - Commit: `feat(messages): apply the mailbox tables, and describe them`
   - Documents in the same commit: `05_Schema.md` (§4, §5.2, §6.7.14 to §6.7.16), `04_TRD.md` §7
+  - Note: `8d17ed2`. `src/main/db/migrations/1500_messages/index.ts`, `src/main/db/schema.generated.ts`, `src/shared/contracts/import-dictionary.ts`, `tests/main/schema-enums.test.ts`. Checks: typecheck, lint, the related tests, `tests/repo`. Docs: `05_Schema.md` (§4, §5.2, §6.7.14 to §6.7.16), `04_TRD.md` §7.
 
-- [ ] P11.207 Say what a mailbox gives to whoever reads one, and add the two packages
+- [x] P11.207 Say what a mailbox gives to whoever reads one, and add the two packages — 33c85d2
   - Why: 08 §3: `imapflow` (MIT) and `postal-mime` (MIT-0). An interface apart from the library lets the rules be tested without a server, and lets stage 8 read a Microsoft 365 mailbox by the same rules.
   - Files: `package.json`, `package-lock.json`, `src/main/messages/mail/reader.ts` (new)
   - Depends on: P11.206
@@ -21531,8 +21534,9 @@ What every task of the block keeps to:
   - Branch: `feat/mailboxes`
   - Commit: `feat(messages): say what a mailbox gives, and add the packages that read one`
   - Documents in the same commit: `04_TRD.md` §2.2 (the two packages)
+  - Note: `33c85d2`. `package-lock.json`, `package.json`, `src/main/messages/mail/reader.ts`. Checks: typecheck, lint, the related tests, `tests/repo`. Docs: `04_TRD.md` §2.2 (the two packages).
 
-- [ ] P11.208 Register the mailbox’s server before anything calls it
+- [x] P11.208 Register the mailbox’s server before anything calls it — 043086a
   - Why: 08 §7.1; `04_TRD.md` §10.1: no destination is called before it is in the register.
   - Files: `src/main/app/egress.ts`, `tests/main/egress.test.ts`
   - Depends on: P11.207
@@ -21541,8 +21545,9 @@ What every task of the block keeps to:
   - Branch: `feat/mailboxes`
   - Commit: `feat(messages): register the mail server that is read`
   - Documents in the same commit: `04_TRD.md` §10.1
+  - Note: `043086a`. `src/main/app/egress.ts`, `tests/main/egress.test.ts`. Checks: typecheck, lint, the related tests, `tests/repo`. Docs: `04_TRD.md` §10.1.
 
-- [ ] P11.209 Read a mailbox by IMAP
+- [x] P11.209 Read a mailbox by IMAP — 5b9f12f
   - Why: 08 §7.2; US-MAIL-02.
   - Files: `src/main/messages/mail/imap.ts` (new), `tests/main/messages/mail/imap.test.ts` (new), `tests/main/messages/mail/imap-server.ts` (new)
   - Depends on: P11.208
@@ -21550,8 +21555,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/main/messages/mail/imap.test.ts`
   - Branch: `feat/mailboxes`
   - Commit: `feat(messages): read a mailbox by IMAP`
+  - Note: `5b9f12f`. `src/main/messages/mail/imap.ts`, `tests/main/messages/mail/imap-server.ts`, `tests/main/messages/mail/imap.test.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.210 Turn an email’s HTML into text
+- [x] P11.210 Turn an email’s HTML into text — 1dbdd37
   - Why: `04_TRD.md` §9.21: no HTML is drawn, no link followed, no picture fetched. Many emails come with nothing but HTML.
   - Files: `src/main/messages/mail/html-text.ts` (new), `tests/main/messages/mail/html-text.test.ts` (new)
   - Depends on: P11.209
@@ -21559,8 +21565,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/main/messages/mail/html-text.test.ts`
   - Branch: `feat/mailboxes`
   - Commit: `feat(messages): turn an email's HTML into text`
+  - Note: `1dbdd37`. `src/main/messages/mail/html-text.ts`, `tests/main/messages/mail/html-text.test.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.211 Read what an email says
+- [x] P11.211 Read what an email says — 28ffbb1
   - Why: 08 §7.3; everything in an email was written by whoever sent it.
   - Files: `src/main/messages/mail/parse.ts` (new), `tests/main/messages/mail/parse.test.ts` (new)
   - Depends on: P11.210
@@ -21568,8 +21575,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/main/messages/mail/parse.test.ts`
   - Branch: `feat/mailboxes`
   - Commit: `feat(messages): read what an email says`
+  - Note: `28ffbb1`. `src/main/messages/mail/parse.ts`, `tests/main/messages/mail/parse.test.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.212 Set a mailbox up, try it and stop reading it
+- [x] P11.212 Set a mailbox up, try it and stop reading it — c5768d0
   - Why: 08 §7.1; US-MAIL-01. The contract starts with its shapes; its channels come with their handlers.
   - Files: `src/main/messages/mail/mailboxes.ts` (new), `src/shared/contracts/mailboxes.ts` (new), `tests/main/messages/mail/mailboxes.test.ts` (new)
   - Depends on: P11.211
@@ -21577,6 +21585,7 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/main/messages/mail/mailboxes.test.ts`
   - Branch: `feat/mailboxes`
   - Commit: `feat(messages): set a mailbox up, try it and stop reading it`
+  - Note: `c5768d0`. `src/main/messages/mail/mailboxes.ts`, `src/shared/contracts/mailboxes.ts`, `tests/main/messages/mail/mailboxes.test.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
 - [ ] P11.213 Let the app itself act where nobody is signed in to do it
   - Why: 08 §7.3: an email that is plainly one client’s is filed with nobody asking. Until now each rule took a person.

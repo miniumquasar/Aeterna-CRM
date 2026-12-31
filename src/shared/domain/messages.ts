@@ -53,6 +53,23 @@ export type MessageFileState = (typeof MESSAGE_FILE_STATES)[number]
 
 // ── Its sender ──────────────────────────────────────────────────────────────
 
+/**
+ * Why a message that was read from a mailbox waits for a person (block 11D):
+ *
+ *   unknown     nobody the practice knows has the sender's address
+ *   several     more than one client or enquiry has it
+ *   folder      it is somebody's, but a file of it couldn't be put in their folder
+ *   too_large   it is too large to take in: only its heading was read
+ *   unreadable  it couldn't be read whole: it names no sender, or a file of it
+ *               couldn't be kept
+ */
+export const MESSAGE_WAITS = ['unknown', 'several', 'folder', 'too_large', 'unreadable'] as const
+export type MessageWait = (typeof MESSAGE_WAITS)[number]
+
+/** What a file of a message is: one that came with it, or the email itself as it came. */
+export const MESSAGE_PARTS = ['file', 'email'] as const
+export type MessagePart = (typeof MESSAGE_PARTS)[number]
+
 /** What the app does with a sender's next message: `client`, offer that client first; `blocked`, don't store it. */
 export const SENDER_RULES = ['client', 'blocked'] as const
 export type SenderRule = (typeof SENDER_RULES)[number]
