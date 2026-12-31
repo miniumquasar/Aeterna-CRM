@@ -11,6 +11,7 @@ import type { Communication } from '@shared/contracts/comms'
 import { recordChange, SYSTEM_ACTOR } from '../../access/audit'
 import { notify, type NotificationRecipient } from '../../access/notify'
 import type { Db } from '../../db/connection'
+import type { CommunicationsRow } from '../../db/schema.generated'
 
 /** What came back of each of these, by the email's number. */
 export function returnsOf(db: Db, ids: readonly number[]): Map<number, NonNullable<Communication['cameBack']>> {
@@ -20,11 +21,9 @@ export function returnsOf(db: Db, ids: readonly number[]): Map<number, NonNullab
   return new Map(rows.map((r) => [r.communication_id, { at: r.returned_at, address: r.address, reason: r.reason }]))
 }
 
-interface SentRow {
-  client_id: number
+/** The email, with whose it is and who sent it: by a person, or in a group reminder. */
+type SentEmail = Pick<CommunicationsRow, 'client_id' | 'direction' | 'author_id'> & {
   client_name: string
-  direction: string | null
-  author_id: number | null
   author_active: number | null
   group_id: number | null
   group_name: string | null
@@ -40,7 +39,7 @@ export function recordReturn(db: Db, id: number, report: { address: string | nul
            LEFT JOIN group_message_clients m ON m.communication_id = x.id LEFT JOIN group_messages g ON g.id = m.group_message_id
          WHERE x.id = ? AND x.channel = 'email'`
       )
-      .get(id) as SentRow | undefined
+      .get(id) as SentEmail | undefined
     if (!sent || sent.direction !== 'outgoing') return false
     const at = now.toISOString()
     if (db.prepare('INSERT OR IGNORE INTO communication_returns (communication_id, returned_at, address, reason, created_at) VALUES (?, ?, ?, ?, ?)').run(id, at, report.address, report.reason, at).changes === 0) return false
