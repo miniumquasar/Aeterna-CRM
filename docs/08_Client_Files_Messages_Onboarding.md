@@ -264,6 +264,16 @@ Where §7.1 to §7.4 left it open; `04_TRD.md` §9.22 has the detail.
 - **Files go by the SMTP server only**, 20 at most; Microsoft 365 and Resend refuse them for now, and it is said in the dialog. Sealed files may be sent, and the dialog says they arrive as ordinary copies.
 - **One switch**, `mailboxes`, which needs the review list's.
 
+#### What building stage 3 settled (31 Dec 2026, P11.204 to P11.255)
+
+- **Try it** signs in and looks at the mailbox. Sending has a test of its own, in Settings → Email, as before.
+- **A new client's folder** is made for the first thing filed there, coming in or going out. Until then a client added since the last scan had none, and their first email waited for no reason anybody could see.
+- **The client whose email is answered** is offered first when a message waits, with that as the reason.
+- **Once an email is sent it stays sent.** When its copy can't be put in the folder, the person is told, and what it says is in the conversation.
+- **A mailbox paused, changed or removed while it is read** is left after the email that was on its way.
+- **What an email brought** has the tag Source / Email, the email itself among it.
+- **An address can be made up,** so nothing the app does by itself rests on what an email says, and the guide tells people to ring before they act on a change of bank details.
+
 ### 7.5 Group reminders by email (stage 4)
 
 - A person filters the client list by service, client type, status or manager, picks a template and sees a preview: who gets the message, and who is skipped and why (no address, or marked No group messages).

@@ -1013,7 +1013,7 @@ Block 11C (08 §6; `02_AppFlow.md` §11.4, §11.5, §11.27, §12.3, §13.13). Ev
 
 Wording: *attach* a message (never *assign* or *process*), *dismiss*, *block the sender*; "from someone the practice doesn't know yet", never *unknown contact*. A held message always says how long it is kept.
 
-### 7.8 Mailboxes, and files with emails (target)
+### 7.8 Mailboxes, and files with emails
 
 Block 11D (08 §7; `02_AppFlow.md` §12.4, §13.14). As §7.7, a hook holds the calls and a view draws them.
 
