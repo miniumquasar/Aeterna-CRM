@@ -547,6 +547,95 @@ export const SCHEMA: readonly TableDescription[] = [
     ]
   },
   {
+    name: 'client_onboarding_files',
+    strict: true,
+    withoutRowid: false,
+    columns: [
+      { name: 'id', type: 'INTEGER', notNull: false, default: null, primaryKey: 1 },
+      { name: 'step_id', type: 'INTEGER', notNull: true, default: null, primaryKey: 0 },
+      { name: 'client_file_id', type: 'INTEGER', notNull: false, default: null, primaryKey: 0 },
+      { name: 'file_name', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'created_at', type: 'TEXT', notNull: true, default: "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", primaryKey: 0 },
+      { name: 'created_by', type: 'INTEGER', notNull: false, default: null, primaryKey: 0 }
+    ],
+    foreignKeys: [
+      { columns: ['step_id'], table: 'client_onboarding_steps', references: ['id'], onUpdate: 'NO ACTION', onDelete: 'CASCADE' },
+      { columns: ['client_file_id'], table: 'client_files', references: ['id'], onUpdate: 'NO ACTION', onDelete: 'SET NULL' },
+      { columns: ['created_by'], table: 'users', references: ['id'], onUpdate: 'NO ACTION', onDelete: 'SET NULL' }
+    ],
+    indexes: [
+      { name: 'client_onboarding_files_client_file', unique: false, origin: 'index', columns: ['client_file_id'], partial: true, sql: 'CREATE INDEX client_onboarding_files_client_file ON client_onboarding_files(client_file_id) WHERE client_file_id IS NOT NULL' },
+      { name: 'client_onboarding_files_created_by', unique: false, origin: 'index', columns: ['created_by'], partial: true, sql: 'CREATE INDEX client_onboarding_files_created_by ON client_onboarding_files(created_by) WHERE created_by IS NOT NULL' },
+      { name: 'client_onboarding_files_once', unique: true, origin: 'index', columns: ['step_id', 'client_file_id'], partial: true, sql: 'CREATE UNIQUE INDEX client_onboarding_files_once ON client_onboarding_files(step_id, client_file_id) WHERE client_file_id IS NOT NULL' },
+      { name: 'client_onboarding_files_step', unique: false, origin: 'index', columns: ['step_id'], partial: false, sql: 'CREATE INDEX client_onboarding_files_step ON client_onboarding_files(step_id)' }
+    ]
+  },
+  {
+    name: 'client_onboarding_steps',
+    strict: true,
+    withoutRowid: false,
+    columns: [
+      { name: 'id', type: 'INTEGER', notNull: false, default: null, primaryKey: 1 },
+      { name: 'onboarding_id', type: 'INTEGER', notNull: true, default: null, primaryKey: 0 },
+      { name: 'position', type: 'INTEGER', notNull: true, default: null, primaryKey: 0 },
+      { name: 'key', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'label', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'about', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'kind', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'asked', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'required', type: 'INTEGER', notNull: true, default: '1', primaryKey: 0 },
+      { name: 'expected_days', type: 'INTEGER', notNull: true, default: null, primaryKey: 0 },
+      { name: 'waits_for', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'state', type: 'TEXT', notNull: true, default: "'outstanding'", primaryKey: 0 },
+      { name: 'open_since', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'reason', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'settled_at', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'settled_by', type: 'INTEGER', notNull: false, default: null, primaryKey: 0 },
+      { name: 'last_asked_on', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'times_asked', type: 'INTEGER', notNull: true, default: '0', primaryKey: 0 },
+      { name: 'stalled_told_at', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'created_at', type: 'TEXT', notNull: true, default: "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", primaryKey: 0 },
+      { name: 'updated_at', type: 'TEXT', notNull: true, default: "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", primaryKey: 0 }
+    ],
+    foreignKeys: [
+      { columns: ['onboarding_id'], table: 'client_onboardings', references: ['id'], onUpdate: 'NO ACTION', onDelete: 'CASCADE' },
+      { columns: ['settled_by'], table: 'users', references: ['id'], onUpdate: 'NO ACTION', onDelete: 'SET NULL' }
+    ],
+    indexes: [
+      { name: 'client_onboarding_steps_once', unique: true, origin: 'index', columns: ['onboarding_id', 'key'], partial: false, sql: 'CREATE UNIQUE INDEX client_onboarding_steps_once ON client_onboarding_steps(onboarding_id, key)' },
+      { name: 'client_onboarding_steps_settled_by', unique: false, origin: 'index', columns: ['settled_by'], partial: true, sql: 'CREATE INDEX client_onboarding_steps_settled_by ON client_onboarding_steps(settled_by) WHERE settled_by IS NOT NULL' }
+    ]
+  },
+  {
+    name: 'client_onboardings',
+    strict: true,
+    withoutRowid: false,
+    columns: [
+      { name: 'id', type: 'INTEGER', notNull: false, default: null, primaryKey: 1 },
+      { name: 'client_id', type: 'INTEGER', notNull: true, default: null, primaryKey: 0 },
+      { name: 'state', type: 'TEXT', notNull: true, default: "'open'", primaryKey: 0 },
+      { name: 'started_on', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'ended_at', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'override_reason', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'steps_left', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'created_at', type: 'TEXT', notNull: true, default: "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", primaryKey: 0 },
+      { name: 'updated_at', type: 'TEXT', notNull: true, default: "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", primaryKey: 0 },
+      { name: 'created_by', type: 'INTEGER', notNull: false, default: null, primaryKey: 0 },
+      { name: 'updated_by', type: 'INTEGER', notNull: false, default: null, primaryKey: 0 }
+    ],
+    foreignKeys: [
+      { columns: ['client_id'], table: 'clients', references: ['id'], onUpdate: 'NO ACTION', onDelete: 'CASCADE' },
+      { columns: ['created_by'], table: 'users', references: ['id'], onUpdate: 'NO ACTION', onDelete: 'SET NULL' },
+      { columns: ['updated_by'], table: 'users', references: ['id'], onUpdate: 'NO ACTION', onDelete: 'SET NULL' }
+    ],
+    indexes: [
+      { name: 'client_onboardings_client', unique: false, origin: 'index', columns: ['client_id'], partial: false, sql: 'CREATE INDEX client_onboardings_client ON client_onboardings(client_id)' },
+      { name: 'client_onboardings_created_by', unique: false, origin: 'index', columns: ['created_by'], partial: true, sql: 'CREATE INDEX client_onboardings_created_by ON client_onboardings(created_by) WHERE created_by IS NOT NULL' },
+      { name: 'client_onboardings_open', unique: true, origin: 'index', columns: ['client_id'], partial: true, sql: "CREATE UNIQUE INDEX client_onboardings_open ON client_onboardings(client_id) WHERE state = 'open'" },
+      { name: 'client_onboardings_updated_by', unique: false, origin: 'index', columns: ['updated_by'], partial: true, sql: 'CREATE INDEX client_onboardings_updated_by ON client_onboardings(updated_by) WHERE updated_by IS NOT NULL' }
+    ]
+  },
+  {
     name: 'client_other_names',
     strict: true,
     withoutRowid: false,
@@ -3230,6 +3319,56 @@ export interface ClientMembersRow {
   updated_by: number | null
 }
 
+/** A row of `client_onboarding_files`. */
+export interface ClientOnboardingFilesRow {
+  id: number
+  step_id: number
+  client_file_id: number | null
+  file_name: string
+  created_at: string
+  created_by: number | null
+}
+
+/** A row of `client_onboarding_steps`. */
+export interface ClientOnboardingStepsRow {
+  id: number
+  onboarding_id: number
+  position: number
+  key: string
+  label: string
+  about: string | null
+  kind: string
+  asked: string
+  required: number
+  expected_days: number
+  waits_for: string | null
+  state: string
+  open_since: string | null
+  reason: string | null
+  settled_at: string | null
+  settled_by: number | null
+  last_asked_on: string | null
+  times_asked: number
+  stalled_told_at: string | null
+  created_at: string
+  updated_at: string
+}
+
+/** A row of `client_onboardings`. */
+export interface ClientOnboardingsRow {
+  id: number
+  client_id: number
+  state: string
+  started_on: string
+  ended_at: string | null
+  override_reason: string | null
+  steps_left: string | null
+  created_at: string
+  updated_at: string
+  created_by: number | null
+  updated_by: number | null
+}
+
 /** A row of `client_other_names`. */
 export interface ClientOtherNamesRow {
   id: number
@@ -4647,6 +4786,9 @@ export interface Tables {
   client_income_sources: ClientIncomeSourcesRow
   client_links: ClientLinksRow
   client_members: ClientMembersRow
+  client_onboarding_files: ClientOnboardingFilesRow
+  client_onboarding_steps: ClientOnboardingStepsRow
+  client_onboardings: ClientOnboardingsRow
   client_other_names: ClientOtherNamesRow
   client_services: ClientServicesRow
   clients: ClientsRow

@@ -506,7 +506,14 @@ const VERB_WORDS: Record<string, string> = {
   done: 'done with',
   tryagain: 'tried again',
   savepace: 'pace changed',
-  settakes: 'changed for a client'
+  settakes: 'changed for a client',
+  // Onboarding a client (block 11G).
+  setstep: 'step settled or opened again',
+  addfiles: 'files put on a step',
+  removefile: 'file taken off a step',
+  asked: 'client asked',
+  end: 'ended',
+  savesettings: 'settings changed'
 }
 
 /** The areas the actions start with, in words. */
@@ -517,6 +524,7 @@ const AREA_WORDS: Record<string, string> = {
   deadlines: 'Deadlines',
   hmrc: 'HMRC submissions',
   onboarding: 'Onboarding gaps',
+  clientOnboarding: 'Onboarding',
   aml: 'AML',
   issues: 'Data issues',
   audit: 'Audit log',

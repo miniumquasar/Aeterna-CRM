@@ -10,8 +10,8 @@
  * settings; only the calls that start guarded work read the constant.
  *
  * Block 11B's switch, `clientFolders`, stays off until P11.71; block 11C's,
- * `enquiries`, block 11D's, `mailboxes`, and block 11E's, `groupReminders`,
- * until that block's last task. The handlers read them through
+ * `enquiries`, block 11D's, `mailboxes`, block 11E's, `groupReminders`, and
+ * block 11G's, `onboarding`, until that block's last task. The handlers read them through
  * src/main/files/switch.ts, and the page is told which switches are on through
  * the bridge (below). Each later block adds its own switch here.
  */
@@ -54,13 +54,23 @@ export interface FilesAndMessagesSwitches {
    * own Installer pass.
    */
   readonly groupReminders: boolean
+  /**
+   * Onboarding a client (block 11G, 08 §9; OD-155): the checklist of a client
+   * whose status is Onboarding, which holds them there until it is settled or
+   * somebody overrides it with a reason, and whom to ask again. It needs none
+   * of the others; with client folders a step can have files, and with the
+   * mailboxes read, those that came are offered. Off until its switch-on task,
+   * after its own Installer pass.
+   */
+  readonly onboarding: boolean
 }
 
 export const FILES_AND_MESSAGES: FilesAndMessagesSwitches = Object.freeze({
   clientFolders: false,
   enquiries: false,
   mailboxes: false,
-  groupReminders: false
+  groupReminders: false,
+  onboarding: false
 })
 
 /**
@@ -81,16 +91,20 @@ export const MAILBOXES_OVERRIDE = 'AETERNA_MAILBOXES'
 /** The same, for group reminders: AETERNA_GROUP_REMINDERS=1. */
 export const GROUP_REMINDERS_OVERRIDE = 'AETERNA_GROUP_REMINDERS'
 
+/** The same, for onboarding: AETERNA_ONBOARDING=1. */
+export const ONBOARDING_OVERRIDE = 'AETERNA_ONBOARDING'
+
 /** Which variable turns which switch on, for a copy run from source. */
 export const SWITCH_OVERRIDES: Readonly<Record<keyof FilesAndMessagesSwitches, string>> = Object.freeze({
   clientFolders: CLIENT_FOLDERS_OVERRIDE,
   enquiries: ENQUIRIES_OVERRIDE,
   mailboxes: MAILBOXES_OVERRIDE,
-  groupReminders: GROUP_REMINDERS_OVERRIDE
+  groupReminders: GROUP_REMINDERS_OVERRIDE,
+  onboarding: ONBOARDING_OVERRIDE
 })
 
 /** Every switch's name, in the order they are told. */
-export const SWITCH_NAMES = ['clientFolders', 'enquiries', 'mailboxes', 'groupReminders'] as const satisfies ReadonlyArray<keyof FilesAndMessagesSwitches>
+export const SWITCH_NAMES = ['clientFolders', 'enquiries', 'mailboxes', 'groupReminders', 'onboarding'] as const satisfies ReadonlyArray<keyof FilesAndMessagesSwitches>
 
 /**
  * How the main process tells the page's process which switches are on: one
@@ -123,5 +137,5 @@ export function switchesArgument(switches: FilesAndMessagesSwitches): string {
 export function switchesFromArguments(args: readonly string[]): FilesAndMessagesSwitches {
   const told = [...args].reverse().find((arg) => typeof arg === 'string' && arg.startsWith(SWITCHES_ARGUMENT))
   const on = new Set(told ? told.slice(SWITCHES_ARGUMENT.length).split(',').map((name) => name.trim()) : [])
-  return Object.freeze({ clientFolders: on.has('clientFolders'), enquiries: on.has('enquiries'), mailboxes: on.has('mailboxes'), groupReminders: on.has('groupReminders') })
+  return Object.freeze(Object.fromEntries(SWITCH_NAMES.map((name) => [name, on.has(name)])) as unknown as FilesAndMessagesSwitches)
 }

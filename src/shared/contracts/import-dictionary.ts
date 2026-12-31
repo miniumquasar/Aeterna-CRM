@@ -190,6 +190,26 @@ export const DICTIONARY_TABLES: readonly TableSpec[] = [
     description: 'What has passed with each enquiry: messages, calls, meetings, notes and its steps. They become the client’s communications when it is converted.'
   },
   {
+    table: 'client_onboardings', label: 'Onboarding checklists', domain: 'clients', grain: 'client’s onboarding', browse: 'everyone', client: CLIENT, orderBy: 'started_on',
+    labels: { ...BY, started_on: 'Started', ended_at: 'Ended', override_reason: 'Why they were made active early', steps_left: 'What was left then' },
+    description: 'The checklist of each client who is or was in Onboarding, how it ended, and why one was ended early.'
+  },
+  {
+    table: 'client_onboarding_steps', label: 'Onboarding steps', domain: 'clients', grain: 'step of a client’s onboarding', browse: 'everyone', orderBy: 'onboarding_id',
+    client: { kind: 'via', column: 'onboarding_id', table: 'client_onboardings', key: 'id', clientColumn: 'client_id' }, bools: ['required'],
+    labels: {
+      onboarding_id: 'Onboarding', key: 'Step', about: 'What it asks for', kind: 'How it is settled', asked: 'Whom it waits for', expected_days: 'Days it usually takes', waits_for: 'Comes after', state: 'Where it stands',
+      open_since: 'Its turn came', reason: 'Why it isn’t needed', settled_at: 'Settled', settled_by: 'Settled by', last_asked_on: 'Client last asked', times_asked: 'Times asked', stalled_told_at: 'Told that it stalled'
+    },
+    description: 'Each step of a client’s onboarding checklist: what it asks for, how long it usually takes, and what became of it.'
+  },
+  {
+    table: 'client_onboarding_files', label: 'Files on onboarding steps', domain: 'clients', grain: 'file on a step', browse: 'everyone', orderBy: 'step_id',
+    client: { kind: 'via', column: 'step_id', table: 'client_onboarding_steps', key: 'id', clientColumn: 'onboarding_id', through: { table: 'client_onboardings', key: 'id', clientColumn: 'client_id' } },
+    labels: { step_id: 'Step', client_file_id: 'File', file_name: 'File name', created_at: 'Put on it', created_by: 'Put on it by' },
+    description: 'The client’s files that were put on a step of their onboarding checklist.'
+  },
+  {
     table: 'messages', label: 'Messages held for review', domain: 'communications', grain: 'message', browse: 'managers', client: CLIENT, orderBy: 'sent_at',
     labels: {
       state: 'What became of it', source: 'How it came', outside_id: 'Message ID', sender_name: 'Sender', sender_address: 'Address or number', sender_key: 'Matched by', sent_at: 'Sent', delete_on: 'Deleted on',

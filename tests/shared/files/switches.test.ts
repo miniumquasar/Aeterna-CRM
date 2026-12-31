@@ -34,7 +34,7 @@ describe('the switches for client files, messages and onboarding', () => {
   })
 
   it('names every switch, and only those', () => {
-    const expected: Record<keyof FilesAndMessagesSwitches, boolean> = { clientFolders: false, enquiries: false, mailboxes: false, groupReminders: false }
+    const expected: Record<keyof FilesAndMessagesSwitches, boolean> = { clientFolders: false, enquiries: false, mailboxes: false, groupReminders: false, onboarding: false }
     expect(FILES_AND_MESSAGES).toEqual(expected)
   })
 
@@ -48,10 +48,10 @@ describe('the switches for client files, messages and onboarding', () => {
 })
 
 describe('the argument that tells the page which switches are on', () => {
-  const ON: FilesAndMessagesSwitches = { clientFolders: true, enquiries: false, mailboxes: false, groupReminders: false }
-  const OFF: FilesAndMessagesSwitches = { clientFolders: false, enquiries: false, mailboxes: false, groupReminders: false }
-  const ENQUIRIES: FilesAndMessagesSwitches = { clientFolders: false, enquiries: true, mailboxes: false, groupReminders: false }
-  const ALL: FilesAndMessagesSwitches = { clientFolders: true, enquiries: true, mailboxes: true, groupReminders: true }
+  const OFF: FilesAndMessagesSwitches = { clientFolders: false, enquiries: false, mailboxes: false, groupReminders: false, onboarding: false }
+  const ON: FilesAndMessagesSwitches = { ...OFF, clientFolders: true }
+  const ENQUIRIES: FilesAndMessagesSwitches = { ...OFF, enquiries: true }
+  const ALL: FilesAndMessagesSwitches = { clientFolders: true, enquiries: true, mailboxes: true, groupReminders: true, onboarding: true }
   /** What a page's process is started with, before the app's own argument. */
   const CHROMIUM = ['/opt/AETERNA CRM/aeterna-crm', '--type=renderer', '--enable-sandbox', '--lang=en-GB']
 
@@ -64,7 +64,7 @@ describe('the argument that tells the page which switches are on', () => {
     expect(switchesArgument(ON)).toBe('--aeterna-switches=clientFolders')
     expect(switchesArgument(OFF)).toBe('--aeterna-switches=')
     expect(switchesArgument(ENQUIRIES)).toBe('--aeterna-switches=enquiries')
-    expect(switchesArgument(ALL)).toBe('--aeterna-switches=clientFolders,enquiries,mailboxes,groupReminders')
+    expect(switchesArgument(ALL)).toBe('--aeterna-switches=clientFolders,enquiries,mailboxes,groupReminders,onboarding')
     expect(switchesArgument(FILES_AND_MESSAGES)).toBe(SWITCHES_ARGUMENT)
   })
 
@@ -101,6 +101,6 @@ describe('the argument that tells the page which switches are on', () => {
     expect(CLIENT_FOLDERS_OVERRIDE).toBe('AETERNA_CLIENT_FOLDERS')
     expect(ENQUIRIES_OVERRIDE).toBe('AETERNA_ENQUIRIES')
     expect(MAILBOXES_OVERRIDE).toBe('AETERNA_MAILBOXES')
-    expect(SWITCH_OVERRIDES).toEqual({ clientFolders: 'AETERNA_CLIENT_FOLDERS', enquiries: 'AETERNA_ENQUIRIES', mailboxes: 'AETERNA_MAILBOXES', groupReminders: 'AETERNA_GROUP_REMINDERS' })
+    expect(SWITCH_OVERRIDES).toEqual({ clientFolders: 'AETERNA_CLIENT_FOLDERS', enquiries: 'AETERNA_ENQUIRIES', mailboxes: 'AETERNA_MAILBOXES', groupReminders: 'AETERNA_GROUP_REMINDERS', onboarding: 'AETERNA_ONBOARDING' })
   })
 })

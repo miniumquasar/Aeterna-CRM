@@ -65,7 +65,7 @@ import { filesNamed, forgetFile, moveFiles, updateFile, type ChangeDeps } from '
 import { pastedPictureName, readClipboardForFiling, withPastedPicture } from '../files/clipboard'
 import type { FileScansRow } from '../db/schema.generated'
 import { folderOfEnquiry, listEnquiryFiles, openEnquiryFile, openEnquiryFolder, showEnquiryFile } from '../files/enquiry-files'
-import { countClientFiles, countFilesAddedBy, ensureFolderRow, forgetFoldersMade, remakeFolder } from '../files/folders'
+import { countClientFiles, countFilesAddedBy, ensureFolderRow, forgetFoldersMade, makeFirstFolder, remakeFolder } from '../files/folders'
 import { clientFoldersForBackup } from '../files/for-backups'
 import { emailFilesOf } from '../files/for-email'
 import { listClientFiles } from '../files/listing'
@@ -235,6 +235,8 @@ async function settledAdd(req: unknown, ctx: HandlerContext, noPaths: string | n
   const sealed = body.sealAs !== undefined && body.sealAs !== null
   if (sealed && body.subFolder !== undefined && body.subFolder !== null) throw invalid('A sealed file is kept in the encrypted store, not in a sub-folder. Choose one or the other.', 'subFolder')
   const place = sealed ? null : await readyPlace(ctx.db)
+  // A client added since the last scan gets their folder with their first file, as one whose email is filed does.
+  if (place !== null) await makeFirstFolder(ctx.db, clientId, place, ctx.now())
   const add = async (sources: readonly string[]): Promise<AddFilesResult> => {
     const result =
       place === null

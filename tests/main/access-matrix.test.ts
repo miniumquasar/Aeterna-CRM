@@ -418,6 +418,8 @@ const ACCESS = {
   'mailboxes.remove': 'no client data',
   'mailboxes.check': 'no client data', // it answers with counts
   'groupMessages.savePace': 'no client data', // a number of seconds, for the practice
+  'clientOnboarding.settings': 'no client data', // the practice's own list of steps
+  'clientOnboarding.saveSettings': 'no client data',
   'intake.saveSettings': 'no client data', // a partner; what a shorter period would bring due is answered as counts, over the practice
 } as const satisfies Partial<Record<Channel, ChannelAccess>>
 

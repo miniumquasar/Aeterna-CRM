@@ -347,6 +347,16 @@ export function clientGaps(db: Db, actor: Actor, clientId: number): ClientGaps {
   return { client: deadlineClient(row as unknown as Record<string, unknown>), items: toItems(list), noLonger }
 }
 
+/** What is asked of each of these clients and how it is met, whoever is asking: for the checklist of a client being onboarded (src/main/intake/onboarding/). */
+export function gapsOf(db: Db, clientIds: readonly number[]): Map<number, ClientGapItem[]> {
+  const rows = clientIds.map((id) => clientFactsRow(db, id)).filter((row): row is ClientFactsRow => row !== undefined && row !== null)
+  const ids = rows.map((r) => r.id)
+  const facts = loadFacts(db, rows)
+  const marks = marksFor(db, ids)
+  const met = evidenceFor(db, ids)
+  return new Map(ids.map((id) => [id, toItems(evaluate(facts.get(id)!, marks.get(id), met))]))
+}
+
 // ── Marking by hand ─────────────────────────────────────────────────────────
 
 export function markGap(db: Db, actor: Actor, req: MarkGapInput | undefined, now: Date): ClientGaps {

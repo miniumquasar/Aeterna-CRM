@@ -137,6 +137,7 @@ export const MERGE_FIELDS: readonly MergeField[] = [
   { key: 'client_address', label: 'Client address', example: '1 Mill Lane, Leeds, LS2 7EY', group: 'client' },
   { key: 'looked_after_by', label: 'Who looks after them', example: 'Sam Staff', group: 'client' },
   { key: 'partner_name', label: 'Responsible partner', example: 'Pat Partner', group: 'client' },
+  { key: 'onboarding_items', label: 'What onboarding waits for', example: '- Photo ID and proof of address', group: 'client' },
   { key: 'greeting', label: 'Greeting', example: 'Dear Jo', group: 'contact' },
   { key: 'contact_name', label: 'Main contact', example: 'Jo Alder', group: 'contact' },
   { key: 'contact_first_name', label: 'Main contact’s first name', example: 'Jo', group: 'contact' },
@@ -179,9 +180,10 @@ const MERGE_KEYS = new Set(MERGE_FIELDS.map((f) => f.key))
 /**
  * The merge fields no record holds, which the caller gives in MergeInput's
  * values: the link HMRC made for a client's authorisation request and the
- * date it expires. Values for any other field are refused.
+ * date it expires, and what a client who is being onboarded still owes, one
+ * to a line. Values for any other field are refused.
  */
-export const MERGE_VALUE_KEYS = ['hmrc_authorisation_link', 'hmrc_authorisation_expires_on'] as const
+export const MERGE_VALUE_KEYS = ['hmrc_authorisation_link', 'hmrc_authorisation_expires_on', 'onboarding_items'] as const
 export type MergeValueKey = (typeof MERGE_VALUE_KEYS)[number]
 
 export const isMergeKey = (key: string): boolean => MERGE_KEYS.has(key)
@@ -279,8 +281,29 @@ The link works until {hmrc_authorisation_expires_on}. If you have any questions,
 ${SIGN_OFF}`
 }
 
+/**
+ * The message that reminds a new client of what the practice still needs from
+ * them (block 11G; 08 §9). Its own comms migration, 0803, seeds it, and
+ * templates.reset puts this wording back.
+ */
+export const ONBOARDING_REMINDER_TEMPLATE: TemplateSeed = {
+  key: 'onboarding_reminder',
+  name: 'Onboarding reminder',
+  channel: 'both',
+  subject: '{firm_name}: what we still need from you',
+  body: `{greeting}
+
+Thank you for choosing {firm_name}. Before we can start, we still need the following from you:
+
+{onboarding_items}
+
+Photos or scans are fine: just reply to this message with them. If something isn't clear, or you have sent it already, please let us know or call us on {firm_phone}.
+
+${SIGN_OFF}`
+}
+
 /** Every built-in template's original wording: the ones 0801 seeds, then the ones later migrations add. */
-export const BUILT_IN_TEMPLATES: readonly TemplateSeed[] = [...DEFAULT_TEMPLATES, HMRC_AUTHORISATION_TEMPLATE]
+export const BUILT_IN_TEMPLATES: readonly TemplateSeed[] = [...DEFAULT_TEMPLATES, HMRC_AUTHORISATION_TEMPLATE, ONBOARDING_REMINDER_TEMPLATE]
 
 export function defaultTemplate(key: string): TemplateSeed | null {
   return BUILT_IN_TEMPLATES.find((t) => t.key === key) ?? null

@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `docs/phase-11g-design`, from the integration branch at `6bd08d4`; the app's code is as at `2c44bff` · **Last recorded pass:** 407, on `86cadbd` (the full check of `feat/group-on`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `feat/onboarding`, from the integration branch at `2c71962`; the app's code is as at `f4b98ce` · **Last recorded pass:** 407, on `86cadbd` (the full check of `feat/group-on`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
@@ -45,8 +45,8 @@
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 139 of 139 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 331 of 339 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A, 9B and 9D now (OD-113), 9G, the Mac app, now (OD-132), the later blocks when the owner says yes; *(13 Dec 2026, OD-144)* 9G's P9.61 to P9.68c were built and ticked on `chore/merge-9g`, which never merges here; 9G's Close, P9.69 and every later Mac task are done in Aeterna-CRM-MAC. *(pass 365, F1)* Was: "9G and every later Mac task are built in Aeterna-CRM-MAC" | 73 of 101 done |
-| 11 | Client files, messages and onboarding (the owner's approval of 25 Dec 2026, OD-146; `08_Client_Files_Messages_Onboarding.md`): block 11A, clear the way; then client folders and tags (11B, filed 25 Dec 2026 by P11.6), enquiries and the review list (11C), email in and out (11D), group reminders by email (11E), the WhatsApp link after its trial (11F), onboarding (11G), proposals and letters (11H) and Microsoft 365 mailboxes (11I), each block filed by its own design task | 418 of 461 done |
-| **All** | | **2014 of 2096 done** |
+| 11 | Client files, messages and onboarding (the owner's approval of 25 Dec 2026, OD-146; `08_Client_Files_Messages_Onboarding.md`): block 11A, clear the way; then client folders and tags (11B, filed 25 Dec 2026 by P11.6), enquiries and the review list (11C), email in and out (11D), group reminders by email (11E), the WhatsApp link after its trial (11F), onboarding (11G), proposals and letters (11H) and Microsoft 365 mailboxes (11I), each block filed by its own design task | 437 of 462 done |
+| **All** | | **2033 of 2097 done** |
 | Build order | The owner's actions A1–A26 and the stage steps S2.1–S7.3 and S11.1 (*Build order*). *(25 Dec 2026, OD-146)* Was: "A1–A20", 16 of 44. *(25 Dec 2026, P11.6)* Was: "A1–A25 and the stage steps S2.1–S7.3", 16 of 49. *(28 Dec 2026, A25)* Was: 16 of 51 | 17 of 51 done |
 
 ---
@@ -277,7 +277,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 521 (516 done) | Stage 5 done | S6.5 |
 | **7. Income Tax live** | HMRC's approval after SDST's answer, the production scope, a release and a reconnect; shadow mode and the pilot | 2 | SDST confirms (A4 a) | S7.3 |
 | **8. Later** | 07's C12: Income Tax filing, the Assist APIs, the Self Assessment account, each after its own design pass (parked list) | — | HMRC availability; owner decisions | — |
-| **11. Phase 11: client files, messages and onboarding** | The owner's approval of 25 Dec 2026 (OD-146; `08_Client_Files_Messages_Onboarding.md`). Block 11A clears the way: the decisions, the unzipper override (OD-134 as changed), what else the audits report, the plan tools, the Close of `fix/key-and-temp-store` and block 11B's design. Then blocks 11B to 11I in 08 §11's order, each filed by its own design task and switched on by its own task. *(25 Dec 2026, P11.6)* Block 11B, client folders and tags, is filed: P11.7 to P11.72, on twelve branches | 461 (418 done) | Now (the owner's approval of 25 Dec 2026, OD-146) | Each block's switch-on task and its Installer pass (A21 to A26). For block 11B: P11.71, after A21 and A26 |
+| **11. Phase 11: client files, messages and onboarding** | The owner's approval of 25 Dec 2026 (OD-146; `08_Client_Files_Messages_Onboarding.md`). Block 11A clears the way: the decisions, the unzipper override (OD-134 as changed), what else the audits report, the plan tools, the Close of `fix/key-and-temp-store` and block 11B's design. Then blocks 11B to 11I in 08 §11's order, each filed by its own design task and switched on by its own task. *(25 Dec 2026, P11.6)* Block 11B, client folders and tags, is filed: P11.7 to P11.72, on twelve branches | 462 (437 done) | Now (the owner's approval of 25 Dec 2026, OD-146) | Each block's switch-on task and its Installer pass (A21 to A26). For block 11B: P11.71, after A21 and A26 |
 
 ### The order in full
 
@@ -300,7 +300,7 @@ Only the code spans are the order; the words around them say what each group is.
   - **6A.** The rest of Phase 3, then Phase 4 (with P1.3b to P1.3g, the secret scan widened and `.gitignore` with it, straight after P4.1), ending in the release candidate: `P3.53–P3.59, P3.62, P3.62a, P3.63, P3.63a, P3.64, P3.64a, P3.66–P3.71a, P3.74–P3.81a, P3.86, P3.86a, P3.82–P3.85a, P3.87–P3.91a, P3.93, P3.93a, P3.95–P3.108a, P3.110, P3.110a, P3.111, P3.111c, P3.112, P3.112a, P3.114, P3.114a, P3.115, P3.115a, P3.115b, P3.117–P3.122b, P3.124, P3.124a, P3.124b, P3.125, P3.125a, P3.127, P3.127a, P3.128, P3.128a, P3.128b, P3.130–P3.140a, P3.142–P3.152a, P3.154, P3.154a, P3.156–P3.170va, P3.172, P3.172aa–P3.172dp, P3.173, P3.173a, P3.173b, P3.173c, P3.173d, P3.173e, P3.174, P4.1, P1.3b, P1.3c, P1.3d, P1.3e, P1.3f, P1.3g, P4.1a, P4.2, P4.2a, P4.17, P4.17a, P4.3–P4.16e, P4.18–P4.25d, P4.27, P4.27a, P4.27b, P4.27c, P4.27d, P4.27e, P4.27f, P4.27g, P4.27h, P4.27i, P4.27j, P4.27ja, P4.26, P4.28–P4.43, P4.32a, P4.31, P4.32`. Then S6.1.
   - **6B.** The evidence pack, which follows 6A's accessibility statement, then HMRC's approval and the pilot: `P8.93, P8.97, P8.100`. S6.2 to S6.4 come between HMRC's approval and the pilot, and S6.5 closes the stage.
 - **Stage 7.** `P8.99, P8.1b`, then S7.1 to S7.3.
-- **Stage 11. Phase 11 (OD-146), taken now.** The owner's approval of 25 Dec 2026. Block 11A first: the records; then the unzipper override, what else the audits report and the plan tools on one branch, merged with the first *Full check* since pass 346; then the Close of the fix branch that has waited on that check since 11 Dec 2026; then block 11B's design: `P11.1, P11.2, P11.2a, P11.2b, P11.2c, P11.3, P11.4, P11.5, P11.6`. Then block 11B, client folders and tags (filed by that design on 25 Dec 2026), branch by branch in the order of its table, each branch merged before the next is cut: `P11.7, P11.8, P11.8a, P11.8aa, P11.8ab, P11.8b, P11.8ba, P11.8bb, P11.8c, P11.8d, P11.9, P11.9a, P11.9b, P11.10, P11.11, P11.12, P11.13, P11.14, P11.14a, P11.15, P11.15a, P11.14b, P11.15b, P11.16, P11.16a, P11.16b, P11.17, P11.17a, P11.18, P11.18a, P11.18b, P11.19, P11.19a, P11.20, P11.21, P11.22, P11.23, P11.24, P11.24a, P11.24b, P11.24c, P11.25, P11.26, P11.27, P11.28, P11.28a, P11.28b, P11.28ba, P11.28c, P11.29, P11.29a, P11.29b, P11.29c, P11.30, P11.30a, P11.31, P11.31a, P11.31b, P11.32, P11.33, P11.34, P11.34a, P11.34b, P11.34c, P11.35, P11.36, P11.36a, P11.37, P11.38, P11.38a, P11.38b, P11.39, P11.39a, P11.40, P11.40a, P11.41, P11.41a, P11.42, P11.42a, P11.43, P11.43a, P11.43c, P11.43b, P11.44, P11.44a, P11.44b, P11.45, P11.45a, P11.46, P11.46a, P11.46b, P11.47, P11.47a, P11.47b, P11.48, P11.48a, P11.49, P11.49a, P11.49b, P11.50, P11.50a, P11.50b, P11.51, P11.51a, P11.51b, P11.51c, P11.51d, P11.52, P11.52a, P11.53, P11.53a, P11.53b, P11.53c, P11.53d, P11.54, P11.54a, P11.54b, P11.55, P11.55a, P11.56, P11.56a, P11.57, P11.57a, P11.58, P11.58a, P11.58b, P11.59, P11.59a, P11.59c, P11.59b, P11.59d, P11.60, P11.60a, P11.61, P11.61d, P11.61a, P11.61e, P11.61f, P11.61b, P11.61c, P11.62, P11.62a, P11.63c, P11.63d, P11.63, P11.63a, P11.63b, P11.63e, P11.64, P11.64a, P11.64b, P11.64c, P11.65, P11.65c, P11.65d, P11.65e, P11.65f, P11.65a, P11.65l, P11.65g, P11.65h, P11.65i, P11.65b, P11.65j, P11.65k, P11.66b, P11.66, P11.66a, P11.67, P11.68, P11.69, P11.70, P11.70a, P11.70b, P11.70c, P11.70d, P11.70e, P11.70f, P11.71, P11.71a, P11.71b, P11.72`. Then block 11C, enquiries and the review list (filed by P11.72 on 30 Dec 2026), the same way: `P11.73, P11.74, P11.75, P11.76, P11.77, P11.78, P11.79, P11.80, P11.81, P11.82, P11.83, P11.84, P11.85, P11.86, P11.87, P11.88, P11.89, P11.89a, P11.89b, P11.90, P11.91, P11.92, P11.93, P11.94, P11.95, P11.96, P11.97, P11.98, P11.99, P11.100, P11.101, P11.102, P11.102a, P11.103, P11.104, P11.105, P11.106, P11.107, P11.108, P11.109, P11.110, P11.111, P11.112, P11.113, P11.114, P11.115, P11.116, P11.117, P11.118, P11.119, P11.120, P11.121, P11.122, P11.123, P11.124, P11.125, P11.125a, P11.126, P11.127, P11.128, P11.129, P11.130, P11.131, P11.132, P11.133, P11.134, P11.135, P11.136, P11.137, P11.138, P11.139, P11.140, P11.141, P11.142, P11.143, P11.144, P11.145, P11.146, P11.147, P11.148, P11.149, P11.150, P11.151, P11.152, P11.153, P11.154, P11.155, P11.156, P11.157, P11.158, P11.159, P11.160, P11.161, P11.162, P11.163, P11.164, P11.165, P11.166, P11.167, P11.168, P11.169, P11.170, P11.171, P11.172, P11.173, P11.174, P11.175, P11.176, P11.177, P11.178, P11.178a, P11.178b, P11.178c, P11.179, P11.180, P11.181, P11.182, P11.183, P11.184, P11.185, P11.186, P11.187, P11.188, P11.189, P11.190, P11.191, P11.192, P11.193, P11.194, P11.195, P11.196, P11.197, P11.197a, P11.198, P11.199, P11.200, P11.201, P11.202, P11.203`. Then block 11D, email in and out (filed by P11.202 on 31 Dec 2026), the same way: `P11.204, P11.205, P11.206, P11.207, P11.208, P11.209, P11.210, P11.211, P11.212, P11.213, P11.214, P11.215, P11.216, P11.217, P11.218, P11.219, P11.220, P11.221, P11.222, P11.223, P11.224, P11.225, P11.226, P11.227, P11.228, P11.229, P11.230, P11.231, P11.232, P11.233, P11.234, P11.235, P11.236, P11.237, P11.238, P11.239, P11.240, P11.241, P11.242, P11.243, P11.244, P11.245, P11.246, P11.247, P11.248, P11.249, P11.250, P11.251, P11.252, P11.253, P11.254, P11.255, P11.256, P11.257`. Then block 11E, group reminders by email (filed by P11.256 on 31 Dec 2026), the same way: `P11.258, P11.259, P11.260, P11.261, P11.262, P11.263, P11.264, P11.264a, P11.265, P11.266, P11.267, P11.268, P11.269, P11.270, P11.271, P11.272, P11.273, P11.274, P11.275, P11.276, P11.277, P11.278, P11.279, P11.280, P11.281, P11.282, P11.283, P11.284, P11.285, P11.286, P11.287, P11.288, P11.289, P11.290, P11.291, P11.292, P11.293, P11.294, P11.295, P11.296`. Then block 11G, onboarding a client (filed by P11.295 on 31 Dec 2026), the same way: `P11.297, P11.298, P11.299, P11.300, P11.301, P11.302, P11.303, P11.304, P11.305, P11.306, P11.307, P11.308, P11.309, P11.310, P11.311, P11.312, P11.313, P11.314, P11.315, P11.316, P11.317, P11.318, P11.319, P11.320, P11.321, P11.322, P11.323, P11.324, P11.325, P11.326, P11.327, P11.328, P11.329, P11.330, P11.331, P11.332, P11.333`. The switch goes on with the last branch but one, after the owner's Installer pass on real PCs (A26); the design of block 11C can be done while that pass is awaited. Each later block's rows join this bullet when its design task files them.
+- **Stage 11. Phase 11 (OD-146), taken now.** The owner's approval of 25 Dec 2026. Block 11A first: the records; then the unzipper override, what else the audits report and the plan tools on one branch, merged with the first *Full check* since pass 346; then the Close of the fix branch that has waited on that check since 11 Dec 2026; then block 11B's design: `P11.1, P11.2, P11.2a, P11.2b, P11.2c, P11.3, P11.4, P11.5, P11.6`. Then block 11B, client folders and tags (filed by that design on 25 Dec 2026), branch by branch in the order of its table, each branch merged before the next is cut: `P11.7, P11.8, P11.8a, P11.8aa, P11.8ab, P11.8b, P11.8ba, P11.8bb, P11.8c, P11.8d, P11.9, P11.9a, P11.9b, P11.10, P11.11, P11.12, P11.13, P11.14, P11.14a, P11.15, P11.15a, P11.14b, P11.15b, P11.16, P11.16a, P11.16b, P11.17, P11.17a, P11.18, P11.18a, P11.18b, P11.19, P11.19a, P11.20, P11.21, P11.22, P11.23, P11.24, P11.24a, P11.24b, P11.24c, P11.25, P11.26, P11.27, P11.28, P11.28a, P11.28b, P11.28ba, P11.28c, P11.29, P11.29a, P11.29b, P11.29c, P11.30, P11.30a, P11.31, P11.31a, P11.31b, P11.32, P11.33, P11.34, P11.34a, P11.34b, P11.34c, P11.35, P11.36, P11.36a, P11.37, P11.38, P11.38a, P11.38b, P11.39, P11.39a, P11.40, P11.40a, P11.41, P11.41a, P11.42, P11.42a, P11.43, P11.43a, P11.43c, P11.43b, P11.44, P11.44a, P11.44b, P11.45, P11.45a, P11.46, P11.46a, P11.46b, P11.47, P11.47a, P11.47b, P11.48, P11.48a, P11.49, P11.49a, P11.49b, P11.50, P11.50a, P11.50b, P11.51, P11.51a, P11.51b, P11.51c, P11.51d, P11.52, P11.52a, P11.53, P11.53a, P11.53b, P11.53c, P11.53d, P11.54, P11.54a, P11.54b, P11.55, P11.55a, P11.56, P11.56a, P11.57, P11.57a, P11.58, P11.58a, P11.58b, P11.59, P11.59a, P11.59c, P11.59b, P11.59d, P11.60, P11.60a, P11.61, P11.61d, P11.61a, P11.61e, P11.61f, P11.61b, P11.61c, P11.62, P11.62a, P11.63c, P11.63d, P11.63, P11.63a, P11.63b, P11.63e, P11.64, P11.64a, P11.64b, P11.64c, P11.65, P11.65c, P11.65d, P11.65e, P11.65f, P11.65a, P11.65l, P11.65g, P11.65h, P11.65i, P11.65b, P11.65j, P11.65k, P11.66b, P11.66, P11.66a, P11.67, P11.68, P11.69, P11.70, P11.70a, P11.70b, P11.70c, P11.70d, P11.70e, P11.70f, P11.71, P11.71a, P11.71b, P11.72`. Then block 11C, enquiries and the review list (filed by P11.72 on 30 Dec 2026), the same way: `P11.73, P11.74, P11.75, P11.76, P11.77, P11.78, P11.79, P11.80, P11.81, P11.82, P11.83, P11.84, P11.85, P11.86, P11.87, P11.88, P11.89, P11.89a, P11.89b, P11.90, P11.91, P11.92, P11.93, P11.94, P11.95, P11.96, P11.97, P11.98, P11.99, P11.100, P11.101, P11.102, P11.102a, P11.103, P11.104, P11.105, P11.106, P11.107, P11.108, P11.109, P11.110, P11.111, P11.112, P11.113, P11.114, P11.115, P11.116, P11.117, P11.118, P11.119, P11.120, P11.121, P11.122, P11.123, P11.124, P11.125, P11.125a, P11.126, P11.127, P11.128, P11.129, P11.130, P11.131, P11.132, P11.133, P11.134, P11.135, P11.136, P11.137, P11.138, P11.139, P11.140, P11.141, P11.142, P11.143, P11.144, P11.145, P11.146, P11.147, P11.148, P11.149, P11.150, P11.151, P11.152, P11.153, P11.154, P11.155, P11.156, P11.157, P11.158, P11.159, P11.160, P11.161, P11.162, P11.163, P11.164, P11.165, P11.166, P11.167, P11.168, P11.169, P11.170, P11.171, P11.172, P11.173, P11.174, P11.175, P11.176, P11.177, P11.178, P11.178a, P11.178b, P11.178c, P11.179, P11.180, P11.181, P11.182, P11.183, P11.184, P11.185, P11.186, P11.187, P11.188, P11.189, P11.190, P11.191, P11.192, P11.193, P11.194, P11.195, P11.196, P11.197, P11.197a, P11.198, P11.199, P11.200, P11.201, P11.202, P11.203`. Then block 11D, email in and out (filed by P11.202 on 31 Dec 2026), the same way: `P11.204, P11.205, P11.206, P11.207, P11.208, P11.209, P11.210, P11.211, P11.212, P11.213, P11.214, P11.215, P11.216, P11.217, P11.218, P11.219, P11.220, P11.221, P11.222, P11.223, P11.224, P11.225, P11.226, P11.227, P11.228, P11.229, P11.230, P11.231, P11.232, P11.233, P11.234, P11.235, P11.236, P11.237, P11.238, P11.239, P11.240, P11.241, P11.242, P11.243, P11.244, P11.245, P11.246, P11.247, P11.248, P11.249, P11.250, P11.251, P11.252, P11.253, P11.254, P11.255, P11.256, P11.257`. Then block 11E, group reminders by email (filed by P11.256 on 31 Dec 2026), the same way: `P11.258, P11.259, P11.260, P11.261, P11.262, P11.263, P11.264, P11.264a, P11.265, P11.266, P11.267, P11.268, P11.269, P11.270, P11.271, P11.272, P11.273, P11.274, P11.275, P11.276, P11.277, P11.278, P11.279, P11.280, P11.281, P11.282, P11.283, P11.284, P11.285, P11.286, P11.287, P11.288, P11.289, P11.290, P11.291, P11.292, P11.293, P11.294, P11.295, P11.296`. Then block 11G, onboarding a client (filed by P11.295 on 31 Dec 2026), the same way: `P11.297, P11.298, P11.299, P11.300, P11.301, P11.301a, P11.302, P11.303, P11.304, P11.305, P11.306, P11.307, P11.308, P11.309, P11.310, P11.311, P11.312, P11.313, P11.314, P11.315, P11.316, P11.317, P11.318, P11.319, P11.320, P11.321, P11.322, P11.323, P11.324, P11.325, P11.326, P11.327, P11.328, P11.329, P11.330, P11.331, P11.332, P11.333`. The switch goes on with the last branch but one, after the owner's Installer pass on real PCs (A26); the design of block 11C can be done while that pass is awaited. Each later block's rows join this bullet when its design task files them.
 
 ### Owner actions and stage steps
 
@@ -22463,11 +22463,11 @@ What every task of the block keeps to:
 
 ### 11G. Onboarding a client (stage 6; OD-155)
 
-Stage 6 of 08 §11, filed by P11.295 on 31 Dec 2026; block 11F, stage 5, is filed once its trial has passed (A23), and nothing here waits for it. 08 §9 is the plan, and §9.1 what this design settled. `01_PRD.md` §4.21, `02_AppFlow.md` (§11.4, §11.5, §11.17, §12.5, §13.16), `03_UI_Spec.md` §7.10, `04_TRD.md` §9.24 and `05_Schema.md` §6.7.21 to §6.7.23 hold its stories, screens, rules and tables, all marked *target* until P11.330 reads each against the code. 37 tasks on 5 branches, taken in this order, each cut from the integration branch once the one before it has merged:
+Stage 6 of 08 §11, filed by P11.295 on 31 Dec 2026; block 11F, stage 5, is filed once its trial has passed (A23), and nothing here waits for it. 08 §9 is the plan, and §9.1 what this design settled. `01_PRD.md` §4.21, `02_AppFlow.md` (§11.4, §11.5, §11.17, §12.5, §13.16), `03_UI_Spec.md` §7.10, `04_TRD.md` §9.24 and `05_Schema.md` §6.7.21 to §6.7.23 hold its stories, screens, rules and tables, all marked *target* until P11.330 reads each against the code. 38 tasks on 5 branches, taken in this order, each cut from the integration branch once the one before it has merged:
 
 | Branch | Tasks | What it brings |
 |---|---|---|
-| `feat/onboarding` | P11.297 to P11.314 (18) | Onboarding in the main process: its switch, words and tables, the checklist and its course, the gate, whom to ask again, and its channels |
+| `feat/onboarding` | P11.297 to P11.314 (19) | Onboarding in the main process: its switch, words and tables, the checklist and its course, the gate, whom to ask again, and its channels |
 | `feat/onboarding-screens` | P11.315 to P11.326 (12) | The screens: the client’s checklist, those being onboarded, whom to ask again, and the practice’s own list |
 | `feat/onboarding-on` | P11.327 to P11.331 (5) | The flow in the built app, the guides, the checks for real PCs, the specifications brought in line, the review |
 | `docs/phase-11h-design` | P11.332 (1) | Block 11H’s design and rows (documents only) |
@@ -22481,7 +22481,7 @@ What every task of the block keeps to:
 - **Nothing is sent by itself.**
 - **Made-up data only** in tests, fixtures and documents.
 
-- [ ] P11.297 Add the switch for onboarding
+- [x] P11.297 Add the switch for onboarding — 1e12114
   - Why: OD-146 (2): each stage stays behind a switch of its own; 08 §9.
   - Files: `src/shared/files-and-messages.ts`, `src/main/files/switch.ts`, `tests/shared/files/switches.test.ts`
   - Depends on: P11.295, P11.294
@@ -22489,8 +22489,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/shared/files tests/main/files/switch.test.ts`
   - Branch: `feat/onboarding`
   - Commit: `feat(intake): add the switch for onboarding`
+  - Note: `1e12114`. `src/main/files/switch.ts`, `src/shared/files-and-messages.ts`, `tests/shared/files/switches.test.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.298 Name its variable where the page reads the switches
+- [x] P11.298 Name its variable where the page reads the switches — 53b15b4
   - Why: The task before.
   - Files: `src/renderer/src/lib/switches.ts`
   - Depends on: P11.297
@@ -22498,8 +22499,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/renderer/files/switches.test.ts`
   - Branch: `feat/onboarding`
   - Commit: `docs(intake): name the onboarding switch where the page reads it`
+  - Note: `53b15b4`. `src/renderer/src/lib/switches.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.299 Say what an onboarding checklist is, for both processes
+- [x] P11.299 Say what an onboarding checklist is, for both processes — f1bda93
   - Why: OD-155; 08 §9; US-ONB-01.
   - Files: `src/shared/domain/onboarding.ts` (new), `src/shared/domain/aml.ts`, `tests/shared/aml/words.test.ts`
   - Depends on: P11.298
@@ -22507,8 +22509,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/repo tests/shared/aml`
   - Branch: `feat/onboarding`
   - Commit: `feat(intake): say what an onboarding checklist is, for both processes`
+  - Note: `f1bda93`. `src/shared/domain/aml.ts`, `src/shared/domain/onboarding.ts`, `tests/shared/aml/words.test.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.300 Write the migration for onboarding
+- [x] P11.300 Write the migration for onboarding — c93eeac
   - Why: `CLAUDE.md` (*Schema changes only through migrations*); OD-76: one unit with the row that follows.
   - Files: `src/main/db/migrations/1400_intake/1402_onboarding.ts` (new)
   - Depends on: P11.299
@@ -22516,8 +22519,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/main/migrate.test.ts`
   - Branch: `feat/onboarding`
   - Commit: `feat(intake): add the tables for onboarding`
+  - Note: `c93eeac`. `src/main/db/migrations/1400_intake/1402_onboarding.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.301 Apply it, and describe the three tables
+- [x] P11.301 Apply it, and describe the three tables — 6de4c3d
   - Why: OD-76: the second half of the pair; the branch does not merge with only the first done.
   - Files: `src/main/db/migrations/1400_intake/index.ts`, `src/shared/contracts/import-dictionary.ts`, `tests/main/schema-enums.test.ts`; `src/main/db/schema.generated.ts` is regenerated
   - Depends on: P11.300
@@ -22526,27 +22530,40 @@ What every task of the block keeps to:
   - Branch: `feat/onboarding`
   - Commit: `feat(intake): apply the onboarding tables, and describe them`
   - Documents in the same commit: `05_Schema.md` (§4, §5.2, §6.7.21 to §6.7.23), `04_TRD.md` §7
+  - Note: `6de4c3d`. `src/main/db/migrations/1400_intake/index.ts`, `src/main/db/schema.generated.ts`, `src/shared/contracts/import-dictionary.ts`, `tests/main/schema-enums.test.ts`. Checks: typecheck, lint, the related tests, `tests/repo`. Docs: `05_Schema.md` (§4, §5.2, §6.7.21 to §6.7.23), `04_TRD.md` §7.
 
-- [ ] P11.302 Write the onboarding reminder, with a field for what is still owed
+- [x] P11.301a Write the migration that seeds the onboarding reminder — 437dcf4
+  - Why: Split off P11.303 under plan rule 2: the built-in list and the seeded rows are held to each other, so the list changes with the migration that is applied, and the migration’s file comes first.
+  - Files: `src/main/db/migrations/0800_comms/0803_onboarding_template.ts` (new)
+  - Depends on: P11.301
+  - Acceptance: The reminder’s words, written out so that they never change once released. Nothing applies it until P11.303.
+  - Verify: `npm run gate`; `npm test -- tests/main/migrate.test.ts`
+  - Branch: `feat/onboarding`
+  - Commit: `feat(comms): add the migration that seeds the onboarding reminder`
+  - Note: `437dcf4`. `src/main/db/migrations/0800_comms/0803_onboarding_template.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
+
+- [x] P11.302 Write the onboarding reminder, with a field for what is still owed — d64b56f
   - Why: 08 §9: a drafted message. US-ONB-06.
   - Files: `src/shared/domain/comms.ts`, `src/main/records/comms/templates.ts`, `tests/main/comms/templates.test.ts`
-  - Depends on: P11.301
-  - Acceptance: The template’s words, which a reset puts back; and the merge field `{onboarding_items}`, which whoever opens the reminder fills in, since no record holds it.
+  - Depends on: P11.301a
+  - Acceptance: The template’s words, which P11.303 puts among the built-in ones; and the merge field `{onboarding_items}`, which whoever opens the reminder fills in, since no record holds it.
   - Verify: `npm run gate`; `npm test -- tests/main/comms/templates.test.ts`
   - Branch: `feat/onboarding`
   - Commit: `feat(comms): write the onboarding reminder`
+  - Note: `d64b56f`. `src/main/records/comms/templates.ts`, `src/shared/domain/comms.ts`, `tests/main/comms/templates.test.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.303 Seed it among the practice’s templates
+- [x] P11.303 Seed it among the practice’s templates — 0b3cca3
   - Why: New wording for a built-in template is a migration (OD-59 (b)).
-  - Files: `src/main/db/migrations/0800_comms/0803_onboarding_template.ts` (new), `src/main/db/migrations/0800_comms/index.ts`, `tests/main/intake/onboarding/template.test.ts` (new)
+  - Files: `src/main/db/migrations/0800_comms/index.ts`, `src/shared/domain/comms.ts`, `tests/main/intake/onboarding/template.test.ts` (new)
   - Depends on: P11.302
-  - Acceptance: Built in, in the wording a reset puts back; a template the practice already has under that key stays as it is.
+  - Acceptance: The migration is applied and the reminder joins the built-in templates in the same commit, so the two lists never differ. Built in, in the wording a reset puts back; a template the practice already has under that key stays as it is; filled with what is still owed, one to a line.
   - Verify: `npm run gate`; `npm test -- tests/main/intake/onboarding tests/main/migrate.test.ts tests/main/schema.test.ts`
   - Branch: `feat/onboarding`
   - Commit: `feat(comms): seed the onboarding reminder`
   - Documents in the same commit: `05_Schema.md` (§4, §5.2), `04_TRD.md` §7
+  - Note: `0b3cca3`. `src/main/db/migrations/0800_comms/index.ts`, `src/shared/domain/comms.ts`, `tests/main/intake/onboarding/template.test.ts`. Checks: typecheck, lint, the related tests, `tests/repo`. Docs: `05_Schema.md` (§4, §5.2), `04_TRD.md` §7.
 
-- [ ] P11.304 Let the checklist ask what one client’s record lacks
+- [x] P11.304 Let the checklist ask what one client’s record lacks — 7a24500
   - Why: 08 §9: the checklist is built on Onboarding gaps.
   - Files: `src/main/records/compliance/onboarding.ts`
   - Depends on: P11.303
@@ -22554,8 +22571,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/main/compliance`
   - Branch: `feat/onboarding`
   - Commit: `refactor(compliance): give one client's onboarding gaps`
+  - Note: `7a24500`. `src/main/records/compliance/onboarding.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.305 Keep the practice’s own checklist
+- [x] P11.305 Keep the practice’s own checklist — 9098ad1
   - Why: US-ONB-02. The contract starts with its shapes; its channels come with their handlers.
   - Files: `src/shared/contracts/onboarding.ts` (new), `src/main/intake/onboarding/settings.ts` (new), `src/shared/ipc/events.ts`
   - Depends on: P11.304
@@ -22563,8 +22581,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/main/ipc.contract.test.ts`
   - Branch: `feat/onboarding`
   - Commit: `feat(intake): keep the practice's own onboarding checklist`
+  - Note: `9098ad1`. `src/main/intake/onboarding/settings.ts`, `src/shared/contracts/onboarding.ts`, `src/shared/ipc/events.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.306 Start a client’s checklist, hold them, and end it
+- [x] P11.306 Start a client’s checklist, hold them, and end it — 2529940
   - Why: US-ONB-01, US-ONB-04; OD-155 (the gate).
   - Files: `src/main/intake/onboarding/steps.ts` (new), `src/main/intake/onboarding/course.ts` (new)
   - Depends on: P11.305
@@ -22572,8 +22591,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/main/clients`
   - Branch: `feat/onboarding`
   - Commit: `feat(intake): hold a client until their onboarding is settled`
+  - Note: `2529940`. `src/main/intake/onboarding/course.ts`, `src/main/intake/onboarding/steps.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.307 Settle a step, put files on it, and see whom to ask again
+- [x] P11.307 Settle a step, put files on it, and see whom to ask again — 90facf3
   - Why: US-ONB-03, US-ONB-05, US-ONB-06.
   - Files: `src/main/intake/onboarding/act.ts` (new), `src/main/intake/onboarding/list.ts` (new), `tests/main/intake/onboarding/kit.ts` (new)
   - Depends on: P11.306
@@ -22581,8 +22601,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/main/clients`
   - Branch: `feat/onboarding`
   - Commit: `feat(intake): settle an onboarding step, and see whom to ask again`
+  - Note: `90facf3`. `src/main/intake/onboarding/act.ts`, `src/main/intake/onboarding/list.ts`, `tests/main/intake/onboarding/kit.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.308 Test the course of a checklist and its steps
+- [x] P11.308 Test the course of a checklist and its steps — 624ef0f
   - Why: The two tasks before.
   - Files: `tests/main/intake/onboarding/course.test.ts` (new), `tests/main/intake/onboarding/steps.test.ts` (new)
   - Depends on: P11.307
@@ -22590,8 +22611,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/main/intake`
   - Branch: `feat/onboarding`
   - Commit: `test(intake): the course of an onboarding checklist`
+  - Note: `624ef0f`. `tests/main/intake/onboarding/course.test.ts`, `tests/main/intake/onboarding/steps.test.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.309 Listen for a client’s changes, and keep the checklists each day
+- [x] P11.309 Listen for a client’s changes, and keep the checklists each day — c82ef22
   - Why: 08 §9: the gate is built through the clients domain’s change hook. The contract is wired with no channel yet.
   - Files: `src/main/ipc/client-onboarding.ts` (new), `src/main/ipc/register-all.ts`, `src/shared/ipc/contract.ts`
   - Depends on: P11.308
@@ -22599,8 +22621,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/main/ipc.contract.test.ts tests/main/access-matrix.test.ts tests/main/clients`
   - Branch: `feat/onboarding`
   - Commit: `feat(intake): start and keep onboarding checklists`
+  - Note: `c82ef22`. `src/main/ipc/client-onboarding.ts`, `src/main/ipc/register-all.ts`, `src/shared/ipc/contract.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.310 Give the checklist its channels
+- [x] P11.310 Give the checklist its channels — f3867a9
   - Why: `04_TRD.md` §5: a channel arrives with its handler and its class.
   - Files: `src/shared/contracts/onboarding.ts`, `src/main/ipc/client-onboarding.ts`, `tests/main/intake/onboarding/channels.test.ts` (new)
   - Depends on: P11.309
@@ -22608,8 +22631,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/main/intake tests/main/access-matrix.test.ts`
   - Branch: `feat/onboarding`
   - Commit: `feat(intake): give onboarding its channels`
+  - Note: `f3867a9`. `src/main/ipc/client-onboarding.ts`, `src/shared/contracts/onboarding.ts`, `tests/main/intake/onboarding/channels.test.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.311 Give the practice’s checklist its two channels
+- [x] P11.311 Give the practice’s checklist its two channels — 8e021ea
   - Why: US-ONB-02.
   - Files: `src/shared/contracts/onboarding.ts`, `src/main/ipc/client-onboarding.ts`, `tests/main/access-matrix.test.ts`
   - Depends on: P11.310
@@ -22617,8 +22641,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/main/intake tests/main/access-matrix.test.ts`
   - Branch: `feat/onboarding`
   - Commit: `feat(intake): let a partner change the onboarding checklist`
+  - Note: `8e021ea`. `src/main/ipc/client-onboarding.ts`, `src/shared/contracts/onboarding.ts`, `tests/main/access-matrix.test.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.312 Test the practice’s own checklist
+- [x] P11.312 Test the practice’s own checklist — 13db394
   - Why: The task before.
   - Files: `tests/main/intake/onboarding/settings.test.ts` (new)
   - Depends on: P11.311
@@ -22626,8 +22651,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/main/intake`
   - Branch: `feat/onboarding`
   - Commit: `test(intake): the practice's own onboarding checklist`
+  - Note: `13db394`. `tests/main/intake/onboarding/settings.test.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.313 Make a new client’s folder with their first file
+- [x] P11.313 Make a new client’s folder with their first file — 82a33d3
   - Why: Found on driving the block’s flow: a client added since the last scan has no folder, and adding their passport was refused until somebody pressed **Make the folder**. An email filed with them makes it (block 11D).
   - Files: `src/main/ipc/files.ts`, `tests/main/files/add-channel.test.ts`, `tests/main/files/paste-drop-channels.test.ts`
   - Depends on: P11.312
@@ -22636,8 +22662,9 @@ What every task of the block keeps to:
   - Branch: `feat/onboarding`
   - Commit: `feat(files): make a new client's folder with their first file`
   - Documents in the same commit: `02_AppFlow.md` §11.17, `04_TRD.md` §9.19
+  - Note: `82a33d3`. `src/main/ipc/files.ts`, `tests/main/files/add-channel.test.ts`, `tests/main/files/paste-drop-channels.test.ts`. Checks: typecheck, lint, the related tests, `tests/repo`. Docs: `02_AppFlow.md` §11.17, `04_TRD.md` §9.19.
 
-- [ ] P11.314 Say so on the client’s Files tab
+- [x] P11.314 Say so on the client’s Files tab — f4b98ce
   - Why: The task before.
   - Files: `src/renderer/src/screens/files/filesKit.tsx`, `tests/renderer/files/client-files-tab.test.tsx`
   - Depends on: P11.313
@@ -22645,6 +22672,7 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/renderer/files`
   - Branch: `feat/onboarding`
   - Commit: `feat(files): say when a new client's folder is made`
+  - Note: `f4b98ce`. `src/renderer/src/screens/files/filesKit.tsx`, `tests/renderer/files/client-files-tab.test.tsx`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
 - [ ] P11.315 Hold a client’s checklist for the screen
   - Why: `03_UI_Spec.md` §7.1, §7.10; US-ONB-01, US-ONB-03.
