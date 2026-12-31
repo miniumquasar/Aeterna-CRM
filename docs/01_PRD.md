@@ -189,6 +189,13 @@ Password re-entry (`auth.reauth`, valid `REAUTH_MINUTES = 5`, `src/shared/contra
 | Read a client's emails with their files; answer one; send files | Own | All | All | `comms.timeline`, `files.open`, `email.send` |
 | Set how much files may come to with one email | — | Yes | Yes | `email.saveSettings` |
 
+**Group reminders (Target, block 11E; proposed by P11.256, OD-152, OD-153).** Each row names the channel that will enforce it.
+
+| Capability | Staff | Manager | Partner | Enforced at (target) |
+|---|---|---|---|---|
+| See, start, pause, go on with, try again and stop a group reminder; set the pace | — | Yes | Yes | `groupMessages.preview`, `.start`, `.list`, `.get`, `.pause`, `.resume`, `.tryAgain`, `.stop`, `.savePace` |
+| Say whether a client takes them | Own | All | All | `groupMessages.takes`, `.setTakes` |
+
 **Client files (block 11B, OD-147; current behind `clientFolders`).** Each row names the channel that enforces it.
 
 | Capability | Staff | Manager | Partner | Enforced at |
@@ -643,6 +650,32 @@ Acceptance criteria (each current behind the switch):
 - **An answer** goes to whoever wrote, quotes what it answers, and says so in the way every mail program understands. An email read from a mailbox can't be reworded; its follow-up can be set.
 - **Without client folders** the files go in the encrypted store and no copy of the email is kept: its words are in the conversation.
 - **What stays out.** No tracking, no signature or HTML editor, no rules, no folders other than those two, and no Microsoft 365 mailbox before block 11I, since Microsoft no longer takes a password.
+
+### 4.20 messages — group reminders by email (Target, block 11E)
+
+Filed by P11.256 on 31 Dec 2026 from the owner's decisions OD-152 and OD-153 (`08_Client_Files_Messages_Onboarding.md` §7.5). **Target** throughout: it stays behind the `groupReminders` switch until P11.296.
+
+| ID | Story |
+|---|---|
+| US-GRP-01 | As a manager, I want to choose a group of clients by service, type, status or who looks after them, and write them one message. |
+| US-GRP-02 | As a manager, I want to see who gets it, who doesn't and why, and what any one of them gets, before anything goes. |
+| US-GRP-03 | As a manager, I want to press Send once, and have each client get an email of their own at a steady pace. |
+| US-GRP-04 | As a manager, I want to see how far it has come and what went wrong, and to pause it, go on with it or stop it. |
+| US-GRP-05 | As a manager, I want to set the pace, so that our mail service doesn't refuse us. |
+| US-GRP-06 | As anyone, I want to know when an email I sent came back, and why. |
+| US-GRP-07 | As anyone, I want to say that my client takes no group reminders. |
+
+Acceptance criteria (each **Target**):
+- **Nothing goes by itself.** A person starts each one, and a person goes on with one that stopped (P11.266).
+- **An email of their own.** Nobody sees who else got it. It is filled in from the client's record, goes to their address or the first contact's who has one, and is in their conversation like any other (P11.265).
+- **Left out, with why:** ticked off by hand, takes none, no address, a blank their record can't fill in, no longer a client. An email that says "{vat_number}" is never sent.
+- **What was looked at is what goes.** When an address, a name or who is in the group has changed since, sending is refused and the list is shown again.
+- **At a pace.** One every 20 seconds to start with, from 5 to 300 (*Settings → Email*), while the app is open and somebody is signed in; at most 500 clients.
+- **It stops when something is wrong:** three in a row that can't be sent, email that can't be sent from the app, a sender who no longer may, or the app closed, or everybody signed out, before the end. Whoever hasn't had theirs waits for a person. One that was on its way when the app closed isn't sent again.
+- **Those that couldn't be sent** can be tried once more, to the address the client has now.
+- **It needs a way of sending from the app:** SMTP, Microsoft 365 or Resend. The mail app on the computer can't send one to each client, and the screen says so.
+- **An email that came back** says so on the client's conversation and in the group reminder, when the practice's mailbox is read (§4.19) and the mail server reported it (P11.273).
+- **What stays out.** Newsletters and marketing (OD-153), files with a group reminder, a day or an hour to send it on, and any count of who opened it.
 
 ---
 

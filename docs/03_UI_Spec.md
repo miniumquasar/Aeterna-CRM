@@ -1026,6 +1026,18 @@ Block 11D (08 §7; `02_AppFlow.md` §12.4, §13.14). As §7.7, a hook holds the 
 
 Wording: a mailbox is *read* and *checked*, never *synced*; an email *goes on a record* or *waits on the review list*.
 
+### 7.9 Group reminders (target)
+
+Block 11E (08 §7.5; `02_AppFlow.md` §11.5, §13.15). As §7.7, a hook holds the calls and a view draws them.
+
+| Piece | Built from | Notes |
+|---|---|---|
+| The tab | As the review list: a `GlassPanel` list beside the open one, one column under 1,280 px | A state is a badge with its word: Being sent `info`, Paused `warning`, Sent `success`, Stopped `neutral` |
+| One reminder | `GlassCard`, a progress bar with its figures in words, `GlassTable` | What became of an email: Waiting and Left out `neutral`, Being sent `info`, Sent `success`, Not sent and Came back `danger`, May have gone `warning`, with why under it. What went wrong comes first |
+| A new one | `GlassModal`, `lg` for the message and `xl` for the list; `Segmented` between *Get it* and *Can't* | The main button of the second step stands where the first step's stood: the second click of a double-click isn't taken for it |
+
+Wording: *group reminder*, never *campaign*, *blast* or *mailing*; it is *sent*, *paused* and *stopped*; an email *came back*, never *bounced*.
+
 ---
 
 ## 8. Accessibility

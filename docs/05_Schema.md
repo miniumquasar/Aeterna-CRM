@@ -191,6 +191,8 @@ Migrations are the only source of the schema (`src/main/db/migrate.ts:1`). Core'
 
 **Phase 11, block 11D.** *Current since P11.206:* the *messages* range gains `1502_mailboxes`: `mailboxes`, `mailbox_folders` and `communication_files` (§6.7.14 to §6.7.16). `messages` gains `mailbox_id` (→ `mailboxes.id` ON DELETE SET NULL), `answers_id` (→ `communications.id` ON DELETE SET NULL) and `waits_for` (NULL, or one of `unknown`, `several`, `folder`, `too_large`, `unreadable`), with an index for each reference; `message_files` gains `part` (`file`, or `email` for the email itself); and `communications` gains the index `communications_message` on `message_id`, where not NULL.
 
+**Target (Phase 11, block 11E).** The *messages* range gains `1503_group_messages` (P11.263): `group_messages`, `group_message_clients`, `group_opt_outs` and `communication_returns` (§6.7.17 to §6.7.20). No table before it changes.
+
 `schema_migrations` is not created by a migration: `ensureMigrationTable()` (`migrate.ts:58`) creates it on first use.
 
 ### 4.2 How `migrate()` applies and records them
@@ -3066,6 +3068,126 @@ Columns:
 | `created_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant |
 
 Indexes: `communication_files_communication` (`communication_id`), `communication_files_client_file` (where not NULL).
+
+#### 6.7.17 `group_messages` — Group reminders (target, P11.263)
+
+| | |
+|---|---|
+| Purpose | One message sent to a group of clients, each with an email of their own (OD-153; 08 §7.5). |
+| Grain | One row per group reminder. |
+| Created by | `1503_group_messages`, with its own pair of instant triggers (OD-9) |
+| Owning domain | messages |
+| STRICT | yes |
+| Primary key | `id` (INTEGER PRIMARY KEY, the rowid) |
+| Client link (dictionary) | none |
+| Data explorer | managers and partners |
+
+Columns:
+
+| Column | Type | Not null | Default | Rules (CHECK, UNIQUE, references) | Notes |
+|---|---|---|---|---|---|
+| `id` | INTEGER | yes (rowid) |  | **PK** (rowid alias) |  |
+| `channel` | TEXT | yes | `'email'` | one of `email`, `whatsapp` | By WhatsApp from block 11F. |
+| `name` | TEXT | yes |  | not blank | Its template’s name, or its subject. |
+| `template_key` | TEXT |  |  |  |  |
+| `subject` | TEXT |  |  |  |  |
+| `body` | TEXT | yes |  | not blank | With its fields. |
+| `chosen` | TEXT | yes |  | JSON | The group: the filter a person chose. |
+| `state` | TEXT | yes | `'sending'` | one of `sending`, `paused`, `done`, `stopped` |  |
+| `paused_for` | TEXT |  |  | NULL, or one of `person`, `closed`, `failing`, `not_ready`, `sender`; there exactly while `paused` |  |
+| `started_at` | TEXT | yes |  |  | instant |
+| `finished_at` | TEXT |  |  | there exactly once `done` or `stopped` | instant |
+| `created_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant |
+| `updated_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant |
+| `created_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL |  |
+| `updated_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL |  |
+
+Indexes: `group_messages_open` (`started_at`, partial, where `sending` or `paused`), `group_messages_created_by` and `group_messages_updated_by` (partial, where not NULL). `updated_by` is whoever sends it: the last person who started it or went on with it.
+
+#### 6.7.18 `group_message_clients` — Who a group reminder is for (target, P11.263)
+
+| | |
+|---|---|
+| Purpose | What became of each client of a group reminder. |
+| Grain | One row per client of each. |
+| Created by | `1503_group_messages`, with its own pair of instant triggers (OD-9) |
+| Owning domain | messages |
+| STRICT | yes |
+| Primary key | `id` (INTEGER PRIMARY KEY, the rowid) |
+| Client link (dictionary) | `client_id` |
+| Data explorer | managers and partners |
+
+Columns:
+
+| Column | Type | Not null | Default | Rules (CHECK, UNIQUE, references) | Notes |
+|---|---|---|---|---|---|
+| `id` | INTEGER | yes (rowid) |  | **PK** (rowid alias) |  |
+| `group_message_id` | INTEGER | yes |  | → `group_messages.id` ON DELETE CASCADE |  |
+| `client_id` | INTEGER | yes |  | → `clients.id` ON DELETE CASCADE; once in each group reminder |  |
+| `address` | TEXT |  |  | there while its turn is still to come | Where it goes. |
+| `subject` | TEXT |  |  |  |  |
+| `body` | TEXT |  |  | there while its turn is still to come, NULL once it has gone or never will | What they get, filled in. |
+| `state` | TEXT | yes | `'waiting'` | one of `waiting`, `sending`, `sent`, `failed`, `unsure`, `left_out` |  |
+| `left_out_for` | TEXT |  |  | one of `by_hand`, `takes_none`, `no_address`, `not_filled`, `not_current`, `stopped`; there exactly while `left_out` |  |
+| `problem` | TEXT |  |  |  | Why it couldn’t be sent, in words. |
+| `tried_at` | TEXT |  |  |  | instant |
+| `communication_id` | INTEGER |  |  | → `communications.id` ON DELETE SET NULL | The email in the client’s conversation. |
+| `created_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant |
+| `updated_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant |
+
+Indexes: `group_message_clients_once` (UNIQUE on `group_message_id`, `client_id`), `group_message_clients_client`, `group_message_clients_communication` (partial, where not NULL).
+
+#### 6.7.19 `group_opt_outs` — Clients who take no group reminders (target, P11.263)
+
+| | |
+|---|---|
+| Purpose | The clients left out of every group reminder. Everybody else gets them. |
+| Grain | One row per client who takes none. |
+| Created by | `1503_group_messages`, with its own pair of instant triggers (OD-9) |
+| Owning domain | messages |
+| STRICT | yes |
+| Primary key | `id` (INTEGER PRIMARY KEY, the rowid) |
+| Client link (dictionary) | `client_id` |
+| Data explorer | everyone who sees the client |
+
+Columns:
+
+| Column | Type | Not null | Default | Rules (CHECK, UNIQUE, references) | Notes |
+|---|---|---|---|---|---|
+| `id` | INTEGER | yes (rowid) |  | **PK** (rowid alias) |  |
+| `client_id` | INTEGER | yes |  | → `clients.id` ON DELETE CASCADE; UNIQUE |  |
+| `created_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant |
+| `updated_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant |
+| `created_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL |  |
+| `updated_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL |  |
+
+Indexes: `group_opt_outs_created_by` and `group_opt_outs_updated_by` (partial, where not NULL).
+
+#### 6.7.20 `communication_returns` — Emails that came back (target, P11.263)
+
+| | |
+|---|---|
+| Purpose | The emails a mail server said didn’t arrive (08 §7.5). |
+| Grain | At most one row per email. |
+| Created by | `1503_group_messages`, with its own pair of instant triggers (OD-9) |
+| Owning domain | comms |
+| STRICT | yes |
+| Primary key | `id` (INTEGER PRIMARY KEY, the rowid) |
+| Client link (dictionary) | through `communication_id` → `communications.client_id` |
+| Data explorer | everyone who sees the client |
+
+Columns:
+
+| Column | Type | Not null | Default | Rules (CHECK, UNIQUE, references) | Notes |
+|---|---|---|---|---|---|
+| `id` | INTEGER | yes (rowid) |  | **PK** (rowid alias) |  |
+| `communication_id` | INTEGER | yes |  | → `communications.id` ON DELETE CASCADE; UNIQUE |  |
+| `returned_at` | TEXT | yes |  |  | instant; when the app read the report |
+| `address` | TEXT |  |  |  | Whom it didn’t reach, where the report says. |
+| `reason` | TEXT |  |  |  | In the mail server’s own words. |
+| `created_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant |
+
+Indexes: none beyond the UNIQUE one.
 
 ### 6.8 References and access
 

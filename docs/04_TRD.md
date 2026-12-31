@@ -1109,6 +1109,20 @@ OD-147 changes OD-13 from P11.71: everyday client files are plain files in a pla
 - **Sending.** The email is written whole before it goes, with a Message-ID of the app's own; the bytes the server is given are the bytes kept in *Correspondence* (P11.232). A file is named by its record and has to be the client's the email is for; a sealed one goes from the encrypted store (P11.236). comms knows nothing of files: the files domain hands its side over at start-up (`src/main/email/files.ts`).
 - **The log** has how many were read, filed, held and left, and the mailbox's number; never an address, a name, a subject or a file's name (P11.230).
 
+### 9.23 Group reminders: one message, an email for each client (target, block 11E)
+
+- **Nothing goes by itself.** Only a manager or a partner starts one, by `groupMessages.start`, and only a person goes on with one that stopped (P11.266).
+- **What was looked at is what goes.** The preview gives a key, a hash of every address and every word of every email. Starting works all of it out again and is refused when the key is another. Every email is then written down filled in, before the first goes, so a record changed meanwhile changes none of them.
+- **Asked again before each:** that email can be sent from the app, that whoever sends it is still a manager or a partner and active, and that the client is still one and still takes group reminders.
+- **One at a time, by the way a single email goes** (`src/main/email/service.ts`), in the name of whoever started it or went on with it last: it is in the client's conversation, in the audit log and, where copies are kept, in their folder. Nobody's address is ever in another's email.
+- **Only while somebody is signed in.** The practice's data closes after the last sign-out (07 §53), which stops the sending between two emails. When it starts again, whatever was being sent then is paused, as soon as the data can be written (P11.268).
+- **The pace** is counted from one email to the next, by a clock that can't be set back, and holds across pausing and going on (P11.268).
+- **Never twice.** The same message to the same group can't be started again while one is under way. An email is marked as on its way before it is sent. One found so at start-up may have gone: it is said to be *unsure* and is never sent again. Trying again takes only those a mail server refused or that never reached one (P11.266).
+- **The words are kept only while they may still be sent**, and are then in the client's conversation alone.
+- **A mail server's report** is taken for one only in the form of RFC 3464, about an email whose Message-ID the app gave, and only when it says the server has given up. It marks that email and nothing else; it changes no address and stops no later email (P11.273). Anyone can write such a report, so it is said as what a mail server said.
+- **The audit log and the app's log** have the group reminder's name, how many it goes to and how many were left out, and the filter; never whom, an address or a reason a server gave (P11.267).
+- **With the switch off** every channel answers `unavailable` and the job isn't registered.
+
 ---
 
 ## 10. Third-party integrations and network egress
