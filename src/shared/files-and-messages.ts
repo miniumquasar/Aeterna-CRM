@@ -9,9 +9,9 @@
  * switch as a parameter rather than reading this file, so a test covers both
  * settings; only the calls that start guarded work read the constant.
  *
- * Block 11B's switch, `clientFolders`, stays off until P11.71, and block
- * 11C's, `enquiries`, until that block's last task. The handlers of both read
- * them through src/main/files/switch.ts, and the page is told which switches
+ * Block 11B's switch, `clientFolders`, stays off until P11.71; block 11C's,
+ * `enquiries`, and block 11D's, `mailboxes`, until that block's last task. The
+ * handlers read them through src/main/files/switch.ts, and the page is told which switches
  * are on through the bridge (below). Each later block adds its own switch here.
  */
 export interface FilesAndMessagesSwitches {
@@ -34,11 +34,22 @@ export interface FilesAndMessagesSwitches {
    * and the rest of it works.
    */
   readonly enquiries: boolean
+  /**
+   * Email in and out (block 11D, 08 §7; OD-150): the practice's mailboxes,
+   * read once an hour while the app is open, what came and what was sent put
+   * on the record of the client or the enquiry it is with, and emails sent
+   * with files and answered from the app. It needs `enquiries`: what the app
+   * can't place waits on the review list. With that switch off this one
+   * changes nothing. Off until its switch-on task, after its own Installer
+   * pass.
+   */
+  readonly mailboxes: boolean
 }
 
 export const FILES_AND_MESSAGES: FilesAndMessagesSwitches = Object.freeze({
   clientFolders: false,
-  enquiries: false
+  enquiries: false,
+  mailboxes: false
 })
 
 /**
@@ -53,14 +64,18 @@ export const CLIENT_FOLDERS_OVERRIDE = 'AETERNA_CLIENT_FOLDERS'
 /** The same, for enquiries and the review list: AETERNA_ENQUIRIES=1. */
 export const ENQUIRIES_OVERRIDE = 'AETERNA_ENQUIRIES'
 
+/** The same, for the mailboxes: AETERNA_MAILBOXES=1, with AETERNA_ENQUIRIES=1. */
+export const MAILBOXES_OVERRIDE = 'AETERNA_MAILBOXES'
+
 /** Which variable turns which switch on, for a copy run from source. */
 export const SWITCH_OVERRIDES: Readonly<Record<keyof FilesAndMessagesSwitches, string>> = Object.freeze({
   clientFolders: CLIENT_FOLDERS_OVERRIDE,
-  enquiries: ENQUIRIES_OVERRIDE
+  enquiries: ENQUIRIES_OVERRIDE,
+  mailboxes: MAILBOXES_OVERRIDE
 })
 
 /** Every switch's name, in the order they are told. */
-export const SWITCH_NAMES = ['clientFolders', 'enquiries'] as const satisfies ReadonlyArray<keyof FilesAndMessagesSwitches>
+export const SWITCH_NAMES = ['clientFolders', 'enquiries', 'mailboxes'] as const satisfies ReadonlyArray<keyof FilesAndMessagesSwitches>
 
 /**
  * How the main process tells the page's process which switches are on: one
@@ -77,6 +92,9 @@ export const SWITCH_NAMES = ['clientFolders', 'enquiries'] as const satisfies Re
  */
 export const SWITCHES_ARGUMENT = '--aeterna-switches='
 
+/** Whether the app reads mailboxes: its switch is on, and so is the review list's, where what it can't place waits. */
+export const readsMailboxes = (switches: Pick<FilesAndMessagesSwitches, 'enquiries' | 'mailboxes'>): boolean => switches.enquiries && switches.mailboxes
+
 /** The argument that tells these switches. */
 export function switchesArgument(switches: FilesAndMessagesSwitches): string {
   return SWITCHES_ARGUMENT + SWITCH_NAMES.filter((name) => switches[name]).join(',')
@@ -90,5 +108,5 @@ export function switchesArgument(switches: FilesAndMessagesSwitches): string {
 export function switchesFromArguments(args: readonly string[]): FilesAndMessagesSwitches {
   const told = [...args].reverse().find((arg) => typeof arg === 'string' && arg.startsWith(SWITCHES_ARGUMENT))
   const on = new Set(told ? told.slice(SWITCHES_ARGUMENT.length).split(',').map((name) => name.trim()) : [])
-  return Object.freeze({ clientFolders: on.has('clientFolders'), enquiries: on.has('enquiries') })
+  return Object.freeze({ clientFolders: on.has('clientFolders'), enquiries: on.has('enquiries'), mailboxes: on.has('mailboxes') })
 }
