@@ -18,6 +18,7 @@ import { insightsChannels, type InsightsContract } from '../contracts/insights'
 import { intakeChannels, type IntakeContract } from '../contracts/intake'
 import { integrationsChannels, type IntegrationsContract } from '../contracts/integrations'
 import { licenceChannels, type LicenceContract } from '../contracts/licence'
+import { mailboxesChannels, type MailboxesContract } from '../contracts/mailboxes'
 import { messagesChannels, type MessagesContract } from '../contracts/messages'
 import { referencesChannels, type ReferencesContract } from '../contracts/references'
 import { systemChannels, type SystemContract } from '../contracts/system'
@@ -41,7 +42,8 @@ export interface ApiContract
     IntegrationsContract,
     FilesContract,
     IntakeContract,
-    MessagesContract {}
+    MessagesContract,
+    MailboxesContract {}
 
 /** Every channel name, e.g. 'clients.list'. */
 export type Channel = keyof ApiContract & string
@@ -69,7 +71,8 @@ export const CHANNEL_TABLES = {
   integrations: integrationsChannels,
   files: filesChannels,
   intake: intakeChannels,
-  messages: messagesChannels
+  messages: messagesChannels,
+  mailboxes: mailboxesChannels
 } as const
 
 export type ContractDomain = keyof typeof CHANNEL_TABLES
@@ -92,7 +95,8 @@ const composed = {
   ...integrationsChannels,
   ...filesChannels,
   ...intakeChannels,
-  ...messagesChannels
+  ...messagesChannels,
+  ...mailboxesChannels
 } satisfies ChannelTable<ApiContract>
 
 /** The runtime table: every channel's flags. The bridge and the registry refuse anything not in it. */
