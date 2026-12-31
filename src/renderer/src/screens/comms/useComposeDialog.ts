@@ -13,7 +13,8 @@
  *    email goes (`email.status`), the templates (`templates.list`), the
  *    client's merge values (`templates.merge`) and, when the dialog was
  *    opened with a template, that template filled in (`templates.merge`
- *    with its key);
+ *    with its key, and what only the opener knows, such as what onboarding
+ *    waits for);
  *  - useComposeForm() holds the form once they are read: the way it is
  *    sent, who it goes to, the template, the subject and message, the
  *    follow-up, the dialog's own checks and the fields a refusal sends the
@@ -29,7 +30,7 @@
  *   <ComposeDialogView {...useComposeForm(opening.start, mode, onClose)} />
  */
 import { useRef, useState, type RefObject } from 'react'
-import type { ClientTimeline, Communication, EmailStatus, EmailTemplate, TemplateSuggestion } from '@shared/contracts/comms'
+import type { ClientTimeline, Communication, EmailStatus, EmailTemplate, MergeInput, TemplateSuggestion } from '@shared/contracts/comms'
 import { unfilled } from '@shared/domain/comms'
 import { addDays, type CivilDate } from '@shared/domain/dates'
 import type { SelectOption } from '@renderer/components/ui'
@@ -55,6 +56,8 @@ export interface ComposeStart {
   values: Record<string, string>
   /** The template the dialog was opened with, filled in from the client's record; null when none. */
   template: { key: string; subject: string; body: string } | null
+  /** What a template is filled with that no record holds; nothing for most. */
+  given: MergeInput['values']
   /** The email it answers; null for one that starts afresh. */
   answers: Communication | null
 }
@@ -65,12 +68,13 @@ export type ComposeOpening =
   | { state: 'error'; error: ApiCallError; retry: () => void }
   | { state: 'ready'; start: ComposeStart }
 
-export function useComposeDialog(clientId: number, templateKey?: string | null): ComposeOpening {
+export function useComposeDialog(clientId: number, templateKey?: string | null, given?: MergeInput['values']): ComposeOpening {
+  const more = given ? { values: given } : {}
   const timeline = useApiQuery('comms.timeline', { clientId }, { staleTime: 30_000 })
   const status = useEmailStatus()
   const templates = useApiQuery('templates.list', undefined, { staleTime: 60_000 })
-  const values = useApiQuery('templates.merge', { clientId }, { staleTime: 30_000 })
-  const start = useApiQuery('templates.merge', { clientId, templateKey: templateKey ?? null }, { enabled: !!templateKey, staleTime: 30_000 })
+  const values = useApiQuery('templates.merge', { clientId, ...more }, { staleTime: 30_000 })
+  const start = useApiQuery('templates.merge', { clientId, templateKey: templateKey ?? null, ...more }, { enabled: !!templateKey, staleTime: 30_000 })
   const problem = timeline.error ?? status.error ?? templates.error ?? values.error ?? (templateKey ? start.error : null)
   if (problem) return { state: 'error', error: problem, retry: () => void Promise.all([timeline.refetch(), status.refetch(), templates.refetch(), values.refetch()]) }
   if (!timeline.data || !status.data || !templates.data || !values.data || (templateKey && !start.data)) return { state: 'loading' }
@@ -82,6 +86,7 @@ export function useComposeDialog(clientId: number, templateKey?: string | null):
       templates: templates.data,
       values: values.data.values,
       template: templateKey && start.data ? { key: templateKey, subject: start.data.subject, body: start.data.body } : null,
+      given,
       answers: null
     }
   }
@@ -174,7 +179,7 @@ const WROTE = /^On .* wrote:$/m
 
 const REFUSED_FIELDS = ['to', 'cc', 'subject', 'body', 'phone', 'message', 'followUpOn']
 
-export function useComposeForm({ timeline, status, templates, values, template, answers }: ComposeStart, startMode: ComposeMode, onClose: () => void): ComposeFormState {
+export function useComposeForm({ timeline, status, templates, values, template, given, answers }: ComposeStart, startMode: ComposeMode, onClose: () => void, onSent?: () => void): ComposeFormState {
   const today = useToday()
   const confirm = useConfirm()
   const client = timeline.client
@@ -230,7 +235,7 @@ export function useComposeForm({ timeline, status, templates, values, template, 
       return
     }
     setReason(null)
-    const r = await invoke('templates.merge', { clientId: client.id, templateKey: key })
+    const r = await invoke('templates.merge', { clientId: client.id, templateKey: key, ...(given ? { values: given } : {}) })
     if (!r.ok) {
       toast.error('The template couldn’t be filled in', { description: r.error.message })
       return
@@ -295,6 +300,7 @@ export function useComposeForm({ timeline, status, templates, values, template, 
               toast.success('Opened in your mail app', { description: r.filesShown ? `Drag the files into the email from the window they are shown in. ${next}` : next, ...(r.filesShown ? { durationMs: 12_000 } : {}) })
             } else if (r.copyNotKept) toast.warning('Email sent, but its copy isn’t in the client’s folder', { description: `${r.copyNotKept} What it says is in the conversation.` })
             else toast.success('Email sent', { description: `To ${r.communication.recipients ?? resolvedTo}.` })
+            if (r.outcome !== 'failed') onSent?.()
             onClose()
           },
           onError: fail
@@ -311,6 +317,7 @@ export function useComposeForm({ timeline, status, templates, values, template, 
       {
         onSuccess: (r) => {
           toast.success('WhatsApp opened with the message filled in', { description: `To +${r.number}. Send it from there; it is recorded in the conversation.` })
+          onSent?.()
           onClose()
         },
         onError: fail
