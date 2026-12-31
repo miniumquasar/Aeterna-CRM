@@ -411,6 +411,12 @@ const ACCESS = {
   'fileTags.remove': 'no client data', // a manager or a partner takes a tag out of that list; the answer is how many files carried it, over every client
   // intake (block 11C): two numbers of days, the same for every enquiry and message
   'intake.settings': 'no client data', // for a manager or a partner
+  'mailboxes.list': 'no client data', // the practice's own mailboxes, for managers and partners
+  'mailboxes.status': 'no client data',
+  'mailboxes.try': 'no client data',
+  'mailboxes.save': 'no client data',
+  'mailboxes.remove': 'no client data',
+  'mailboxes.check': 'no client data', // it answers with counts
   'intake.saveSettings': 'no client data', // a partner; what a shorter period would bring due is answered as counts, over the practice
 } as const satisfies Partial<Record<Channel, ChannelAccess>>
 
