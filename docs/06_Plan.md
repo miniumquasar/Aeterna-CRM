@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** the integration branch `claude/aeterna-crm-build` at `0b51792`; the app's code is as at `debd1dc` · **Last recorded pass:** 405, on `0b51792` (the full check of `feat/group-screens`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `feat/group-on`, from the integration branch at `2fee6e4`; the app's code is as at `2c44bff` · **Last recorded pass:** 405, on `0b51792` (the full check of `feat/group-screens`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
@@ -45,8 +45,8 @@
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 139 of 139 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 331 of 339 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A, 9B and 9D now (OD-113), 9G, the Mac app, now (OD-132), the later blocks when the owner says yes; *(13 Dec 2026, OD-144)* 9G's P9.61 to P9.68c were built and ticked on `chore/merge-9g`, which never merges here; 9G's Close, P9.69 and every later Mac task are done in Aeterna-CRM-MAC. *(pass 365, F1)* Was: "9G and every later Mac task are built in Aeterna-CRM-MAC" | 73 of 101 done |
-| 11 | Client files, messages and onboarding (the owner's approval of 25 Dec 2026, OD-146; `08_Client_Files_Messages_Onboarding.md`): block 11A, clear the way; then client folders and tags (11B, filed 25 Dec 2026 by P11.6), enquiries and the review list (11C), email in and out (11D), group reminders by email (11E), the WhatsApp link after its trial (11F), onboarding (11G), proposals and letters (11H) and Microsoft 365 mailboxes (11I), each block filed by its own design task | 412 of 424 done |
-| **All** | | **2008 of 2059 done** |
+| 11 | Client files, messages and onboarding (the owner's approval of 25 Dec 2026, OD-146; `08_Client_Files_Messages_Onboarding.md`): block 11A, clear the way; then client folders and tags (11B, filed 25 Dec 2026 by P11.6), enquiries and the review list (11C), email in and out (11D), group reminders by email (11E), the WhatsApp link after its trial (11F), onboarding (11G), proposals and letters (11H) and Microsoft 365 mailboxes (11I), each block filed by its own design task | 417 of 424 done |
+| **All** | | **2013 of 2059 done** |
 | Build order | The owner's actions A1–A26 and the stage steps S2.1–S7.3 and S11.1 (*Build order*). *(25 Dec 2026, OD-146)* Was: "A1–A20", 16 of 44. *(25 Dec 2026, P11.6)* Was: "A1–A25 and the stage steps S2.1–S7.3", 16 of 49. *(28 Dec 2026, A25)* Was: 16 of 51 | 17 of 51 done |
 
 ---
@@ -277,7 +277,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 521 (516 done) | Stage 5 done | S6.5 |
 | **7. Income Tax live** | HMRC's approval after SDST's answer, the production scope, a release and a reconnect; shadow mode and the pilot | 2 | SDST confirms (A4 a) | S7.3 |
 | **8. Later** | 07's C12: Income Tax filing, the Assist APIs, the Self Assessment account, each after its own design pass (parked list) | — | HMRC availability; owner decisions | — |
-| **11. Phase 11: client files, messages and onboarding** | The owner's approval of 25 Dec 2026 (OD-146; `08_Client_Files_Messages_Onboarding.md`). Block 11A clears the way: the decisions, the unzipper override (OD-134 as changed), what else the audits report, the plan tools, the Close of `fix/key-and-temp-store` and block 11B's design. Then blocks 11B to 11I in 08 §11's order, each filed by its own design task and switched on by its own task. *(25 Dec 2026, P11.6)* Block 11B, client folders and tags, is filed: P11.7 to P11.72, on twelve branches | 424 (412 done) | Now (the owner's approval of 25 Dec 2026, OD-146) | Each block's switch-on task and its Installer pass (A21 to A26). For block 11B: P11.71, after A21 and A26 |
+| **11. Phase 11: client files, messages and onboarding** | The owner's approval of 25 Dec 2026 (OD-146; `08_Client_Files_Messages_Onboarding.md`). Block 11A clears the way: the decisions, the unzipper override (OD-134 as changed), what else the audits report, the plan tools, the Close of `fix/key-and-temp-store` and block 11B's design. Then blocks 11B to 11I in 08 §11's order, each filed by its own design task and switched on by its own task. *(25 Dec 2026, P11.6)* Block 11B, client folders and tags, is filed: P11.7 to P11.72, on twelve branches | 424 (417 done) | Now (the owner's approval of 25 Dec 2026, OD-146) | Each block's switch-on task and its Installer pass (A21 to A26). For block 11B: P11.71, after A21 and A26 |
 
 ### The order in full
 
@@ -22390,7 +22390,7 @@ What every task of the block keeps to:
   - Commit: `feat(settings): put the pace of group reminders under Email`
   - Note: `debd1dc`. `src/renderer/src/screens/settings/EmailSection.tsx`, `tests/renderer/messages/group-reminders.test.tsx`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.290 Drive a group reminder from the message to an email that came back
+- [x] P11.290 Drive a group reminder from the message to an email that came back — 2c44bff
   - Why: `CLAUDE.md` (*Verification gates, exactly*).
   - Files: `e2e/flows/group-reminders.mjs` (new), `e2e/smoke.mjs`
   - Depends on: P11.289
@@ -22398,8 +22398,9 @@ What every task of the block keeps to:
   - Verify: `npx electron-vite build`; `npm run smoke -- --flows`
   - Branch: `feat/group-on`
   - Commit: `test(messages): drive a group reminder in the built app`
+  - Note: `2c44bff`. `e2e/flows/group-reminders.mjs`, `e2e/smoke.mjs`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.291 Write group reminders into the guides
+- [x] P11.291 Write group reminders into the guides — 93cc0c5
   - Why: `01_PRD.md` §4.20.
   - Files: `docs/USER-GUIDE.md`, `docs/ADMIN-GUIDE.md`, `docs/legal/PRIVACY-NOTICE.md` — documentation only
   - Depends on: P11.290
@@ -22407,8 +22408,9 @@ What every task of the block keeps to:
   - Verify: `node scripts/secret-scan.mjs --all`
   - Branch: `feat/group-on`
   - Commit: `docs(messages): write group reminders into the guides`
+  - Note: `93cc0c5`. `docs/USER-GUIDE.md` §8e, `docs/ADMIN-GUIDE.md` §6b, `docs/legal/PRIVACY-NOTICE.md`. Checks: `tests/docs`, `tests/repo`, the secret scan.
 
-- [ ] P11.292 List the block’s checks for a real mail service, a real Windows PC and a real Mac
+- [x] P11.292 List the block’s checks for a real mail service, a real Windows PC and a real Mac — f5a2b01
   - Why: 08 §12.4.
   - Files: `docs/RELEASING.md` — documentation only
   - Depends on: P11.291
@@ -22416,8 +22418,9 @@ What every task of the block keeps to:
   - Verify: `node scripts/secret-scan.mjs --all`
   - Branch: `feat/group-on`
   - Commit: `docs(messages): list the block's checks for real mail and real PCs`
+  - Note: `f5a2b01`. `docs/RELEASING.md` §3f. Checks: `tests/docs`, `tests/repo`, the secret scan.
 
-- [ ] P11.293 Bring the specifications in line with group reminders as built
+- [x] P11.293 Bring the specifications in line with group reminders as built — 5647b96
   - Why: `CLAUDE.md`; 08 §12.1.
   - Files: `docs/01_PRD.md`, `docs/02_AppFlow.md`, `docs/03_UI_Spec.md`, `docs/04_TRD.md`, `docs/05_Schema.md`, `docs/DOMAINS.md`, `docs/08_Client_Files_Messages_Onboarding.md` — documentation only
   - Depends on: P11.292
@@ -22425,8 +22428,9 @@ What every task of the block keeps to:
   - Verify: `npm test -- tests/docs`
   - Branch: `feat/group-on`
   - Commit: `docs(messages): bring the specifications in line with group reminders`
+  - Note: `5647b96`. `01_PRD.md` §4.20 and its table of who may do what, `02_AppFlow.md` §11.5 and §13.15, `03_UI_Spec.md` §7.9, `04_TRD.md` §6.3 and §9.23, `DOMAINS.md`, 08 §7.5. Checks: `tests/docs`, `tests/repo`.
 
-- [ ] P11.294 Review group reminders before they are switched on
+- [x] P11.294 Review group reminders before they are switched on — a13a80f
   - Why: As P11.70 for stage 1.
   - Files: `docs/PASSES.md`, `docs/06_Plan.md` — documentation only
   - Depends on: P11.293
@@ -22434,6 +22438,7 @@ What every task of the block keeps to:
   - Verify: `git diff --stat <last-pass-commit> HEAD -- . ':!docs/PASSES.md'` before recording
   - Branch: `feat/group-on`
   - Commit: `docs(passes): record the review of group reminders`
+  - Note: `a13a80f`. Pass 406. Six findings, each put right before the switch: P11.265, P11.266, P11.268, P11.280, and the wording of P11.279 to P11.282 and P11.291.
 
 - [ ] P11.295 Design block 11G, client onboarding, and file its rows
   - Why: OD-155; 08 §9, §11: each block is filed by its own design task. Block 11F, WhatsApp, is designed once its trial has passed (A23), and nothing of block 11G waits for it.

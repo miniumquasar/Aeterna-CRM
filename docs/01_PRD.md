@@ -189,9 +189,9 @@ Password re-entry (`auth.reauth`, valid `REAUTH_MINUTES = 5`, `src/shared/contra
 | Read a client's emails with their files; answer one; send files | Own | All | All | `comms.timeline`, `files.open`, `email.send` |
 | Set how much files may come to with one email | — | Yes | Yes | `email.saveSettings` |
 
-**Group reminders (Target, block 11E; proposed by P11.256, OD-152, OD-153).** Each row names the channel that will enforce it.
+**Group reminders (block 11E, OD-152, OD-153; current behind `groupReminders`).** Each row names the channel that enforces it.
 
-| Capability | Staff | Manager | Partner | Enforced at (target) |
+| Capability | Staff | Manager | Partner | Enforced at |
 |---|---|---|---|---|
 | See, start, pause, go on with, try again and stop a group reminder; set the pace | — | Yes | Yes | `groupMessages.preview`, `.start`, `.list`, `.get`, `.pause`, `.resume`, `.tryAgain`, `.stop`, `.savePace` |
 | Say whether a client takes them | Own | All | All | `groupMessages.takes`, `.setTakes` |
@@ -651,9 +651,9 @@ Acceptance criteria (each current behind the switch):
 - **Without client folders** the files go in the encrypted store and no copy of the email is kept: its words are in the conversation.
 - **What stays out.** No tracking, no signature or HTML editor, no rules, no folders other than those two, and no Microsoft 365 mailbox before block 11I, since Microsoft no longer takes a password.
 
-### 4.20 messages — group reminders by email (Target, block 11E)
+### 4.20 messages — group reminders by email (block 11E; current behind its switch)
 
-Filed by P11.256 on 31 Dec 2026 from the owner's decisions OD-152 and OD-153 (`08_Client_Files_Messages_Onboarding.md` §7.5). **Target** throughout: it stays behind the `groupReminders` switch until P11.296.
+Filed by P11.256 on 31 Dec 2026 from the owner's decisions OD-152 and OD-153 (`08_Client_Files_Messages_Onboarding.md` §7.5). **Current** throughout since P11.290 (each story and criterion read against the code by P11.293), but only with the `groupReminders` switch on, which P11.296 turns on.
 
 | ID | Story |
 |---|---|
@@ -665,7 +665,7 @@ Filed by P11.256 on 31 Dec 2026 from the owner's decisions OD-152 and OD-153 (`0
 | US-GRP-06 | As anyone, I want to know when an email I sent came back, and why. |
 | US-GRP-07 | As anyone, I want to say that my client takes no group reminders. |
 
-Acceptance criteria (each **Target**):
+Acceptance criteria (each current behind the switch):
 - **Nothing goes by itself.** A person starts each one, and a person goes on with one that stopped (P11.266).
 - **An email of their own.** Nobody sees who else got it. It is filled in from the client's record, goes to their address or the first contact's who has one, and is in their conversation like any other (P11.265).
 - **Left out, with why:** ticked off by hand, takes none, no address, a blank their record can't fill in, no longer a client. An email that says "{vat_number}" is never sent.
