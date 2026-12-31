@@ -81,6 +81,22 @@ If the practice already keeps client folders, you can choose that folder: the ap
 
 **If the folders are lost** (a failed drive, a deleted folder): choose **Connect this PC…** and pick an empty folder. A partner is asked whether to start the client folders again there. Then put them back from the newest backup that holds them, and connect every other PC to the new folder.
 
+## 3c. Enquiries and held messages — Settings → Enquiries and messages (managers see it; partners change it)
+
+*Being finished behind a switch and not yet offered in the released app; this section describes it as it will work.*
+
+People who are not clients yet are personal data the practice has no lasting reason to keep, so the app erases them by itself. Everyday use is in [USER-GUIDE.md](USER-GUIDE.md) §8b and §8c.
+
+**How long things are kept.** A lost enquiry is erased 90 days after it is marked lost (30 to 365), and a message on the review list is deleted 90 days after it was added (7 to 365). A partner changes either. Before a shorter period is saved, the app says how many it would erase and asks.
+
+**What erasing takes.** The enquiry's details, its timeline, the messages attached to it, the files kept encrypted with it, and its folder with everything in it. It happens on the PC that has the practice's data open, a few minutes after it starts and then once a day. If the client folders can't be reached, or a file in the folder is open, the enquiry is kept until they can be and it isn't. A folder somebody has renamed or moved outside the app isn't known as the enquiry's any more, so it stays where it is: delete it yourself. A partner can erase a lost one sooner with **Erase now…** and the password.
+
+**Backups made before still hold it** until they are tidied away. When client folders are put back from an older backup, an erased enquiry's are left out. If you restore a whole backup, what had been erased since is back, and is erased again when its day has passed.
+
+**The audit log** says that an enquiry was added, changed, converted or erased, and who did it, but never the person's name or details: the log can't be erased from.
+
+**Senders.** The same section lists the senders who are blocked, each with how many of their messages weren't kept, and **Unblock**; and those remembered for a client, with **Forget**.
+
 ## 4. The vault — Settings → Vault (partners); a client's References tab and Practice details (partners and managers)
 
 The vault holds clients' government sign-ins and codes (HMRC, Companies House and the rest), sealed with a passphrase the app never stores. A partner sets it up once in Settings → Vault, with its one chance to print the passphrase sheet; seal that sheet apart from the recovery sheet. Only a partner changes the passphrase, prints its sheet, switches storing government sign-ins on or off, and records permission for several clients at once. Partners and managers open the vault with the passphrase, store, reveal and remove logins, and record or withdraw a client's permission, on the client's References tab (the practice's own logins on Practice details); staff don't see stored logins. The vault locks itself after 15 minutes without use, and whenever the person using it signs out or is signed out, so the next person to sign in always finds it locked. Changing the passphrase reseals every entry at once. A lost passphrase means the stored sign-ins are gone — the clients' own services issue new ones; nothing else in the practice is affected.
