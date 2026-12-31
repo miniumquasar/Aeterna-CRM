@@ -7,7 +7,7 @@
  * Owned by the messages domain.
  */
 import type { ReactNode } from 'react'
-import { ChevronLeft, ChevronRight, MailQuestion, Paperclip, Plus } from 'lucide-react'
+import { ChevronLeft, ChevronRight, MailQuestion, Paperclip, Plus, RefreshCw } from 'lucide-react'
 import { daysBetween, type CivilDate } from '@shared/domain/dates'
 import { MESSAGE_CHANNELS, MESSAGE_CHANNEL_LABELS, type MessageChannel } from '@shared/domain/messages'
 import type { HeldMessage } from '@shared/contracts/messages'
@@ -18,6 +18,7 @@ import { formatCount, formatRelative, plural } from '@renderer/lib/format'
 import { ChannelIcon } from '@renderer/screens/comms/kit'
 import { QuietEmpty } from '@renderer/screens/clients/kit/ui'
 import { deletedWords } from './messagesKit'
+import type { MailNow } from './useCheckMail'
 import type { ReviewTabState } from './useReviewTab'
 
 export interface ReviewTabViewProps extends ReviewTabState {
@@ -27,6 +28,7 @@ export interface ReviewTabViewProps extends ReviewTabState {
   dialog?: ReactNode
 }
 
+const NOTHING = 'A message from someone the practice doesn’t know yet waits here, encrypted, until you make an enquiry of it, attach it to a client, block its sender or dismiss it.'
 /** A row says when its message goes only once that is this near (days); the open message always says it. */
 const SOON = 14
 
@@ -47,8 +49,13 @@ export function ReviewTabView({ message, dialog, ...s }: ReviewTabViewProps): JS
     <EmptyState
       icon={MailQuestion}
       title="Nothing to review"
-      body="A message from someone the practice doesn’t know yet waits here, encrypted, until you make an enquiry of it, attach it to a client, block its sender or dismiss it. Nothing reaches the practice’s records by itself."
-      action={addButton}
+      body={`${NOTHING} ${s.mail?.status?.mailboxes ? 'What comes from a client’s own address goes on their record by itself.' : 'Nothing reaches the practice’s records by itself.'}`}
+      action={
+        <div className="flex flex-col items-center gap-3">
+          {addButton}
+          {s.mail && <MailLine {...s.mail} />}
+        </div>
+      }
     />
   ) : (
     <div className="grid grid-cols-1 items-start gap-[var(--gap-section)] xl:grid-cols-[23rem_minmax(0,1fr)]">
@@ -77,6 +84,7 @@ export function ReviewTabView({ message, dialog, ...s }: ReviewTabViewProps): JS
           </nav>
         )}
         <div className="flex">{addButton}</div>
+        {s.mail && <MailLine {...s.mail} />}
       </GlassPanel>
       <section className="min-w-0" aria-label="Message">
         {s.openId === null ? <EmptyState icon={MailQuestion} title="Choose a message to read it" body="Then make an enquiry of it, attach it to a client or an enquiry, block its sender, or dismiss it." /> : message}
@@ -89,6 +97,23 @@ export function ReviewTabView({ message, dialog, ...s }: ReviewTabViewProps): JS
       {list}
       {dialog}
     </>
+  )
+}
+
+/** When the mailboxes were last checked, what stands in the way, and Check now. */
+function MailLine({ status, checking, checkNow }: MailNow): JSX.Element | null {
+  if (!status || status.mailboxes === 0) return null
+  const problem = status.stopped ?? (status.problems.length > 0 ? `${status.problems.map((p) => p.mailbox).join(' and ')} couldn’t be read to the end. Settings → Mailboxes says why.` : null)
+  return (
+    <div className="flex w-full flex-col gap-1 text-xs text-fg-muted" data-testid="review-mail">
+      <div className="flex items-center justify-between gap-2">
+        <span role="status">{checking ? 'Checking the mailboxes…' : status.lastCheckedAt ? `Mail checked ${formatRelative(status.lastCheckedAt)}` : 'Mail not checked yet'}</span>
+        <WriteButton size="sm" variant="ghost" icon={RefreshCw} loading={checking} disabled={status.stopped !== null} onClick={checkNow}>
+          Check now
+        </WriteButton>
+      </div>
+      {problem && <p className="text-warning">{problem}</p>}
+    </div>
   )
 }
 
@@ -108,7 +133,10 @@ function MessageList({ rows, openId, open, today }: { rows: readonly HeldMessage
             data-testid="review-row"
           >
             <span className="flex items-center justify-between gap-2">
-              <span className="truncate text-sm font-medium text-fg">{row.senderName ?? row.senderAddress}</span>
+              <span className="truncate text-sm font-medium text-fg">
+                {row.sent ? 'To ' : ''}
+                {row.senderName ?? row.senderAddress}
+              </span>
               <span className="shrink-0 whitespace-nowrap text-xs text-fg-muted">{formatRelative(row.sentAt)}</span>
             </span>
             {row.senderName && <span className="truncate text-xs text-fg-muted">{row.senderAddress}</span>}
