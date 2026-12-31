@@ -50,6 +50,7 @@ import type {
 } from '@shared/contracts/files'
 import { FILE_LOCATION_STEPS, type FileScanCause } from '@shared/domain/files'
 import { roleAtLeast, type Actor } from '@shared/domain/roles'
+import { readsMailboxes } from '@shared/files-and-messages'
 import { recordChange } from '../access/audit'
 import { assertClientAccess, requireRole } from '../access/policy'
 import { thisComputer } from '../app/lease'
@@ -58,6 +59,7 @@ import { dataPaths } from '../app/paths'
 import { setClientFoldersSource } from '../backup/client-folders'
 import { backupPlatform } from '../backup/platform'
 import type { Db } from '../db/connection'
+import { setEmailFiles } from '../email/files'
 import { addEnquiryFiles, addFiles, addSealedFiles, MOST_FILES_ADDED, TOO_MANY_FILES, type AddDeps } from '../files/add'
 import { filesNamed, forgetFile, moveFiles, updateFile, type ChangeDeps } from '../files/change'
 import { pastedPictureName, readClipboardForFiling, withPastedPicture } from '../files/clipboard'
@@ -65,6 +67,7 @@ import type { FileScansRow } from '../db/schema.generated'
 import { folderOfEnquiry, listEnquiryFiles, openEnquiryFile, openEnquiryFolder, showEnquiryFile } from '../files/enquiry-files'
 import { countClientFiles, countFilesAddedBy, ensureFolderRow, forgetFoldersMade, remakeFolder } from '../files/folders'
 import { clientFoldersForBackup } from '../files/for-backups'
+import { emailFilesOf } from '../files/for-email'
 import { listClientFiles } from '../files/listing'
 import { openClientFolder, openFile, showFile, type OpenDeps } from '../files/open'
 import { checkLocation, locationState, markerFile, newLocationId, practiceLocation, recordPracticeLocation, writeMarker, writePcPath } from '../files/location'
@@ -350,6 +353,8 @@ export function registerFilesHandlers(): void {
   }
   // While they are switched on, every backup holds the client folders' files too, and asks where they are as it is made (08 §5.6).
   setClientFoldersSource(filesSwitches().clientFolders ? (db) => clientFoldersForBackup(db, { pcFolder: placePaths()?.pcFolder }) : null)
+  // With the mailboxes switched on too, emails go with a client's files, and what was sent is kept in its folder (08 §7.4).
+  setEmailFiles(filesSwitches().clientFolders && readsMailboxes(filesSwitches()) ? emailFilesOf((db) => ({ ...openDeps(db), placeOrNone: () => (practiceLocation(db) ? readyPlace(db) : Promise.resolve(null)) })) : null)
 
   // ── The client-folders place ──────────────────────────────────────────────
   handle('fileLocation.get', async (_req, ctx): Promise<FileLocation> => {

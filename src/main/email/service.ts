@@ -22,22 +22,25 @@
  */
 import type { Actor } from '@shared/domain/roles'
 import { ROLE_LABELS, roleAtLeast } from '@shared/domain/roles'
-import type { EmailMethod, EmailSendResult, EmailSettings, EmailStatus, EmailTestResult, SendEmailInput, SentVia } from '@shared/contracts/comms'
-import { EMAIL_METHODS, EMAIL_METHOD_LABELS } from '@shared/domain/comms'
+import type { EmailFilesStatus, EmailMethod, EmailSendResult, EmailSettings, EmailStatus, EmailTestResult, SendEmailInput, SentVia } from '@shared/contracts/comms'
+import { EMAIL_FILES_MB, EMAIL_METHODS, EMAIL_METHOD_LABELS, MOST_EMAIL_FILES } from '@shared/domain/comms'
+import { todayInLondon } from '@shared/domain/dates'
 import { recordChange } from '../access/audit'
 import { requireRole } from '../access/policy'
 import { firmName } from '../auth/firm'
 import type { Db } from '../db/connection'
 import { deleteSetting, getSetting, setSetting } from '../db/settings'
-import { UserFacingError, invalid } from '../ipc/errors'
+import { UserFacingError, conflict, invalid } from '../ipc/errors'
 import { optionalDate, optionalInteger, optionalText, record } from '../ipc/input'
 import { decryptField, encryptField } from '../security/field-crypto'
 import { clientFor } from '../records/comms/common'
-import { getCommunication, recordMessage, settleMessage } from '../records/comms/communications'
+import { getCommunication, recordFilesWith, recordMessage, settleMessage } from '../records/comms/communications'
 import type { CommsPlatform } from '../records/comms/platform'
+import { composeEmail, newMessageId } from './compose'
+import { emailFiles, type AttachedFile, type KeptCopy } from './files'
 import { checkEmail, isEmailAddress, mailtoLink, recipientsOf, type OutgoingEmail } from './message'
 import { MICROSOFT, MicrosoftError, graphSendMail, refreshTokens, signIn, validClientId, validTenant, type MicrosoftEndpoints } from './microsoft'
-import { RESEND_API, SendError, sendByResend, sendBySmtp, type Sender } from './transports'
+import { RESEND_API, SendError, osProxy, sendByResend, sendBySmtp, type Sender } from './transports'
 
 export const EMAIL_GROUP = 'email'
 
@@ -56,7 +59,8 @@ const K = {
   m365Account: 'm365Account',
   m365Refresh: 'm365RefreshToken_enc',
   resendFrom: 'resendFrom',
-  resendKey: 'resendApiKey_enc'
+  resendKey: 'resendApiKey_enc',
+  filesMb: 'filesMb'
 } as const
 
 const HOST = /^(?=.{1,253}$)(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)*[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?$|^\d{1,3}(?:\.\d{1,3}){3}$/
@@ -103,6 +107,9 @@ export function emailMethod(db: Db): EmailMethod {
   return m && (EMAIL_METHODS as readonly string[]).includes(m) ? (m as EmailMethod) : 'mail_app'
 }
 
+/** What an email's files may come to together. */
+const filesMbOf = (db: Db): number => Number(get(db, K.filesMb) ?? EMAIL_FILES_MB.start)
+
 function readSettings(db: Db, canChange: boolean): EmailSettings {
   const port = Number(get(db, K.smtpPort))
   return {
@@ -124,6 +131,7 @@ function readSettings(db: Db, canChange: boolean): EmailSettings {
       connected: !!get(db, K.m365Refresh)
     },
     resend: { from: get(db, K.resendFrom) ?? '', hasKey: !!get(db, K.resendKey) },
+    ...(emailFiles() ? { filesMb: filesMbOf(db) } : {}),
     canChange
   }
 }
@@ -173,7 +181,7 @@ export function emailStatus(db: Db, actor: Actor): EmailStatus {
       : s.method === 'microsoft365'
         ? `${s.microsoft365.account ?? 'Microsoft 365'} via Microsoft 365`
         : `${s.fromName} <${s.method === 'smtp' ? s.smtp.from : s.resend.from}> via ${EMAIL_METHOD_LABELS[s.method]}`
-  return { method: s.method, sendsDirectly: s.method !== 'mail_app', from, ready: !problem, problem, canChange: s.canChange }
+  return { method: s.method, sendsDirectly: s.method !== 'mail_app', from, ready: !problem, problem, canChange: s.canChange, ...(emailFiles() ? { files: { how: HOW_FILES_GO[s.method], mostBytes: filesMbOf(db) * MB } } : {}) }
 }
 
 /** The non-secret settings as one flat row, for the audit log. */
@@ -190,7 +198,8 @@ function flatten(s: EmailSettings): Record<string, unknown> {
     m365_tenant: s.microsoft365.tenant,
     m365_client_id: s.microsoft365.clientId,
     m365_account: s.microsoft365.account,
-    resend_from: s.resend.from
+    resend_from: s.resend.from,
+    files_mb: s.filesMb ?? null
   }
 }
 
@@ -280,6 +289,11 @@ export function saveEmailSettings(db: Db, actor: Actor, input: unknown, now: Dat
         setSecret(db, K.resendKey, key, by)
         secretsChanged.push('resend_api_key')
       }
+    }
+    if (i.filesMb !== undefined) {
+      const mb = optionalInteger(i.filesMb, 'filesMb', 'The most an email’s files come to', { min: EMAIL_FILES_MB.least, max: EMAIL_FILES_MB.most })
+      if (mb === null) throw invalid('Say how many MB an email’s files may come to together.', 'filesMb')
+      set(db, K.filesMb, String(mb), by)
     }
     const after = readSettings(db, true)
     const problem = problemWith(after.method, after)
@@ -377,7 +391,7 @@ async function microsoftToken(db: Db, deps: EmailDeps, force = false): Promise<s
 const sender = (s: EmailSettings): Sender => ({ name: s.fromName, address: s.method === 'resend' ? s.resend.from : s.smtp.from })
 
 /** Sends by the chosen method (not the mail app). Returns the service's message id. */
-async function transmit(db: Db, deps: EmailDeps, method: Exclude<EmailMethod, 'mail_app'>, email: OutgoingEmail): Promise<string | null> {
+async function transmit(db: Db, deps: EmailDeps, method: Exclude<EmailMethod, 'mail_app'>, email: OutgoingEmail, written: Buffer | null = null): Promise<string | null> {
   const s = readSettings(db, true)
   const problem = problemWith(method, s)
   if (problem) throw new SendError(`Email isn’t set up: ${problem}`)
@@ -385,7 +399,7 @@ async function transmit(db: Db, deps: EmailDeps, method: Exclude<EmailMethod, 'm
     if (method === 'smtp') {
       const password = s.smtp.username ? secret(db, K.smtpPassword) : ''
       if (s.smtp.username && !password) throw new SendError('The SMTP password can’t be read. Enter it again in Settings → Email.')
-      return (await sendBySmtp({ host: s.smtp.host, port: s.smtp.port, security: s.smtp.security, username: s.smtp.username, password: password ?? '', testCa: deps.smtpTestCa }, sender(s), s.replyTo, email)).messageId
+      return (await sendBySmtp({ host: s.smtp.host, port: s.smtp.port, security: s.smtp.security, username: s.smtp.username, password: password ?? '', testCa: deps.smtpTestCa }, sender(s), s.replyTo, email, osProxy, written)).messageId
     }
     if (method === 'resend') {
       const key = secret(db, K.resendKey)
@@ -407,6 +421,28 @@ async function transmit(db: Db, deps: EmailDeps, method: Exclude<EmailMethod, 'm
   }
 }
 
+const MB = 1024 * 1024
+/** How files go with an email, by the way of sending (08 §7.4): a link to the mail app can't carry any. */
+const HOW_FILES_GO: Record<EmailMethod, EmailFilesStatus['how']> = { mail_app: 'dragged', smtp: 'attached', microsoft365: 'refused', resend: 'refused' }
+
+/** The files a screen named, each once. */
+function fileIdsIn(value: unknown): number[] {
+  if (value === undefined || value === null) return []
+  if (!Array.isArray(value) || value.some((id) => !Number.isInteger(id) || (id as number) < 1)) throw invalid('Choose the files again.', 'files')
+  const ids = [...new Set(value as number[])]
+  if (ids.length > MOST_EMAIL_FILES) throw invalid(`An email takes at most ${MOST_EMAIL_FILES} files from here.`, 'files')
+  return ids
+}
+
+/** What the email this one answers is known by, where it is one of the client's own and the app knows it. */
+function answeredIn(db: Db, clientId: number, value: unknown): string | null {
+  const id = optionalInteger(value, 'answers', 'The email it answers', { min: 1 })
+  if (id === null) return null
+  const known = db.prepare("SELECT message_id FROM communications WHERE id = ? AND client_id = ? AND channel = 'email'").pluck().get(id, clientId) as string | null | undefined
+  if (known === undefined) throw conflict('The email this one answers is no longer in the client’s conversation.', 'answers')
+  return known === null ? null : known.replace(/^<|>$/g, '')
+}
+
 const VIA: Record<EmailMethod, SentVia> = { mail_app: 'mail_app', smtp: 'smtp', microsoft365: 'microsoft365', resend: 'resend' }
 
 /**
@@ -414,42 +450,69 @@ const VIA: Record<EmailMethod, SentVia> = { mail_app: 'mail_app', smtp: 'smtp', 
  * the client's conversation. A send the service refuses is recorded as not
  * sent, with why, and returned as 'failed' rather than thrown, so the
  * record's id comes back with it.
+ *
+ * Once the files domain has handed its side over (files.ts), an email can
+ * have files of the client's with it and answer one of theirs, and a copy of
+ * what was sent is kept in the client's folder. A copy that can't be kept is
+ * said, and the email stays sent.
  */
 export async function sendEmail(db: Db, actor: Actor, input: unknown, deps: EmailDeps, now: Date): Promise<EmailSendResult> {
   const i = record(input)
   const clientId = optionalInteger(i.clientId, 'clientId', 'The client', { min: 1 })
   if (clientId === null) throw invalid('Choose the client the email is for.', 'clientId')
   const client = clientFor(db, actor, clientId)
-  const email = checkEmail(i)
+  const checked = checkEmail(i)
   const templateKey = optionalText(i.templateKey, 'templateKey', 'The template', { max: 60 })
   const followUpOn = optionalDate(i.followUpOn, 'followUpOn', 'The follow-up date')
+  const asked = fileIdsIn(i.files)
+  const answers = answeredIn(db, clientId, i.answers)
   const method = emailMethod(db)
   const via = VIA[method]
-  const log = (status: 'pending' | 'opened'): number =>
-    recordMessage(db, actor, { clientId: client.client_id, channel: 'email', subject: email.subject, body: email.body, recipients: recipientsOf(email), status, sentVia: via, templateKey, followUpOn }, now)
+  const source = emailFiles()
+  if (asked.length > 0 && (!source || HOW_FILES_GO[method] === 'refused')) throw conflict(`Files can’t be sent by ${EMAIL_METHOD_LABELS[method]} from here. Choose the SMTP server in Settings → Email to send files.`, 'files')
+  const log = (status: 'pending' | 'opened', files: ReadonlyArray<{ id: number; name: string; sizeBytes: number }>): number =>
+    db.transaction(() => {
+      const id = recordMessage(db, actor, { clientId: client.client_id, channel: 'email', subject: checked.subject, body: checked.body, recipients: recipientsOf(checked), status, sentVia: via, templateKey, followUpOn }, now)
+      recordFilesWith(db, id, files.map((f) => ({ fileId: f.id, name: f.name, sizeBytes: f.sizeBytes })), now)
+      return id
+    })()
 
   if (method === 'mail_app') {
-    const { url, tooLong } = mailtoLink(email)
-    if (tooLong) deps.platform.copyToClipboard(email.body)
+    // First, so that one which isn't there is said before anything opens.
+    const shown = source && asked.length > 0 ? await source.show(db, actor, clientId, asked) : []
+    const { url, tooLong } = mailtoLink(checked)
+    if (tooLong) deps.platform.copyToClipboard(checked.body)
     try {
       await deps.platform.openExternal(url)
     } catch {
       throw new UserFacingError('unavailable', 'The mail app couldn’t be opened. Check this computer has a default mail app (in Windows: Settings → Apps → Default apps).')
     }
-    const id = log('opened')
-    return { outcome: 'opened', via, communication: getCommunication(db, actor, id, now), error: null, onClipboard: tooLong }
+    const id = log('opened', shown)
+    const said = shown.length > 0 ? { filesShown: true as const } : {}
+    return { outcome: 'opened', via, communication: getCommunication(db, actor, id, now), error: null, onClipboard: tooLong, ...said }
   }
 
-  const id = log('pending')
+  const s = readSettings(db, true)
+  const files: AttachedFile[] = source && asked.length > 0 ? await source.read(db, actor, clientId, asked, filesMbOf(db) * MB) : []
+  const email: OutgoingEmail = { ...checked, files, ...(answers === null ? {} : { answers }) }
+  const id = log('pending', files.map((f) => ({ id: f.id, name: f.name, sizeBytes: f.content.length })))
+  let written: Buffer | null = null
   try {
-    const messageId = await transmit(db, deps, method, email)
-    settleMessage(db, actor, id, { status: 'sent', messageId }, now)
-    return { outcome: 'sent', via, communication: getCommunication(db, actor, id, now), error: null, onClipboard: false }
+    const from = method === 'microsoft365' ? { name: s.fromName, address: s.microsoft365.account ?? '' } : sender(s)
+    const own = newMessageId(from.address)
+    written = source ? await composeEmail(from, s.replyTo, email, own, now) : null
+    const given = await transmit(db, deps, method, email, written)
+    // By SMTP the email has the id it was written with; the others give it one of their own.
+    settleMessage(db, actor, id, { status: 'sent', messageId: written && method === 'smtp' ? own : given }, now)
   } catch (err) {
     const why = err instanceof Error ? err.message : 'The email couldn’t be sent.'
     settleMessage(db, actor, id, { status: 'failed', error: why }, now)
     return { outcome: 'failed', via, communication: getCommunication(db, actor, id, now), error: why, onClipboard: false }
   }
+  // It has gone, whatever becomes of its copy.
+  const copy: KeptCopy = source && written ? await source.keepCopy(db, actor, clientId, { name: `${todayInLondon(now)} to ${email.to[0]} - ${email.subject.slice(0, 80).trim()}.eml`, content: written }, now) : null
+  if (copy && 'id' in copy) recordFilesWith(db, id, [{ fileId: copy.id, name: copy.name, sizeBytes: copy.sizeBytes, part: 'email' }], now)
+  return { outcome: 'sent', via, communication: getCommunication(db, actor, id, now), error: null, onClipboard: false, ...(copy && 'reason' in copy ? { copyNotKept: copy.reason } : {}) }
 }
 
 /** A test email to `to`, by the chosen method (partners and managers). */

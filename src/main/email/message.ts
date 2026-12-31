@@ -10,6 +10,7 @@
  */
 import { COMMS_LIMITS } from '@shared/domain/comms'
 import { invalid } from '../ipc/errors'
+import type { AttachedFile } from './files'
 
 export const MAX_SUBJECT = COMMS_LIMITS.subject
 export const MAX_BODY = COMMS_LIMITS.body
@@ -25,6 +26,10 @@ export interface OutgoingEmail {
   cc: string[]
   subject: string
   body: string
+  /** The client's files that go with it. */
+  files?: readonly AttachedFile[]
+  /** The Message-ID of the email it answers, without its brackets. */
+  answers?: string
 }
 
 export const isEmailAddress = (s: string): boolean => s.length <= 254 && ADDRESS.test(s) && !s.includes('..') && !s.startsWith('.') && !s.split('@')[0].endsWith('.')

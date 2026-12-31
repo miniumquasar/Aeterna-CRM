@@ -52,7 +52,7 @@
  * Owned by the comms domain.
  */
 import { constants, createReadStream, existsSync, lstatSync, mkdirSync, realpathSync, writeFileSync } from 'node:fs'
-import { copyFile, open, unlink } from 'node:fs/promises'
+import { copyFile, open, readFile, unlink } from 'node:fs/promises'
 import { basename, dirname, extname, isAbsolute, join, relative, resolve } from 'node:path'
 import type { AddDocumentsResult, ClientDocument, ClientDocuments, DocumentCategory, OpenDocumentResult } from '@shared/contracts/comms'
 import { DOCUMENT_CATEGORIES, DOCUMENT_CATEGORY_LABELS, MAX_DOCUMENT_BYTES } from '@shared/domain/comms'
@@ -553,6 +553,22 @@ export async function openDocument(db: Db, actor: Actor, req: unknown, deps: Doc
   const problem = await deps.platform.openPath(readable)
   if (problem) throw new UserFacingError('unavailable', `“${row.file_name}” couldn’t be opened: ${problem}`)
   return { shownInFolder: false }
+}
+
+/** A stored document's content, whole, for the app to send on: it is held to what the store has of it, and never lies plain on the disk. */
+export async function readDocument(db: Db, actor: Actor, id: number, deps: Pick<DocumentDeps, 'documentsRoot'>): Promise<Buffer> {
+  const { row, path } = documentFor(db, actor, id, deps)
+  if (!existsSync(path)) throw notFound(missingWords(row.file_name))
+  if (!(await isEncryptedAtRest(path))) return readFile(path)
+  const keys = atRestKeys(db)
+  if (!keys) throw new UserFacingError('unavailable', KEY_UNREADABLE)
+  const parts: Buffer[] = []
+  try {
+    await decryptFile(keys, 'stored', path, (plain) => void parts.push(Buffer.from(plain)))
+  } catch (err) {
+    throw err instanceof BackupCryptoError ? conflict(`“${row.file_name}” couldn’t be read: the stored file has been changed or damaged outside the app.`) : err
+  }
+  return Buffer.concat(parts)
 }
 
 export async function showDocumentInFolder(db: Db, actor: Actor, req: unknown, deps: DocumentDeps): Promise<void> {

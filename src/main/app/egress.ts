@@ -50,6 +50,8 @@ export interface EgressDestination {
 const CH = 'src/main/integrations/companies-house'
 const MICROSOFT_MODULE = 'src/main/email/microsoft.ts'
 const TRANSPORTS = 'src/main/email/transports.ts'
+// Writes an email with the same library; it opens no connection.
+const COMPOSER = 'src/main/email/compose.ts'
 /** The comms platform: net.fetch for Microsoft 365 and Resend; the mail app, WhatsApp and Microsoft's sign-in page handed to the OS. */
 const COMMS_PLATFORM = 'src/main/records/comms/platform.ts'
 /** The practice's mailboxes, read by IMAP (block 11D). */
@@ -129,7 +131,7 @@ export const EGRESS: readonly EgressDestination[] = [
     schemes: ['smtp'],
     hosts: [],
     ports: null,
-    modules: [TRANSPORTS]
+    modules: [TRANSPORTS, COMPOSER]
   },
   {
     destination: "Firm's IMAP host:port",
