@@ -1,21 +1,24 @@
 /**
  * The Phase 11 switches as the main process reads them
- * (src/main/files/switch.ts): the constants; AETERNA_CLIENT_FOLDERS=1 or
- * AETERNA_ENQUIRIES=1 in a copy run from source; a variable ignored, with a warning, in an installed
+ * (src/main/files/switch.ts): the constants; AETERNA_CLIENT_FOLDERS=1,
+ * AETERNA_ENQUIRIES=1 or AETERNA_MAILBOXES=1 in a copy run from source; a variable ignored, with a warning, in an installed
  * copy; a test's stand-in; and the refusal every channel of the files domain
  * starts with while the switch is off.
  */
 import { afterEach, describe, expect, it } from 'vitest'
-import { ENQUIRIES_OVERRIDE, FILES_AND_MESSAGES } from '@shared/files-and-messages'
+import { ENQUIRIES_OVERRIDE, FILES_AND_MESSAGES, MAILBOXES_OVERRIDE } from '@shared/files-and-messages'
 import {
   CLIENT_FOLDERS_IGNORED_WARNING,
   CLIENT_FOLDERS_OFF,
   CLIENT_FOLDERS_OVERRIDE,
   ENQUIRIES_IGNORED_WARNING,
   ENQUIRIES_OFF,
+  MAILBOXES_IGNORED_WARNING,
+  MAILBOXES_OFF,
   filesSwitches,
   requireClientFolders,
   requireEnquiries,
+  requireMailboxes,
   setFilesSwitches,
   switchesFor
 } from '@main/files/switch'
@@ -135,5 +138,21 @@ describe('the refusal while enquiries are off', () => {
     setFilesSwitches({ enquiries: true })
     expect(() => requireEnquiries()).not.toThrow()
     expect(() => requireClientFolders()).toThrow(CLIENT_FOLDERS_OFF)
+  })
+})
+
+describe('the refusal while no mailbox is read', () => {
+  it('is unavailable, in words of its own, until the review list is on too', () => {
+    setFilesSwitches({ clientFolders: true, enquiries: true })
+    expect(() => requireMailboxes()).toThrow(new UserFacingError('unavailable', MAILBOXES_OFF))
+    setFilesSwitches({ mailboxes: true })
+    expect(() => requireMailboxes()).toThrow(MAILBOXES_OFF)
+    setFilesSwitches({ enquiries: true, mailboxes: true })
+    expect(() => requireMailboxes()).not.toThrow()
+  })
+
+  it('is lifted from source by a variable of its own, which an installed copy ignores', () => {
+    expect(switchesFor({ [MAILBOXES_OVERRIDE]: '1' }, false)).toEqual({ switches: { ...FILES_AND_MESSAGES, mailboxes: true }, warnings: [] })
+    expect(switchesFor({ [MAILBOXES_OVERRIDE]: '1' }, true)).toEqual({ switches: FILES_AND_MESSAGES, warnings: [MAILBOXES_IGNORED_WARNING] })
   })
 })
