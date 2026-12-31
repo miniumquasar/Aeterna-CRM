@@ -52,7 +52,7 @@ const heldRoot = (): string => dataPaths().held
 const chosen = chosenFiles()
 
 /** What attaching a message needs of this PC. The client folders are looked for only when a file is to go into one, and only while they are switched on. */
-const filingDeps = (db: Db): FilingDeps => ({
+export const filingDeps = (db: Db): FilingDeps => ({
   heldRoot: heldRoot(),
   documentsRoot: dataPaths().documents,
   async findPlace() {
