@@ -11,8 +11,9 @@
  * named by the client's code, and no code makes a name that starts with a dot
  * (folderFor(), records/comms/documents.ts).
  *
- *   taking in   a file by its path, which only the main process gives. It is
- *               encrypted under a working name and read back, and gets its
+ *   taking in   a file by its path, which only the main process gives, or one
+ *               the app was given itself, as an email's are. It is encrypted
+ *               under a working name and read back, and gets its
  *               number once its record is written: one that was never recorded
  *               keeps that name, which no backup takes, and is cleared away
  *               (clearStray())
@@ -28,16 +29,17 @@
  * What the disk won't let go stays, named by nothing, and is cleared away the
  * next day. No fault passed on from here says a path.
  */
-import { randomBytes } from 'node:crypto'
+import { createHash, randomBytes } from 'node:crypto'
 import { existsSync, readdirSync, statSync } from 'node:fs'
 import { open, unlink } from 'node:fs/promises'
 import { basename, join } from 'node:path'
+import { MAX_DOCUMENT_BYTES } from '@shared/domain/comms'
 import { isProgramFile } from '@shared/domain/messages'
 import { BackupCryptoError, decryptFile, hashFile, type ContentKeys } from '../backup/crypto'
 import type { Db } from '../db/connection'
 import { conflict, notFound, UserFacingError } from '../ipc/errors'
 import { KEY_UNREADABLE, atRestKeys, isEncryptedAtRest, readableCopy, writeStored } from '../records/comms/at-rest'
-import { opensDirectly, safeFileName, whyNotStored } from '../records/comms/documents'
+import { NOT_STORED, opensDirectly, safeFileName, whyNotStored } from '../records/comms/documents'
 import type { CommsPlatform } from '../records/comms/platform'
 import { removeWithRetry, renameWithRetry } from '../system/atomic-write'
 
@@ -101,20 +103,31 @@ export interface TakenIn {
   discard(): void
 }
 
-/** Encrypts the file at `source` into `.held`, or says why it can't be taken. */
-export async function takeIn(db: Db, source: string, deps: HeldDeps): Promise<TakenIn | { skip: string }> {
+/** A file the app was given itself, as an email's are: its name and what is in it. It never lies plain on the disk. */
+export interface GivenFile {
+  name: string
+  content: Buffer
+}
+
+/** Why a file isn't taken in, in words, or null. */
+const whyNotTaken = (source: string | GivenFile, dataRoot: string): string | null =>
+  typeof source === 'string' ? whyNotStored(source, dataRoot) : source.content.length > MAX_DOCUMENT_BYTES ? NOT_STORED.tooLarge : null
+const nameOf = (source: string | GivenFile): string => safeFileName(typeof source === 'string' ? basename(source) : source.name).normalize('NFC')
+
+/** Encrypts a file into `.held`, one at a path or one the app was given, or says why it can't be taken. */
+export async function takeIn(db: Db, source: string | GivenFile, deps: HeldDeps): Promise<TakenIn | { skip: string }> {
   const keys = keysOf(db)
-  const skip = whyNotStored(source, deps.dataRoot)
+  const skip = whyNotTaken(source, deps.dataRoot)
   if (skip) return { skip }
   let path = join(deps.heldRoot, waitingName())
   let written: Awaited<ReturnType<typeof writeStored>>
   try {
-    written = await writeStored(keys, source, path, true)
+    written = await writeStored(keys, typeof source === 'string' ? source : source.content, path, true)
   } catch (err) {
     return { skip: err instanceof UserFacingError ? err.message : notCopied(err) }
   }
   return {
-    fileName: safeFileName(basename(source)).normalize('NFC'),
+    fileName: nameOf(source),
     sizeBytes: written.bytes,
     // An encrypted file always has the fingerprint of what was read.
     sha256: written.sha256 as string,
@@ -129,12 +142,12 @@ export async function takeIn(db: Db, source: string, deps: HeldDeps): Promise<Ta
 }
 
 /** A program or a script: what is needed to name it on its message. It is read for its fingerprint and not kept. */
-export async function nameProgram(source: string, deps: Pick<HeldDeps, 'dataRoot'>): Promise<Pick<TakenIn, 'fileName' | 'sizeBytes' | 'sha256'> | { skip: string }> {
-  const skip = whyNotStored(source, deps.dataRoot)
+export async function nameProgram(source: string | GivenFile, deps: Pick<HeldDeps, 'dataRoot'>): Promise<Pick<TakenIn, 'fileName' | 'sizeBytes' | 'sha256'> | { skip: string }> {
+  const skip = whyNotTaken(source, deps.dataRoot)
   if (skip) return { skip }
   try {
-    const { sha256, bytes } = await hashFile(source)
-    return { fileName: safeFileName(basename(source)).normalize('NFC'), sizeBytes: bytes, sha256 }
+    const { sha256, bytes } = typeof source === 'string' ? await hashFile(source) : { sha256: createHash('sha256').update(source.content).digest('hex'), bytes: source.content.length }
+    return { fileName: nameOf(source), sizeBytes: bytes, sha256 }
   } catch (err) {
     return { skip: notCopied(err) }
   }
