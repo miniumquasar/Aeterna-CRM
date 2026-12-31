@@ -13,7 +13,8 @@
  *      sign in again through the sign-in screen (a wrong password first);
  *   3. a made-up client added over IPC (clients.quickAdd), with HMRC's test
  *      VAT number on its record (clients.update), and a made-up enquiry with
- *      a call on it while the enquiries switch is on;
+ *      a call on it, and a message to review from the same address, while the
+ *      enquiries switch is on;
  *   4. every route in src/renderer/src/navigation/routes.ts, in Day and in
  *      Night (sidebar routes by clicking the sidebar, the rest by address,
  *      each waiting for the screen the router opens for it, so an old address
@@ -27,8 +28,9 @@
  *      Sandbox tools each scrolled into view for a screenshot (a packaged
  *      program, AETERNA_SMOKE_EXE in e2e/launch.mjs, draws no Sandbox tools,
  *      07 §26.5, so there the check is that it draws none); between the two,
- *      the Clients screen's Enquiries and Files tabs, each scanned, while
- *      their switches are on;
+ *      the Clients screen's Enquiries and Files tabs, and Communications'
+ *      Review list with its message open, each scanned, while their switches
+ *      are on;
  *   7. the client's HMRC tab, where Prepare VAT return… opens the VAT return
  *      dialog (a dialog isn't visited by itself, unlike a section or tab) and
  *      it closes again;
@@ -155,16 +157,18 @@ try {
   // HMRC's own VAT test number, so the client's HMRC tab offers Prepare VAT return… (set before any screen reads the client).
   const vat = await page.evaluate(() => /** @type {typeof window & Bridged} */ (window).aeterna.invoke('clients.update', { id: 1, values: { vatNumber: 'GB999999973' } }))
   if (!vat.ok) problems.push(`clients.update (a VAT number) failed: ${vat.error.message}`)
-  // An enquiry with a call on its timeline, for its screen and the Enquiries tab, when the run has them on.
+  // An enquiry with a call on its timeline, for its screen and the Enquiries tab, and a message for the Review list, when the run has them on.
   if (switches.enquiries) {
     const made = await page.evaluate(async () => {
       const { invoke } = /** @type {typeof window & Bridged} */ (window).aeterna
       const saved = await invoke('enquiries.save', { values: { name: 'Smoke Test Enquiry Ltd', type: 'company', email: 'asks@enquiry.example', wants: 'Accounts and payroll' } })
       if (!saved.ok) return saved
       // The first there is in a new practice, so its number is 1, as SAMPLE_PARAMS has it.
-      return invoke('enquiries.logEntry', { enquiryId: 1, values: { kind: 'call', direction: 'incoming', body: 'Asked what payroll would cost' } })
+      const logged = await invoke('enquiries.logEntry', { enquiryId: 1, values: { kind: 'call', direction: 'incoming', body: 'Asked what payroll would cost' } })
+      if (!logged.ok) return logged
+      return invoke('messages.add', { channel: 'email', senderName: 'Smoke Test Sender', senderAddress: 'asks@enquiry.example', subject: 'Payroll', body: 'We are six people now.\nWhat would it cost?' })
     })
-    if (!made.ok) problems.push(`the made-up enquiry wasn’t added: ${made.error.message}`)
+    if (!made.ok) problems.push(`the made-up enquiry and message weren’t added: ${made.error.message}`)
   }
   // Home read its figures before the client existed and reads them again only when it is opened,
   // so open another screen now: the first route below then opens Home afresh.
@@ -293,20 +297,25 @@ try {
     problems.push('the client file’s tab strip had no Show more tabs to press')
   }
   await shot('client-file-tabs')
-  // The Clients screen's other tabs (02_AppFlow §11.4), each scanned: the route scans above see its first tab only.
-  for (const [id, title, behind] of /** @type {const} */ ([
-    ['enquiries', 'Enquiries', 'enquiries'],
-    ['files', 'Files', 'clientFolders']
+  // The tabs that Phase 11's switches add (02_AppFlow §11.4 and §11.5), each scanned: the route scans above see a screen's first tab only.
+  for (const [screen, id, title, behind] of /** @type {const} */ ([
+    ['clients', 'enquiries', 'Enquiries', 'enquiries'],
+    ['clients', 'files', 'Files', 'clientFolders'],
+    ['communications', 'review', /^Review list/, 'enquiries']
   ])) {
     if (!switches[behind]) continue
     await page.evaluate((hash) => {
       window.location.hash = hash
-    }, `#/clients?tab=${id}`)
+    }, `#/${screen}?tab=${id}`)
     await page.getByRole('tab', { name: title, selected: true }).waitFor()
-    await settled(`Clients → ${title}`)
-    await shot(`clients-${id}`)
-    await scan(`clients-${id}`)
-    visited.push(`clients:${id}`)
+    if (id === 'review') {
+      await page.getByTestId('review-row').first().click()
+      await page.getByTestId('message-body').waitFor()
+    }
+    await settled(`${screen} → ${id}`)
+    await shot(`${screen}-${id}`)
+    await scan(`${screen}-${id}`)
+    visited.push(`${screen}:${id}`)
   }
   await sidebar.locator('[data-nav="settings"]').click()
   for (const section of SETTINGS_SECTIONS) {
