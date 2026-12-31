@@ -1,8 +1,9 @@
 /**
  * One enquiry (block 11C; 02_AppFlow §11.27): someone who has asked about the
  * practice's services and is not a client. Its details, how far it has got
- * and whose it is; its timeline; and, while client folders are on, the files
- * in its folder, until it is a client and they are the client's. One that
+ * and whose it is; its timeline; while client folders are on, the files in
+ * its folder, until it is a client and they are the client's; and any file of
+ * a message that is kept encrypted with it. One that
  * isn't there, or isn't the person's, says so calmly. Shown only while the
  * `enquiries` switch is on. Owned by the intake domain.
  *
@@ -11,6 +12,7 @@
  * the timeline, the files and the dialog that is open, each from its own hook.
  */
 import type { ScreenProps } from '@renderer/navigation/routes'
+import { KeptFiles } from '@renderer/screens/messages/KeptFiles'
 import { ConvertDialog } from './ConvertDialog'
 import { EnquiryDialog } from './EnquiryDialog'
 import { EnquiryFiles } from './EnquiryFiles'
@@ -26,7 +28,14 @@ export default function EnquiryScreen({ params }: ScreenProps): JSX.Element {
     <EnquiryScreenView
       {...s}
       timeline={e && <EnquiryTimeline key={e.id} enquiry={e} />}
-      files={e && s.withFiles && <EnquiryFiles key={e.id} enquiry={e} />}
+      files={
+        e && (
+          <>
+            {s.withFiles && <EnquiryFiles key={`files-${e.id}`} enquiry={e} />}
+            <KeptFiles key={`kept-${e.id}`} enquiryId={e.id} />
+          </>
+        )
+      }
       dialog={
         e &&
         (s.asked === 'change' ? (
