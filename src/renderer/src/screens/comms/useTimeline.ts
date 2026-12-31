@@ -9,17 +9,21 @@
  *    first (a message already sent isn't recalled: only its record goes),
  *    with its own toasts.
  *
+ * And `files.open`: opens a file that came or went with a message, while the
+ * client folders are switched on (block 11D).
+ *
  * Also here: which long messages are shown whole.
  *
  *   const t = useTimeline()
  *   <TimelineView {...props} {...t} />
  */
 import { useState } from 'react'
-import type { Communication } from '@shared/contracts/comms'
+import type { Communication, CommunicationFile } from '@shared/contracts/comms'
 import type { CivilDate } from '@shared/domain/dates'
 import { toast } from '@renderer/stores/toast'
 import { useConfirm } from '@renderer/stores/confirm'
 import { useApiMutation } from '@renderer/lib/api'
+import { currentSwitches } from '@renderer/lib/switches'
 import { COMMS_QUERIES, itemTitle, kindWords } from './kit'
 
 export interface TimelineProps {
@@ -30,6 +34,8 @@ export interface TimelineProps {
   onOpenClient?: (clientId: number) => void
   /** Opens the item to change it (logged items only). */
   onEdit: (item: Communication) => void
+  /** Writes an answer to an email a client sent; without it none is offered. */
+  onReply?: (item: Communication) => void
   /** Only the open follow-ups' rows (the follow-ups list): tighter, no body. */
   compact?: boolean
   label?: string
@@ -46,6 +52,8 @@ export interface TimelineState {
   completeFollowUp: (item: Communication, done: boolean) => void
   /** Asks first, then removes the item from the conversation. */
   remove: (item: Communication) => void
+  /** Opens a file of a message; null where a file can only be named. */
+  openFile: ((file: CommunicationFile) => void) | null
 }
 
 /** Marks a follow-up done (with Undo) or reopens it. */
@@ -71,6 +79,7 @@ export function useTimeline(): TimelineState {
   const confirm = useConfirm()
   const followUp = useFollowUpActions()
   const removal = useApiMutation('comms.delete', { invalidates: COMMS_QUERIES })
+  const opening = useApiMutation('files.open')
   const [expanded, setExpanded] = useState<ReadonlySet<number>>(() => new Set())
 
   const remove = async (item: Communication): Promise<void> => {
@@ -102,6 +111,7 @@ export function useTimeline(): TimelineState {
       }),
     followUpPending: followUp.pending,
     completeFollowUp: (item, done) => followUp.complete(item, done),
-    remove: (item) => void remove(item)
+    remove: (item) => void remove(item),
+    openFile: currentSwitches().clientFolders ? (file) => file.fileId !== null && opening.mutate({ id: file.fileId }, { onError: (err) => toast.error(`${file.name} couldn’t be opened`, { description: err.message }) }) : null
   }
 }
