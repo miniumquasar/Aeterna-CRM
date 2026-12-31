@@ -671,6 +671,28 @@ export const SCHEMA: readonly TableDescription[] = [
     ]
   },
   {
+    name: 'communication_files',
+    strict: true,
+    withoutRowid: false,
+    columns: [
+      { name: 'id', type: 'INTEGER', notNull: false, default: null, primaryKey: 1 },
+      { name: 'communication_id', type: 'INTEGER', notNull: true, default: null, primaryKey: 0 },
+      { name: 'client_file_id', type: 'INTEGER', notNull: false, default: null, primaryKey: 0 },
+      { name: 'file_name', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'size_bytes', type: 'INTEGER', notNull: true, default: null, primaryKey: 0 },
+      { name: 'part', type: 'TEXT', notNull: true, default: "'file'", primaryKey: 0 },
+      { name: 'created_at', type: 'TEXT', notNull: true, default: "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", primaryKey: 0 }
+    ],
+    foreignKeys: [
+      { columns: ['communication_id'], table: 'communications', references: ['id'], onUpdate: 'NO ACTION', onDelete: 'CASCADE' },
+      { columns: ['client_file_id'], table: 'client_files', references: ['id'], onUpdate: 'NO ACTION', onDelete: 'SET NULL' }
+    ],
+    indexes: [
+      { name: 'communication_files_client_file', unique: false, origin: 'index', columns: ['client_file_id'], partial: true, sql: 'CREATE INDEX communication_files_client_file ON communication_files(client_file_id) WHERE client_file_id IS NOT NULL' },
+      { name: 'communication_files_communication', unique: false, origin: 'index', columns: ['communication_id'], partial: false, sql: 'CREATE INDEX communication_files_communication ON communication_files(communication_id)' }
+    ]
+  },
+  {
     name: 'communications',
     strict: true,
     withoutRowid: false,
@@ -710,6 +732,7 @@ export const SCHEMA: readonly TableDescription[] = [
       { name: 'communications_author', unique: false, origin: 'index', columns: ['author_id'], partial: false, sql: 'CREATE INDEX communications_author ON communications(author_id)' },
       { name: 'communications_client_time', unique: false, origin: 'index', columns: ['client_id', 'happened_at'], partial: false, sql: 'CREATE INDEX communications_client_time ON communications(client_id, happened_at)' },
       { name: 'communications_follow_up', unique: false, origin: 'index', columns: ['follow_up_on'], partial: true, sql: 'CREATE INDEX communications_follow_up ON communications(follow_up_on) WHERE follow_up_on IS NOT NULL AND follow_up_done_at IS NULL' },
+      { name: 'communications_message', unique: false, origin: 'index', columns: ['message_id'], partial: true, sql: 'CREATE INDEX communications_message ON communications(message_id) WHERE message_id IS NOT NULL' },
       { name: 'communications_time', unique: false, origin: 'index', columns: ['happened_at'], partial: false, sql: 'CREATE INDEX communications_time ON communications(happened_at)' }
     ]
   },
@@ -1854,6 +1877,61 @@ export const SCHEMA: readonly TableDescription[] = [
     indexes: []
   },
   {
+    name: 'mailbox_folders',
+    strict: true,
+    withoutRowid: false,
+    columns: [
+      { name: 'id', type: 'INTEGER', notNull: false, default: null, primaryKey: 1 },
+      { name: 'mailbox_id', type: 'INTEGER', notNull: true, default: null, primaryKey: 0 },
+      { name: 'role', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'path', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'uid_validity', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'last_uid', type: 'INTEGER', notNull: true, default: '0', primaryKey: 0 },
+      { name: 'created_at', type: 'TEXT', notNull: true, default: "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", primaryKey: 0 },
+      { name: 'updated_at', type: 'TEXT', notNull: true, default: "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", primaryKey: 0 }
+    ],
+    foreignKeys: [
+      { columns: ['mailbox_id'], table: 'mailboxes', references: ['id'], onUpdate: 'NO ACTION', onDelete: 'CASCADE' }
+    ],
+    indexes: [
+      { name: 'mailbox_folders_role', unique: true, origin: 'index', columns: ['mailbox_id', 'role'], partial: false, sql: 'CREATE UNIQUE INDEX mailbox_folders_role ON mailbox_folders(mailbox_id, role)' }
+    ]
+  },
+  {
+    name: 'mailboxes',
+    strict: true,
+    withoutRowid: false,
+    columns: [
+      { name: 'id', type: 'INTEGER', notNull: false, default: null, primaryKey: 1 },
+      { name: 'name', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'address', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'host', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'port', type: 'INTEGER', notNull: true, default: null, primaryKey: 0 },
+      { name: 'security', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'username', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'password_enc', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'reads_sent', type: 'INTEGER', notNull: true, default: '1', primaryKey: 0 },
+      { name: 'read_from', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'paused', type: 'INTEGER', notNull: true, default: '0', primaryKey: 0 },
+      { name: 'last_checked_at', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'last_read_at', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'problem', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'created_at', type: 'TEXT', notNull: true, default: "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", primaryKey: 0 },
+      { name: 'updated_at', type: 'TEXT', notNull: true, default: "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", primaryKey: 0 },
+      { name: 'created_by', type: 'INTEGER', notNull: false, default: null, primaryKey: 0 },
+      { name: 'updated_by', type: 'INTEGER', notNull: false, default: null, primaryKey: 0 }
+    ],
+    foreignKeys: [
+      { columns: ['created_by'], table: 'users', references: ['id'], onUpdate: 'NO ACTION', onDelete: 'SET NULL' },
+      { columns: ['updated_by'], table: 'users', references: ['id'], onUpdate: 'NO ACTION', onDelete: 'SET NULL' }
+    ],
+    indexes: [
+      { name: 'mailboxes_account', unique: true, origin: 'index', columns: [null, null], partial: false, sql: 'CREATE UNIQUE INDEX mailboxes_account ON mailboxes(lower(host), lower(username))' },
+      { name: 'mailboxes_created_by', unique: false, origin: 'index', columns: ['created_by'], partial: true, sql: 'CREATE INDEX mailboxes_created_by ON mailboxes(created_by) WHERE created_by IS NOT NULL' },
+      { name: 'mailboxes_updated_by', unique: false, origin: 'index', columns: ['updated_by'], partial: true, sql: 'CREATE INDEX mailboxes_updated_by ON mailboxes(updated_by) WHERE updated_by IS NOT NULL' }
+    ]
+  },
+  {
     name: 'message_files',
     strict: true,
     withoutRowid: false,
@@ -1869,7 +1947,8 @@ export const SCHEMA: readonly TableDescription[] = [
       { name: 'created_at', type: 'TEXT', notNull: true, default: "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", primaryKey: 0 },
       { name: 'updated_at', type: 'TEXT', notNull: true, default: "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", primaryKey: 0 },
       { name: 'created_by', type: 'INTEGER', notNull: false, default: null, primaryKey: 0 },
-      { name: 'updated_by', type: 'INTEGER', notNull: false, default: null, primaryKey: 0 }
+      { name: 'updated_by', type: 'INTEGER', notNull: false, default: null, primaryKey: 0 },
+      { name: 'part', type: 'TEXT', notNull: true, default: "'file'", primaryKey: 0 }
     ],
     foreignKeys: [
       { columns: ['message_id'], table: 'messages', references: ['id'], onUpdate: 'NO ACTION', onDelete: 'CASCADE' },
@@ -1938,16 +2017,22 @@ export const SCHEMA: readonly TableDescription[] = [
       { name: 'decided_at', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
       { name: 'decided_by', type: 'INTEGER', notNull: false, default: null, primaryKey: 0 },
       { name: 'created_at', type: 'TEXT', notNull: true, default: "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", primaryKey: 0 },
-      { name: 'updated_at', type: 'TEXT', notNull: true, default: "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", primaryKey: 0 }
+      { name: 'updated_at', type: 'TEXT', notNull: true, default: "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", primaryKey: 0 },
+      { name: 'mailbox_id', type: 'INTEGER', notNull: false, default: null, primaryKey: 0 },
+      { name: 'answers_id', type: 'INTEGER', notNull: false, default: null, primaryKey: 0 },
+      { name: 'waits_for', type: 'TEXT', notNull: false, default: null, primaryKey: 0 }
     ],
     foreignKeys: [
       { columns: ['client_id'], table: 'clients', references: ['id'], onUpdate: 'NO ACTION', onDelete: 'CASCADE' },
       { columns: ['enquiry_id'], table: 'enquiries', references: ['id'], onUpdate: 'NO ACTION', onDelete: 'CASCADE' },
       { columns: ['communication_id'], table: 'communications', references: ['id'], onUpdate: 'NO ACTION', onDelete: 'SET NULL' },
       { columns: ['enquiry_entry_id'], table: 'enquiry_entries', references: ['id'], onUpdate: 'NO ACTION', onDelete: 'SET NULL' },
-      { columns: ['decided_by'], table: 'users', references: ['id'], onUpdate: 'NO ACTION', onDelete: 'SET NULL' }
+      { columns: ['decided_by'], table: 'users', references: ['id'], onUpdate: 'NO ACTION', onDelete: 'SET NULL' },
+      { columns: ['mailbox_id'], table: 'mailboxes', references: ['id'], onUpdate: 'NO ACTION', onDelete: 'SET NULL' },
+      { columns: ['answers_id'], table: 'communications', references: ['id'], onUpdate: 'NO ACTION', onDelete: 'SET NULL' }
     ],
     indexes: [
+      { name: 'messages_answers', unique: false, origin: 'index', columns: ['answers_id'], partial: true, sql: 'CREATE INDEX messages_answers ON messages(answers_id) WHERE answers_id IS NOT NULL' },
       { name: 'messages_client', unique: false, origin: 'index', columns: ['client_id'], partial: true, sql: 'CREATE INDEX messages_client ON messages(client_id) WHERE client_id IS NOT NULL' },
       { name: 'messages_communication', unique: false, origin: 'index', columns: ['communication_id'], partial: true, sql: 'CREATE INDEX messages_communication ON messages(communication_id) WHERE communication_id IS NOT NULL' },
       { name: 'messages_decided_by', unique: false, origin: 'index', columns: ['decided_by'], partial: true, sql: 'CREATE INDEX messages_decided_by ON messages(decided_by) WHERE decided_by IS NOT NULL' },
@@ -1955,6 +2040,7 @@ export const SCHEMA: readonly TableDescription[] = [
       { name: 'messages_enquiry', unique: false, origin: 'index', columns: ['enquiry_id'], partial: true, sql: 'CREATE INDEX messages_enquiry ON messages(enquiry_id) WHERE enquiry_id IS NOT NULL' },
       { name: 'messages_enquiry_entry', unique: false, origin: 'index', columns: ['enquiry_entry_id'], partial: true, sql: 'CREATE INDEX messages_enquiry_entry ON messages(enquiry_entry_id) WHERE enquiry_entry_id IS NOT NULL' },
       { name: 'messages_held', unique: false, origin: 'index', columns: ['sent_at'], partial: true, sql: "CREATE INDEX messages_held ON messages(sent_at) WHERE state = 'held'" },
+      { name: 'messages_mailbox', unique: false, origin: 'index', columns: ['mailbox_id'], partial: true, sql: 'CREATE INDEX messages_mailbox ON messages(mailbox_id) WHERE mailbox_id IS NOT NULL' },
       { name: 'messages_outside', unique: true, origin: 'index', columns: ['channel', 'outside_id'], partial: true, sql: 'CREATE UNIQUE INDEX messages_outside ON messages(channel, outside_id) WHERE outside_id IS NOT NULL' },
       { name: 'messages_sender', unique: false, origin: 'index', columns: ['channel', 'sender_key'], partial: true, sql: "CREATE INDEX messages_sender ON messages(channel, sender_key) WHERE state = 'held'" }
     ]
@@ -3121,6 +3207,17 @@ export interface ClientsRow {
   trading_ceased_on: string | null
 }
 
+/** A row of `communication_files`. */
+export interface CommunicationFilesRow {
+  id: number
+  communication_id: number
+  client_file_id: number | null
+  file_name: string
+  size_bytes: number
+  part: string
+  created_at: string
+}
+
 /** A row of `communications`. */
 export interface CommunicationsRow {
   id: number
@@ -3843,6 +3940,40 @@ export interface LicenceStateRow {
   updated_at: string
 }
 
+/** A row of `mailbox_folders`. */
+export interface MailboxFoldersRow {
+  id: number
+  mailbox_id: number
+  role: string
+  path: string
+  uid_validity: string
+  last_uid: number
+  created_at: string
+  updated_at: string
+}
+
+/** A row of `mailboxes`. */
+export interface MailboxesRow {
+  id: number
+  name: string
+  address: string
+  host: string
+  port: number
+  security: string
+  username: string
+  password_enc: string
+  reads_sent: number
+  read_from: string
+  paused: number
+  last_checked_at: string | null
+  last_read_at: string | null
+  problem: string | null
+  created_at: string
+  updated_at: string
+  created_by: number | null
+  updated_by: number | null
+}
+
 /** A row of `message_files`. */
 export interface MessageFilesRow {
   id: number
@@ -3857,6 +3988,7 @@ export interface MessageFilesRow {
   updated_at: string
   created_by: number | null
   updated_by: number | null
+  part: string
 }
 
 /** A row of `message_senders`. */
@@ -3897,6 +4029,9 @@ export interface MessagesRow {
   decided_by: number | null
   created_at: string
   updated_at: string
+  mailbox_id: number | null
+  answers_id: number | null
+  waits_for: string | null
 }
 
 /** A row of `notification_seen`. */
@@ -4356,6 +4491,7 @@ export interface Tables {
   client_other_names: ClientOtherNamesRow
   client_services: ClientServicesRow
   clients: ClientsRow
+  communication_files: CommunicationFilesRow
   communications: CommunicationsRow
   credential_consents: CredentialConsentsRow
   credential_secrets: CredentialSecretsRow
@@ -4393,6 +4529,8 @@ export interface Tables {
   itsa_status: ItsaStatusRow
   licence_keys: LicenceKeysRow
   licence_state: LicenceStateRow
+  mailbox_folders: MailboxFoldersRow
+  mailboxes: MailboxesRow
   message_files: MessageFilesRow
   message_senders: MessageSendersRow
   messages: MessagesRow

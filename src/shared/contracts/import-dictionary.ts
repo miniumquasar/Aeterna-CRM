@@ -193,20 +193,37 @@ export const DICTIONARY_TABLES: readonly TableSpec[] = [
     table: 'messages', label: 'Messages held for review', domain: 'communications', grain: 'message', browse: 'managers', client: CLIENT, orderBy: 'sent_at',
     labels: {
       state: 'What became of it', source: 'How it came', outside_id: 'Message ID', sender_name: 'Sender', sender_address: 'Address or number', sender_key: 'Matched by', sent_at: 'Sent', delete_on: 'Deleted on',
-      enquiry_id: 'Enquiry', communication_id: 'On the client’s record', enquiry_entry_id: 'On the enquiry’s timeline', decided_at: 'Decided', decided_by: 'Decided by'
+      enquiry_id: 'Enquiry', communication_id: 'On the client’s record', enquiry_entry_id: 'On the enquiry’s timeline', decided_at: 'Decided', decided_by: 'Decided by',
+      mailbox_id: 'Mailbox', answers_id: 'Answers', waits_for: 'Why it waited'
     },
     description: 'Messages from senders the app could not place, until a person attaches one, blocks its sender or dismisses it. A dismissed one keeps nothing of its sender or text.'
   },
   {
     table: 'message_files', label: 'Files of held messages', domain: 'communications', grain: 'file of a message', browse: 'managers', orderBy: 'message_id',
     client: { kind: 'via', column: 'message_id', table: 'messages', key: 'id', clientColumn: 'client_id' },
-    labels: { ...BY, message_id: 'Message', file_name: 'File name', size_bytes: 'Size (bytes)', sha256: 'Fingerprint (SHA-256)', state: 'What became of it', client_file_id: 'Client file' },
+    labels: { ...BY, message_id: 'Message', file_name: 'File name', size_bytes: 'Size (bytes)', sha256: 'Fingerprint (SHA-256)', state: 'What became of it', client_file_id: 'Client file', part: 'What it is' },
     description: 'The files that came with held messages, and what became of each. No content.'
   },
   {
     table: 'message_senders', label: 'Senders remembered or blocked', domain: 'communications', grain: 'sender', browse: 'managers', client: CLIENT, orderBy: 'shown_as',
     labels: { ...BY, sender_key: 'Matched by', shown_as: 'Address or number', rule: 'What happens', turned_away: 'Messages not stored' },
     description: 'Which client a sender’s next message is offered to, and whose messages aren’t stored at all, with how many have been turned away.'
+  },
+  {
+    table: 'mailboxes', label: 'Mailboxes', domain: 'communications', grain: 'mailbox', browse: 'managers', orderBy: 'name',
+    labels: { ...BY, security: 'Connection', username: 'User name', password_enc: 'Password', reads_sent: 'Reads what was sent', read_from: 'Reads from', last_checked_at: 'Last checked', last_read_at: 'Last read to the end' },
+    description: 'The mailboxes the app reads, and what each is signed in to with. The password is sealed.'
+  },
+  {
+    table: 'mailbox_folders', label: 'How far each mailbox is read', domain: 'communications', grain: 'folder of a mailbox', browse: 'managers', orderBy: 'mailbox_id',
+    labels: { mailbox_id: 'Mailbox', role: 'Folder', path: 'Name on the server', uid_validity: 'Numbering', last_uid: 'Read up to number' },
+    description: 'The Inbox and the Sent folder of each mailbox, and the last message read of each.'
+  },
+  {
+    table: 'communication_files', label: 'Files sent with messages', domain: 'communications', grain: 'file of a message', browse: 'everyone', orderBy: 'communication_id',
+    client: { kind: 'via', column: 'communication_id', table: 'communications', key: 'id', clientColumn: 'client_id' },
+    labels: { communication_id: 'Message', client_file_id: 'Client file', file_name: 'File name', size_bytes: 'Size (bytes)', part: 'What it is' },
+    description: 'What went out with each message that was sent from the app: the files attached, and the message itself as it was sent. No content.'
   },
 
   // ── References and access ────────────────────────────────────────────────
