@@ -1124,6 +1124,20 @@ OD-147 changes OD-13 from P11.71: everyday client files are plain files in a pla
 - **The audit log and the app's log** have the group reminder's name, how many it goes to and how many were left out, and the filter; never whom, an address or a reason a server gave (P11.267).
 - **With the switch off** every channel answers `unavailable` and the job isn't registered.
 
+### 9.24 Onboarding: a checklist that holds a client (target, block 11G)
+
+- **The gate is in the main process, once**, in the clients' change hook (`src/main/records/clients/hooks.ts`), whose listeners run inside the change: whichever screen or list makes a client Active, the change is refused, and nothing of it stays, while a required step is left (P11.306). Making them Active early ends the checklist first, in the same transaction, so the hook lets it through.
+- **An import isn't held.** It brings a whole workbook in at once and tells the hook of nothing. A client it brings in Onboarding gets a checklist, and the checklist of one it makes Active or no longer a client is ended, as soon as anybody looks at a checklist or a list of them, and by the job otherwise (P11.309).
+- **Who may override** is settled in the main process: a manager or a partner, and a partner alone while no customer due diligence is on file. The reason is asked for and can't be blank. The audit log has the reason and the names of the steps that were left.
+- **What the record says wins.** A step the app reads off the record can't be verified by a person, and goes back to Outstanding when the record does. Not needed is a person's word for every kind but AML, whose check has no such answer.
+- **Not needed for the letter or the authorisation** is Onboarding gaps' own mark (`onboarding_marks`), set and taken back through its own functions, so that the two screens never disagree.
+- **A checklist keeps the steps it started with.** Changing the practice's list changes none that is under way (P11.305).
+- **A file never verifies a step.** Putting one on it makes it Received. A file is named by its record, belongs to that client, and only its name is kept once it is gone (P11.307).
+- **Nothing is sent by itself.** Whom to ask is a list; the reminder opens in the message dialog, for a person to read and send, and only what went is noted as asked.
+- **Who sees whose:** as the client. The lists hold a member of staff's own clients.
+- **With the switch off** every channel answers `unavailable`, the job isn't registered, no checklist starts and nobody is held.
+- **The log** says how many checklists were started; the audit log names steps, never what a file is about.
+
 ---
 
 ## 10. Third-party integrations and network egress
