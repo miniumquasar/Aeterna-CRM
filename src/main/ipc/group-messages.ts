@@ -1,8 +1,10 @@
 /**
- * The sending of group reminders (block 11E, 08 §7.5). The rules are in
- * src/main/messages/group/. Owned by the messages domain.
+ * Group reminders' handlers, and the sending of them (block 11E, 08 §7.5). The
+ * rules are in src/main/messages/group/. Owned by the messages domain.
  *
- * While the `groupReminders` switch is off the job isn't registered.
+ * Every handler here starts with requireGroupReminders(), so while the
+ * `groupReminders` switch is off they answer `unavailable` and look at
+ * nothing, and the job isn't registered.
  *
  * The job sends one email, waits as long as the practice has set, and sends
  * the next, for as long as there is one to send; starting a group reminder or
@@ -11,14 +13,19 @@
  * closes the data. When it starts again, whatever was being sent then is
  * paused, and a person says whether it goes on.
  */
+import type { Actor } from '@shared/domain/roles'
 import { heldWhile } from '../db/gate'
 import { sendEmail } from '../email/service'
-import { filesSwitches } from '../files/switch'
+import { filesSwitches, requireGroupReminders } from '../files/switch'
 import { registerJob, type Job, type JobContext } from '../jobs'
 import { isReadOnly } from '../licence/gate'
-import { groupSeconds } from '../messages/group/batches'
+import { groupMessageDetail, groupSeconds, listGroupMessages, pauseGroup, previewGroup, resumeGroup, setTakesGroupMessages, startGroup, stopGroup, takesGroupMessages, tryGroupAgain } from '../messages/group/batches'
 import { beingSent, pauseInterrupted, sendNext, type RunDeps } from '../messages/group/run'
 import { commsPlatform } from '../records/comms/platform'
+import type { HandlerContext } from './context'
+import { invalid } from './errors'
+import { record, requiredId } from './input'
+import { handle } from './registry'
 
 export const GROUP_JOB = 'messages.group'
 /** How long until it is looked at again, when nothing can be written just now: the data is read-only, or another PC may have it. */
@@ -119,6 +126,41 @@ export function groupJob(): Job {
   }
 }
 
+/** Who is calling, once the switch is known to be on. */
+function caller(ctx: HandlerContext): Actor {
+  requireGroupReminders()
+  return ctx.requireActor()
+}
+const idOf = (req: unknown): number => requiredId(record(req).id, 'id', 'The group reminder')
+const clientIdOf = (req: unknown): number => requiredId(record(req).clientId, 'clientId', 'The client')
+
 export function registerGroupMessagesHandlers(): void {
   if (filesSwitches().groupReminders) registerJob(groupJob())
+  const changed = (ctx: HandlerContext): void => {
+    ctx.emit('groupMessages.changed', { at: ctx.now().toISOString() })
+    wakeGroupMessages()
+  }
+
+  handle('groupMessages.preview', (req, ctx) => previewGroup(ctx.db, caller(ctx), req, ctx.now()))
+  handle('groupMessages.start', async (req, ctx) => {
+    const started = await startGroup(ctx.db, caller(ctx), req, ctx.now())
+    changed(ctx)
+    return started
+  })
+  handle('groupMessages.list', (_req, ctx) => listGroupMessages(ctx.db, caller(ctx)))
+  handle('groupMessages.get', (req, ctx) => groupMessageDetail(ctx.db, caller(ctx), idOf(req)))
+  for (const [channel, act] of [['groupMessages.pause', pauseGroup], ['groupMessages.resume', resumeGroup], ['groupMessages.tryAgain', tryGroupAgain], ['groupMessages.stop', stopGroup]] as const) {
+    handle(channel, (req, ctx) => {
+      const now = act(ctx.db, caller(ctx), idOf(req), ctx.now())
+      changed(ctx)
+      return now
+    })
+  }
+  handle('groupMessages.takes', (req, ctx) => takesGroupMessages(ctx.db, caller(ctx), clientIdOf(req)))
+  handle('groupMessages.setTakes', (req, ctx) => {
+    const actor = caller(ctx)
+    const { takes } = record(req)
+    if (typeof takes !== 'boolean') throw invalid('Say whether this client takes group reminders.', 'takes')
+    return setTakesGroupMessages(ctx.db, actor, clientIdOf(req), takes, ctx.now())
+  })
 }

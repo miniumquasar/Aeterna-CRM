@@ -10,7 +10,7 @@
 import type { ClientListQuery } from './clients'
 import type { CommsClient } from './comms'
 import type { GroupItemState, GroupState, LeftOutFor, PausedFor } from '../domain/group-messages'
-import type { ChannelTable } from '../ipc/spec'
+import type { ChannelSpec, ChannelTable } from '../ipc/spec'
 
 /** The group, as the client list filters it. Clients the practice no longer acts for are never in one. */
 export type GroupFilter = Pick<ClientListQuery, 'type' | 'status' | 'assignee' | 'service'>
@@ -96,7 +96,33 @@ export interface GroupMessages {
   problem: string | null
 }
 
-/** The channels, which arrive with their handlers. */
-export interface GroupMessagesContract {}
+export interface GroupMessagesContract {
+  /** Who gets it and who doesn't, before anything is sent. Nothing is written. */
+  'groupMessages.preview': ChannelSpec<GroupDraft, GroupPreview>
+  /** Starts it. Refused when what the person looked at (`key`) is no longer what would go. */
+  'groupMessages.start': ChannelSpec<GroupStart, GroupMessage>
+  'groupMessages.list': ChannelSpec<void, GroupMessages>
+  'groupMessages.get': ChannelSpec<{ id: number }, GroupMessageDetail>
+  'groupMessages.pause': ChannelSpec<{ id: number }, GroupMessage>
+  'groupMessages.resume': ChannelSpec<{ id: number }, GroupMessage>
+  /** Sends those that couldn't be sent once more, each to the address the client has now, once nothing of it is being sent. */
+  'groupMessages.tryAgain': ChannelSpec<{ id: number }, GroupMessage>
+  /** Ends it for good. */
+  'groupMessages.stop': ChannelSpec<{ id: number }, GroupMessage>
+  /** Whether a client takes group reminders. For anyone who sees the client, as the next. */
+  'groupMessages.takes': ChannelSpec<{ clientId: number }, { takes: boolean }>
+  'groupMessages.setTakes': ChannelSpec<{ clientId: number; takes: boolean }, { takes: boolean }>
+}
 
-export const groupMessagesChannels = {} as const satisfies ChannelTable<GroupMessagesContract>
+export const groupMessagesChannels = {
+  'groupMessages.preview': { kind: 'read' },
+  'groupMessages.start': { kind: 'write' },
+  'groupMessages.list': { kind: 'read' },
+  'groupMessages.get': { kind: 'read' },
+  'groupMessages.pause': { kind: 'write' },
+  'groupMessages.resume': { kind: 'write' },
+  'groupMessages.tryAgain': { kind: 'write' },
+  'groupMessages.stop': { kind: 'write' },
+  'groupMessages.takes': { kind: 'read' },
+  'groupMessages.setTakes': { kind: 'write' }
+} as const satisfies ChannelTable<GroupMessagesContract>
