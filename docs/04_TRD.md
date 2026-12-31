@@ -93,7 +93,9 @@ Every version in `package.json` is an exact pin (no `^` or `~`). Its one `overri
 |---|---|---|---|---|
 | `better-sqlite3-multiple-ciphers` | 12.11.1 | 12.11.1 | Native SQLite with SQLCipher-compatible encryption (main only) | node `20.x … 26.x` |
 | `exceljs` | 4.4.0 | 4.4.0 | Reading the master workbook for import (`src/main/import/`); its nested `unzipper` is pinned to 0.12.5 by `overrides` (P11.2, §2.7) | node `>=8.3.0` |
+| `imapflow` | 2.15.3 | 2.15.3 | Reading a mailbox by IMAP (`src/main/messages/mail/imap.ts`; block 11D, behind the `mailboxes` switch); MIT, no install script | node `>=20.0.0` |
 | `nodemailer` | 10.2.1 | 10.2.1 | SMTP sending (`src/main/email/transports.ts`); 10.0.15 until P1.7 (§2.7) | node `>=20.0.0` |
+| `postal-mime` | 4.3.1 | 4.3.1 | Reading what an email says (`src/main/messages/mail/parse.ts`; block 11D); MIT-0, no install script and no package of its own | node `>=20` |
 
 The packaged `app.asar` has 173 entries directly under `node_modules/` (174 top-level packages when the two scope folders `@fast-csv` and `@types` are expanded; 197 `package.json` files including nested copies; listed with `@electron/asar` from a `npm run dist:win:linux` build on 2 Dec 2026), and its `package.json` lists exactly these three dependencies. From pass 19 until P4.26 the figures were 193, 194 and 217: `prebuild-install` and the 19 packages only it needs were packed too, and are now left out (§12.4, GAP-TRD-26). React and the other renderer libraries are bundled into `out/renderer` by Vite, so they are deliberately `devDependencies` (moved in commit `738cbcd`).
 
