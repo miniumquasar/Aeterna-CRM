@@ -35,6 +35,7 @@ import { folderPath } from './folders'
 import { codeOf, practiceLocation, REACH_LIMIT_MS, readMarker, within } from './location'
 import { clientFolderName, ENQUIRIES_FOLDER, foldName, folderNameWithEnd } from './names'
 import { NOT_REACHED } from './place'
+import { tagBySource } from './tags'
 
 export const FOLDER_IN_USE = 'The enquiry’s folder couldn’t be moved: a file in it is open in another program, or the folder is open in a window. Close them, then try again.'
 export const FOLDER_NOT_THERE = 'The enquiry’s folder isn’t in the client folders any more. Open the folder from the enquiry, which makes it again, then try again.'
@@ -117,13 +118,16 @@ export async function handOver(db: Db, folderId: number, client: { code: string;
 /**
  * Makes the enquiry's folder's record the client's, under the name it now has.
  * Runs inside the transaction that converts the enquiry. The record the new
- * client was just given, which has never had a folder, gives way to it.
+ * client was just given, which has never had a folder, gives way to it. Its
+ * files can have tags from now on, and those that came with a message take
+ * the one that says so.
  */
 export function takeOver(db: Db, folderId: number, clientId: number, folderName: string, actor: Actor, now: Date): void {
   const at = nowIso(now)
   db.prepare("DELETE FROM file_folders WHERE kind = 'client' AND client_id = ? AND made_at IS NULL AND id NOT IN (SELECT folder_id FROM client_files)").run(clientId)
   db.prepare("UPDATE file_folders SET kind = 'client', client_id = ?, folder_name = ?, updated_at = ?, updated_by = ? WHERE id = ? AND kind = 'enquiry'").run(clientId, folderName, at, actor.id, folderId)
   recordChange(db, actor, { action: 'files.folder.handOver', entity: 'file_folder', entityId: folderId, clientId, summary: `Took the enquiry’s folder as the client’s, ${folderName}`, after: { folderName } }, now)
+  tagBySource(db, { folderId }, now)
 }
 
 export type Erased =

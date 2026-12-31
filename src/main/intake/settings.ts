@@ -7,12 +7,11 @@
  * message's, moves with it. A shorter one can bring some due at once, and
  * then it is asked about first, with how many.
  *
- * Held messages are the messages domain's, which is above this one, so it
- * registers how they are counted and moved (setHeldMessages()), as the backup
- * domain is told where the client folders are (src/main/ipc/files.ts).
+ * Held messages are the messages domain's, which counts and moves them for
+ * this one (messages-keeper.ts).
  */
 import type { IntakePeriods, IntakePeriodsSaved } from '@shared/contracts/intake'
-import { todayInLondon, type CivilDate } from '@shared/domain/dates'
+import { todayInLondon } from '@shared/domain/dates'
 import { LOST_ENQUIRY_DAYS } from '@shared/domain/intake'
 import { HELD_MESSAGE_DAYS } from '@shared/domain/messages'
 import type { Actor } from '@shared/domain/roles'
@@ -21,18 +20,9 @@ import { requireRole } from '../access/policy'
 import type { Db } from '../db/connection'
 import { getSetting, setSetting } from '../db/settings'
 import { optionalInteger, record } from '../ipc/input'
+import { messagesKeeper } from './messages-keeper'
 
 const GROUP = 'intake'
-
-/** The messages domain's part: how many held messages a period would bring due by a day, and moving their days to it. */
-export interface HeldMessagesKeeper {
-  dueBy(db: Db, today: CivilDate, days: number): number
-  moveTo(db: Db, days: number): void
-}
-let heldMessages: HeldMessagesKeeper | null = null
-export function setHeldMessages(keeper: HeldMessagesKeeper | null): void {
-  heldMessages = keeper
-}
 
 type Limits = { readonly usual: number; readonly min: number; readonly max: number }
 
@@ -75,7 +65,8 @@ export function saveIntakePeriods(db: Db, actor: Actor, req: unknown, now: Date)
       const dueUnder = (days: number): number => Number(db.prepare(`SELECT count(*) FROM enquiries WHERE status = 'lost' AND ${ERASE_ON} <= ?`).pluck().get(days, today))
       // What is due already is due whatever is saved, so only what the change brings is asked about.
       const enquiries = lostChanged ? Math.max(0, dueUnder(next.lostDays) - dueUnder(before.lostDays)) : 0
-      const messages = heldChanged && heldMessages ? Math.max(0, heldMessages.dueBy(db, today, next.heldDays) - heldMessages.dueBy(db, today, before.heldDays)) : 0
+      const keeper = messagesKeeper()
+      const messages = heldChanged && keeper ? Math.max(0, keeper.dueBy(db, today, next.heldDays) - keeper.dueBy(db, today, before.heldDays)) : 0
       if (enquiries + messages > 0) return { confirm: { enquiries, messages } }
     }
 
@@ -85,7 +76,7 @@ export function saveIntakePeriods(db: Db, actor: Actor, req: unknown, now: Date)
     }
     if (heldChanged) {
       setSetting(db, GROUP, 'heldDays', next.heldDays, actor.id)
-      heldMessages?.moveTo(db, next.heldDays)
+      messagesKeeper()?.moveTo(db, next.heldDays)
     }
     recordChange(db, actor, { action: 'intake.settings', entity: 'settings', entityId: GROUP, summary: 'Changed how long enquiries and held messages are kept', before: { ...before }, after: { ...next } }, now)
     return { saved: next }

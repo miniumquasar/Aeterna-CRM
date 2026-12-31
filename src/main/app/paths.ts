@@ -6,6 +6,8 @@
  *     aeterna.db                  the encrypted database (+ -wal, -shm)
  *     database-key.json           its key; never in a backup
  *     documents/                  stored client documents
+ *       .held/                    files of messages nobody has decided on, each under its number (block 11C);
+ *                                 no client's code can be a folder of that name, and a backup has them as it has documents
  *     backups/                    automatic backups (unless moved to another drive)
  *     logs/                       startup.log, app.log
  *
@@ -46,6 +48,7 @@ export interface DataPaths {
   database: string
   keyFile: string
   documents: string
+  held: string
   backups: string
   logs: string
   startupLog: string
@@ -353,6 +356,7 @@ export function dataPathsFor(root: string, probe: RootProbe = hostProbe, options
     database: join(root, DATABASE_FILE),
     keyFile: onThisPc ? networkKeyFile(root, probe, options.pcFolder) : join(root, KEY_FILE),
     documents: join(root, 'documents'),
+    held: join(root, 'documents', '.held'),
     backups: join(root, 'backups'),
     logs,
     startupLog: join(logs, 'startup.log'),

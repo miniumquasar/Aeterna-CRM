@@ -18,6 +18,7 @@ import { NOT_REACHED } from '@main/files/place'
 import { convertEnquiry } from '@main/intake/convert'
 import { getEnquiry, saveEnquiry } from '@main/intake/enquiries'
 import { giveFolder } from '@main/intake/folders'
+import { setMessagesKeeper, type MessagesKeeper } from '@main/intake/messages-keeper'
 import { setEnquiryStatus } from '@main/intake/status'
 import { enquiryTimeline, logEntry } from '@main/intake/timeline'
 import { listContacts } from '@main/records/clients/contacts'
@@ -41,7 +42,10 @@ beforeEach(() => {
   root = join(scratch, 'Client folders')
   mkdirSync(root)
 })
-afterEach(() => rmSync(scratch, { recursive: true, force: true }))
+afterEach(() => {
+  setMessagesKeeper(null)
+  rmSync(scratch, { recursive: true, force: true })
+})
 
 const nowhere = (): Promise<null> => Promise.resolve(null)
 const here = (over: Partial<HandOverDeps> = {}) => (): Promise<HandOverDeps> => Promise.resolve({ root, ...over })
@@ -57,6 +61,9 @@ async function withFolder(over: EnquiryInput = {}): Promise<number> {
   writeFileSync(join(root, 'Enquiries', 'Harbour Test Ltd', 'Incoming', 'P60 2026.pdf'), 'made up')
   return id
 }
+/** The messages domain's part, with only its share of a conversion stood in for. */
+const keeper = (converting: MessagesKeeper['converting']): MessagesKeeper => ({ dueBy: () => 0, moveTo: () => undefined, erased: () => () => undefined, converting })
+const count = (table: string): unknown => db.prepare(`SELECT count(*) FROM ${table}`).pluck().get()
 /** Everything a refusal must leave alone. */
 const everything = (): unknown => ['clients', 'client_contacts', 'communications', 'enquiries', 'enquiry_entries', 'file_folders', 'audit_log', 'app_meta'].map((table) => db.prepare(`SELECT * FROM ${table}`).all())
 const place = (): string[] => [...readdirSync(root), ...readdirSync(join(root, 'Enquiries'))].sort()
@@ -86,6 +93,23 @@ describe('making an enquiry a client', () => {
       { channel: 'note', direction: null, subject: null, body: 'Send the proposal', status: 'logged', happened_at: NOW.toISOString(), duration_minutes: null, author_id: PARTNER.id, ...written(PARTNER.id) }
     ])
     expect(enquiryTimeline(db, STAFF, id).map((entry) => [entry.kind, entry.movedTo, entry.happenedAt])).toEqual([['step', 'won', LATER.toISOString()], ['step', 'contacted', NOW.toISOString()]])
+  })
+
+  it('has what was kept encrypted given to the client in the same change, and tidied once it is made', async () => {
+    const id = added()
+    const said: string[] = []
+    setMessagesKeeper(keeper(async (_db, _actor, enquiryId, code) => {
+      said.push(`asked for ${enquiryId}, ${code}, ${count('clients')} clients`)
+      return {
+        notes: ['“old.pdf” was kept with the enquiry and can’t be read, so it isn’t among the client’s files.'],
+        give: (clientId) => said.push(`given to ${clientId}, in ${db.inTransaction ? 'the change' : 'no change'}`),
+        done: () => void said.push(`done, enquiry ${getEnquiry(db, PARTNER, id).status}`),
+        discard: () => void said.push('discarded')
+      }
+    }))
+    const { client, notes } = await convertEnquiry(db, STAFF, { id }, nowhere, LATER)
+    expect(said).toEqual([`asked for ${id}, CL0001, 0 clients`, `given to ${client.id}, in the change`, 'done, enquiry won'])
+    expect(notes).toEqual(['“old.pdf” was kept with the enquiry and can’t be read, so it isn’t among the client’s files.'])
   })
 
   it('makes its folder the client’s, with every file in it', async () => {
@@ -123,7 +147,7 @@ describe('making an enquiry a client', () => {
     const id = added()
     const { client } = await convertEnquiry(db, PARTNER, { id }, nowhere, LATER)
     const said = db.prepare("SELECT client_id, summary, after_json FROM audit_log WHERE action = 'enquiries.convert'").all()
-    expect(said).toEqual([{ client_id: client.id, summary: 'Made an enquiry a client', after_json: JSON.stringify({ entries: 0, folder: false }) }])
+    expect(said).toEqual([{ client_id: client.id, summary: 'Made an enquiry a client', after_json: JSON.stringify({ entries: 0, folder: false, keptFiles: 0 }) }])
   })
 })
 
@@ -173,6 +197,24 @@ describe('an enquiry that can’t be made a client', () => {
     const held = (): Promise<never> => Promise.reject(Object.assign(new Error('no'), { code: 'EPERM' }))
     await expect(convertEnquiry(db, PARTNER, { id }, here({ rename: held }), LATER)).rejects.toThrow(FOLDER_IN_USE)
     await expect(convertEnquiry(db, PARTNER, { id }, nowhere, LATER)).rejects.toThrow(NOT_REACHED)
+    expect([everything(), place()]).toEqual(before)
+  })
+
+  it('has what was made ready of the kept files taken back, wherever the refusal comes from', async () => {
+    addClient(db, { name: 'Quay Test LLP', code: 'CL0007' })
+    db.prepare("UPDATE clients SET company_number = '01234567' WHERE code = 'CL0007'").run()
+    const said: string[] = []
+    setMessagesKeeper(keeper(async () => ({ notes: [], give: () => said.push('given'), done: () => void said.push('done'), discard: () => void said.push('discarded') })))
+    // The records refuse it: the company number is another client's.
+    await expect(convertEnquiry(db, PARTNER, { id: added() }, nowhere, LATER)).rejects.toMatchObject({ code: 'conflict' })
+    // The disk refuses it: its folder can't be reached.
+    const withOne = await withFolder({ companyNumber: null })
+    await expect(convertEnquiry(db, PARTNER, { id: withOne }, nowhere, LATER)).rejects.toMatchObject({ message: NOT_REACHED })
+    expect(said).toEqual(['discarded', 'discarded'])
+    // Making them ready is itself refused: nothing has moved.
+    setMessagesKeeper(keeper(() => Promise.reject(new Error('the disk is full'))))
+    const before = [everything(), place()]
+    await expect(convertEnquiry(db, PARTNER, { id: withOne }, here(), LATER)).rejects.toThrow('the disk is full')
     expect([everything(), place()]).toEqual(before)
   })
 

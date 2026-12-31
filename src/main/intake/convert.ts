@@ -10,10 +10,14 @@
  * with the times and the people they had, and the enquiry's folder becomes
  * the client's. The enquiry stays, won, with its steps and the client's name.
  *
+ * What was kept encrypted with it goes into the client's encrypted store.
+ *
  * All of it or none of it. The disk can't take part in a transaction, so the
- * folder is moved first (files/hand-over.ts), where a file open in Word stops
- * everything before anything is written, and the rest is one transaction. If
- * that is refused, the folder goes back.
+ * kept files are copied into the store first (the messages domain's part,
+ * messages-keeper.ts), then the folder is moved (files/hand-over.ts), where a
+ * file open in Word stops everything before anything is written, and the rest
+ * is one transaction. If that is refused, the folder goes back and the copies
+ * go.
  */
 import type { ConvertedEnquiry, ConvertEnquiryInput } from '@shared/contracts/intake'
 import { CLIENT_TYPES } from '@shared/domain/clients'
@@ -31,6 +35,7 @@ import { checkedCode, peekNextCode } from '../records/clients/codes'
 import { saveContact } from '../records/clients/contacts'
 import { enquiryFor } from './access'
 import { getEnquiry, requireOpen } from './enquiries'
+import { messagesKeeper, type KeptForClient } from './messages-keeper'
 import { writeEntry } from './timeline'
 
 /** What this needs of the PC: where the client folders are, or null when they can't be reached. Asked only when the enquiry has a folder. */
@@ -58,7 +63,7 @@ function moveTimeline(db: Db, enquiryId: number, clientId: number): number {
 }
 
 /** The conversion itself, inside one transaction. `folderName` is the name the folder now has, or null when the enquiry has none. */
-function convert(db: Db, actor: Actor, id: number, given: { type: string | null; code: string }, folderName: string | null, now: Date): ConvertedEnquiry {
+function convert(db: Db, actor: Actor, id: number, given: { type: string | null; code: string }, folderName: string | null, kept: KeptForClient | null, now: Date): ConvertedEnquiry {
   // Read again: the disk may have been waited for since it was first read.
   const enquiry = enquiryFor(db, actor, id)
   requireOpen(enquiry)
@@ -72,11 +77,12 @@ function convert(db: Db, actor: Actor, id: number, given: { type: string | null;
   if (enquiry.contact_name !== null) saveContact(db, actor, { clientId: client.id, values: { name: enquiry.contact_name, role: 'contact', email: enquiry.email, phone: enquiry.phone } }, now)
   const entries = moveTimeline(db, id, client.id)
   if (enquiry.folder_id !== null && folderName !== null) takeOver(db, enquiry.folder_id, client.id, folderName, actor, now)
+  const files = kept?.give(client.id, now) ?? 0
   // The folder is the client's now, so the enquiry names it no more.
   db.prepare("UPDATE enquiries SET status = 'won', client_id = ?, won_at = ?, folder_id = NULL WHERE id = ?").run(client.id, now.toISOString(), id)
   writeEntry(db, { enquiryId: id, kind: 'step', movedTo: 'won', happenedAt: now.toISOString(), authorId: actor.id }, actor.id, now)
-  recordChange(db, actor, { action: 'enquiries.convert', entity: 'enquiry', entityId: id, clientId: client.id, summary: 'Made an enquiry a client', after: { entries, folder: folderName !== null } }, now)
-  return { enquiry: getEnquiry(db, actor, id), client, notes }
+  recordChange(db, actor, { action: 'enquiries.convert', entity: 'enquiry', entityId: id, clientId: client.id, summary: 'Made an enquiry a client', after: { entries, folder: folderName !== null, keptFiles: files } }, now)
+  return { enquiry: getEnquiry(db, actor, id), client, notes: [...notes, ...(kept?.notes ?? [])] }
 }
 
 /** Makes an open enquiry a client. Refused in words, with nothing changed, when any part of it can't be done. */
@@ -93,10 +99,15 @@ export async function convertEnquiry(db: Db, actor: Actor, req: ConvertEnquiryIn
     // The folder is named after the client, so its code is settled first. A code that is taken is refused here, before anything moves.
     const code = typeof body.code === 'string' && body.code.trim() !== '' ? checkedCode(db, actor, body.code, null) : peekNextCode(db)
     const folderId = enquiry.folder_id
-    const moved = folderId === null ? null : await handOver(db, folderId, { code, name: enquiry.name }, await findPlace())
+    const kept = (await messagesKeeper()?.converting(db, actor, id, code)) ?? null
+    let moved: Awaited<ReturnType<typeof handOver>> | null = null
     try {
-      return db.transaction(() => convert(db, actor, id, { type, code }, moved?.folderName ?? null, now))()
+      moved = folderId === null ? null : await handOver(db, folderId, { code, name: enquiry.name }, await findPlace())
+      const converted = db.transaction(() => convert(db, actor, id, { type, code }, moved?.folderName ?? null, kept, now))()
+      kept?.done()
+      return converted
     } catch (err) {
+      kept?.discard()
       await moved?.undo().catch((undoing: unknown) => log().child('intake').error('An enquiry’s folder couldn’t be put back after its conversion was refused.', { code: codeOf(undoing) }))
       throw err
     }

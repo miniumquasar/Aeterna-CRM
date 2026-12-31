@@ -14,6 +14,7 @@ import { newLocationId, recordPracticeLocation, writeMarker } from '@main/files/
 import { eraseEnquiry, eraseLostEnquiries } from '@main/intake/erase'
 import { saveEnquiry } from '@main/intake/enquiries'
 import { giveFolder } from '@main/intake/folders'
+import { setMessagesKeeper } from '@main/intake/messages-keeper'
 import { setEnquiryStatus } from '@main/intake/status'
 import { logEntry } from '@main/intake/timeline'
 import { actorFor, addClient, createTestDb } from '../../helpers/db'
@@ -36,7 +37,10 @@ beforeEach(async () => {
   recordPracticeLocation(db, id, null, LOST_AT)
   await writeMarker(root, id)
 })
-afterEach(() => rmSync(scratch, { recursive: true, force: true }))
+afterEach(() => {
+  setMessagesKeeper(null)
+  rmSync(scratch, { recursive: true, force: true })
+})
 
 const nowhere = (): Promise<null> => Promise.resolve(null)
 const here = (over: Partial<HandOverDeps> = {}) => (): Promise<HandOverDeps> => Promise.resolve({ root, ...over })
@@ -59,6 +63,23 @@ const left = (): number[] => db.prepare('SELECT id FROM enquiries ORDER BY id').
 const count = (table: string): unknown => db.prepare(`SELECT count(*) FROM ${table}`).pluck().get()
 
 describe('erasing lost enquiries', () => {
+  it('has the messages domain let go of its messages in the same change, and of their files once it is made', async () => {
+    const id = lost('Harbour Test Ltd')
+    const said: string[] = []
+    const there = (): string => (left().length ? 'the enquiry there' : 'the enquiry gone')
+    setMessagesKeeper({
+      dueBy: () => 0,
+      moveTo: () => undefined,
+      converting: () => Promise.reject(new Error('not asked for here')),
+      erased: (_db, enquiryId) => {
+        said.push(`messages of ${enquiryId}, ${there()}`)
+        return () => void said.push(`files, ${there()}`)
+      }
+    })
+    expect(await eraseLostEnquiries(db, nowhere, THE_DAY)).toEqual({ erased: 1, waiting: 0 })
+    expect(said).toEqual([`messages of ${id}, the enquiry there`, 'files, the enquiry gone'])
+  })
+
   it('waits for the day in London, and then takes everything of them', async () => {
     const id = await lostWithFolder('Harbour Test Ltd')
     expect(await eraseLostEnquiries(db, here(), DAY_BEFORE)).toEqual({ erased: 0, waiting: 0 })

@@ -490,7 +490,14 @@ const VERB_WORDS: Record<string, string> = {
   changeentry: 'entry changed',
   removeentry: 'entry removed',
   convert: 'made a client',
-  erase: 'erased'
+  erase: 'erased',
+  remember: 'sender remembered',
+  block: 'sender blocked',
+  dismiss: 'dismissed',
+  forgetsender: 'sender forgotten',
+  deleteoverdue: 'deleted when their time was up',
+  filetoclient: 'attached to a client',
+  filetoenquiry: 'attached to an enquiry'
 }
 
 /** The areas the actions start with, in words. */
