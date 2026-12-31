@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** the integration branch `claude/aeterna-crm-build` at `367b1bb`; the app's code is as at `c5768d0` · **Last recorded pass:** 396, on `367b1bb` (the full check of `feat/mailboxes`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `feat/email-in`, from the integration branch at `596f1e1`; the app's code is as at `9196570` · **Last recorded pass:** 396, on `367b1bb` (the full check of `feat/mailboxes`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
@@ -45,8 +45,8 @@
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 139 of 139 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 331 of 339 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A, 9B and 9D now (OD-113), 9G, the Mac app, now (OD-132), the later blocks when the owner says yes; *(13 Dec 2026, OD-144)* 9G's P9.61 to P9.68c were built and ticked on `chore/merge-9g`, which never merges here; 9G's Close, P9.69 and every later Mac task are done in Aeterna-CRM-MAC. *(pass 365, F1)* Was: "9G and every later Mac task are built in Aeterna-CRM-MAC" | 73 of 101 done |
-| 11 | Client files, messages and onboarding (the owner's approval of 25 Dec 2026, OD-146; `08_Client_Files_Messages_Onboarding.md`): block 11A, clear the way; then client folders and tags (11B, filed 25 Dec 2026 by P11.6), enquiries and the review list (11C), email in and out (11D), group reminders by email (11E), the WhatsApp link after its trial (11F), onboarding (11G), proposals and letters (11H) and Microsoft 365 mailboxes (11I), each block filed by its own design task | 335 of 384 done |
-| **All** | | **1931 of 2019 done** |
+| 11 | Client files, messages and onboarding (the owner's approval of 25 Dec 2026, OD-146; `08_Client_Files_Messages_Onboarding.md`): block 11A, clear the way; then client folders and tags (11B, filed 25 Dec 2026 by P11.6), enquiries and the review list (11C), email in and out (11D), group reminders by email (11E), the WhatsApp link after its trial (11F), onboarding (11G), proposals and letters (11H) and Microsoft 365 mailboxes (11I), each block filed by its own design task | 347 of 384 done |
+| **All** | | **1943 of 2019 done** |
 | Build order | The owner's actions A1–A26 and the stage steps S2.1–S7.3 and S11.1 (*Build order*). *(25 Dec 2026, OD-146)* Was: "A1–A20", 16 of 44. *(25 Dec 2026, P11.6)* Was: "A1–A25 and the stage steps S2.1–S7.3", 16 of 49. *(28 Dec 2026, A25)* Was: 16 of 51 | 17 of 51 done |
 
 ---
@@ -277,7 +277,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 521 (516 done) | Stage 5 done | S6.5 |
 | **7. Income Tax live** | HMRC's approval after SDST's answer, the production scope, a release and a reconnect; shadow mode and the pilot | 2 | SDST confirms (A4 a) | S7.3 |
 | **8. Later** | 07's C12: Income Tax filing, the Assist APIs, the Self Assessment account, each after its own design pass (parked list) | — | HMRC availability; owner decisions | — |
-| **11. Phase 11: client files, messages and onboarding** | The owner's approval of 25 Dec 2026 (OD-146; `08_Client_Files_Messages_Onboarding.md`). Block 11A clears the way: the decisions, the unzipper override (OD-134 as changed), what else the audits report, the plan tools, the Close of `fix/key-and-temp-store` and block 11B's design. Then blocks 11B to 11I in 08 §11's order, each filed by its own design task and switched on by its own task. *(25 Dec 2026, P11.6)* Block 11B, client folders and tags, is filed: P11.7 to P11.72, on twelve branches | 384 (335 done) | Now (the owner's approval of 25 Dec 2026, OD-146) | Each block's switch-on task and its Installer pass (A21 to A26). For block 11B: P11.71, after A21 and A26 |
+| **11. Phase 11: client files, messages and onboarding** | The owner's approval of 25 Dec 2026 (OD-146; `08_Client_Files_Messages_Onboarding.md`). Block 11A clears the way: the decisions, the unzipper override (OD-134 as changed), what else the audits report, the plan tools, the Close of `fix/key-and-temp-store` and block 11B's design. Then blocks 11B to 11I in 08 §11's order, each filed by its own design task and switched on by its own task. *(25 Dec 2026, P11.6)* Block 11B, client folders and tags, is filed: P11.7 to P11.72, on twelve branches | 384 (347 done) | Now (the owner's approval of 25 Dec 2026, OD-146) | Each block's switch-on task and its Installer pass (A21 to A26). For block 11B: P11.71, after A21 and A26 |
 
 ### The order in full
 
@@ -21587,7 +21587,7 @@ What every task of the block keeps to:
   - Commit: `feat(messages): set a mailbox up, try it and stop reading it`
   - Note: `c5768d0`. `src/main/messages/mail/mailboxes.ts`, `src/shared/contracts/mailboxes.ts`, `tests/main/messages/mail/mailboxes.test.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.213 Let the app itself act where nobody is signed in to do it
+- [x] P11.213 Let the app itself act where nobody is signed in to do it — 245dd59
   - Why: 08 §7.3: an email that is plainly one client’s is filed with nobody asking. Until now each rule took a person.
   - Files: `src/main/access/policy.ts`, `src/main/intake/access.ts`, `tests/main/policy.test.ts`
   - Depends on: P11.212
@@ -21595,8 +21595,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/main/policy.test.ts tests/main/access`
   - Branch: `feat/email-in`
   - Commit: `refactor(access): let the app itself act where the rules say it may`
+  - Note: `245dd59`. `src/main/access/policy.ts`, `src/main/intake/access.ts`, `tests/main/policy.test.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.214 Let the app itself put a file in a client’s folder
+- [x] P11.214 Let the app itself put a file in a client’s folder — f093936
   - Why: The task before.
   - Files: `src/main/files/add.ts`, `src/main/files/listing.ts`, `tests/main/files/listing.test.ts`
   - Depends on: P11.213
@@ -21604,8 +21605,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/main/files`
   - Branch: `feat/email-in`
   - Commit: `refactor(files): let the app itself put a file in a client's folder`
+  - Note: `f093936`. `src/main/files/add.ts`, `src/main/files/listing.ts`, `tests/main/files/listing.test.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.215 Let the app itself write in a client’s conversation
+- [x] P11.215 Let the app itself write in a client’s conversation — 07fea72
   - Why: The task before.
   - Files: `src/main/records/comms/common.ts`, `src/main/records/comms/communications.ts`, `src/main/records/comms/documents.ts`
   - Depends on: P11.214
@@ -21613,8 +21615,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/main/comms`
   - Branch: `feat/email-in`
   - Commit: `refactor(comms): let the app itself write in a client's conversation`
+  - Note: `07fea72`. `src/main/records/comms/common.ts`, `src/main/records/comms/communications.ts`, `src/main/records/comms/documents.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.216 Find who has an address
+- [x] P11.216 Find who has an address — 5ba866c
   - Why: 08 §7.3.
   - Files: `src/main/intake/duplicates.ts`, `tests/main/intake/duplicates.test.ts`
   - Depends on: P11.215
@@ -21622,8 +21625,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/main/intake/duplicates.test.ts`
   - Branch: `feat/email-in`
   - Commit: `feat(intake): find who has an address`
+  - Note: `5ba866c`. `src/main/intake/duplicates.ts`, `tests/main/intake/duplicates.test.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.217 Encrypt what was never a file on this PC
+- [x] P11.217 Encrypt what was never a file on this PC — 71920d5
   - Why: An email comes from the server as bytes. Writing it plain to the disk to encrypt it from there would leave it lying open.
   - Files: `src/main/backup/crypto.ts`, `src/main/records/comms/at-rest.ts`
   - Depends on: P11.216
@@ -21631,8 +21635,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/main/comms tests/main/backup`
   - Branch: `feat/email-in`
   - Commit: `feat(comms): encrypt what was never a file on this PC`
+  - Note: `71920d5`. `src/main/backup/crypto.ts`, `src/main/records/comms/at-rest.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.218 Hold files that come as bytes
+- [x] P11.218 Hold files that come as bytes — 7054c08
   - Why: The task before.
   - Files: `src/main/messages/held-files.ts`, `tests/main/messages/held-files.test.ts`
   - Depends on: P11.217
@@ -21640,8 +21645,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/main/messages/held-files.test.ts`
   - Branch: `feat/email-in`
   - Commit: `feat(messages): hold files that come as bytes`
+  - Note: `7054c08`. `src/main/messages/held-files.ts`, `tests/main/messages/held-files.test.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.219 Hold an email whole
+- [x] P11.219 Hold an email whole — 3ee2f69
   - Why: 08 §7.3.
   - Files: `src/main/messages/messages.ts`, `src/shared/contracts/messages.ts`
   - Depends on: P11.218
@@ -21649,8 +21655,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/main/messages`
   - Branch: `feat/email-in`
   - Commit: `feat(messages): hold an email whole`
+  - Note: `3ee2f69`. `src/main/messages/messages.ts`, `src/shared/contracts/messages.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.220 File an email with its files and itself
+- [x] P11.220 File an email with its files and itself — 26b21a7
   - Why: 08 §7.3; US-MAIL-03.
   - Files: `src/main/messages/filing.ts`, `src/main/messages/file-to-client.ts`, `src/main/messages/file-to-enquiry.ts`
   - Depends on: P11.219
@@ -21658,8 +21665,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/main/messages`
   - Branch: `feat/email-in`
   - Commit: `feat(messages): file an email with its files and itself`
+  - Note: `26b21a7`. `src/main/messages/file-to-client.ts`, `src/main/messages/file-to-enquiry.ts`, `src/main/messages/filing.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.221 Know the practice’s own addresses
+- [x] P11.221 Know the practice’s own addresses — 01b8330
   - Why: 08 §7.3: what the practice’s people send each other is nobody’s enquiry.
   - Files: `src/main/messages/mail/own.ts` (new), `src/main/email/service.ts`, `tests/main/messages/mail/own.test.ts` (new)
   - Depends on: P11.220
@@ -21667,8 +21675,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/main/messages/mail/own.test.ts`
   - Branch: `feat/email-in`
   - Commit: `feat(messages): know the practice's own addresses`
+  - Note: `01b8330`. `src/main/email/service.ts`, `src/main/messages/mail/own.ts`, `tests/main/messages/mail/own.test.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.222 Decide what becomes of an email
+- [x] P11.222 Decide what becomes of an email — 76c46ad
   - Why: 08 §7.3; OD-151; US-MAIL-03, US-MAIL-04. The rules are `04_TRD.md` §9.22’s.
   - Files: `src/main/messages/mail/take.ts` (new), `tests/main/messages/mail/take.test.ts` (new), `tests/main/messages/mail/kit.ts` (new)
   - Depends on: P11.221
@@ -21676,8 +21685,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/main/messages/mail/take.test.ts`
   - Branch: `feat/email-in`
   - Commit: `feat(messages): decide what becomes of an email`
+  - Note: `76c46ad`. `src/main/messages/mail/take.ts`, `tests/main/messages/mail/kit.ts`, `tests/main/messages/mail/take.test.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.223 Check every mailbox for what is new
+- [x] P11.223 Check every mailbox for what is new — 8261c2f
   - Why: 08 §7.2; US-MAIL-02.
   - Files: `src/main/messages/mail/check.ts` (new), `tests/main/messages/mail/check.test.ts` (new), `tests/main/messages/mail/kit.ts`
   - Depends on: P11.222
@@ -21685,8 +21695,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/main/messages/mail/check.test.ts`
   - Branch: `feat/email-in`
   - Commit: `feat(messages): check every mailbox for what is new`
+  - Note: `8261c2f`. `src/main/messages/mail/check.ts`, `tests/main/messages/mail/check.test.ts`, `tests/main/messages/mail/kit.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.224 Make a new client’s folder for the first thing filed there
+- [x] P11.224 Make a new client’s folder for the first thing filed there — 9196570
   - Why: Found by running the built app: a client added since the last scan has no folder yet, so their first email waited on the review list for no reason a person could see.
   - Files: `src/main/files/folders.ts`, `src/main/messages/file-to-client.ts`, `tests/main/messages/mail/take.test.ts`
   - Depends on: P11.223
@@ -21694,6 +21705,7 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/main/files tests/main/messages`
   - Branch: `feat/email-in`
   - Commit: `fix(messages): make a new client's folder for the first thing filed there`
+  - Note: `9196570`. `src/main/files/folders.ts`, `src/main/messages/file-to-client.ts`, `tests/main/messages/mail/take.test.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
 - [ ] P11.225 Add the `mailboxes` switch, off
   - Why: OD-146 (2): each stage merges behind a switch that is off.

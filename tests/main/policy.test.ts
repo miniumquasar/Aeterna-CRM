@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { assertClientAccess, clientScopeSql, requirePartnerToDelete, requireRole, seesAllClients, type Role } from '@main/access/policy'
+import { SYSTEM_ACTOR } from '@main/access/audit'
+import { assertClientAccess, clientScopeSql, personIdOf, requirePartnerToDelete, requireRole, seesAllClients, type Role } from '@main/access/policy'
 import { UserFacingError } from '@main/ipc/errors'
 import { actorFor, addClient, createTestDb } from '../helpers/db'
 
@@ -103,6 +104,14 @@ describe('assertClientAccess', () => {
     const { db } = threeClients()
     expect(code(() => assertClientAccess(db, actorFor(role), 99999))).toBe('not_found')
     expect(() => assertClientAccess(db, actorFor(role), 99999)).toThrow('That client no longer exists.')
+  })
+
+  it('lets the app itself reach every client that is there, as nobody', () => {
+    const { db, mine, theirs, nobodys } = threeClients()
+    expect(personIdOf(SYSTEM_ACTOR)).toBeNull()
+    expect(personIdOf(actorFor('staff'))).toBe(actorFor('staff').id)
+    expect([mine, theirs, nobodys].map((id) => code(() => assertClientAccess(db, SYSTEM_ACTOR, id)))).toEqual([null, null, null])
+    expect(code(() => assertClientAccess(db, SYSTEM_ACTOR, 999))).toBe('not_found')
   })
 
   it('refuses nobody signed in before it looks the client up', () => {

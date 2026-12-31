@@ -9,10 +9,11 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { MAX_DOCUMENT_BYTES } from '@shared/domain/comms'
 import type { Db } from '@main/db/connection'
 import { clearStray, heldPath, nameProgram, NEVER_OPENED, NOT_OPENED_HERE, openHeldFile, removeHeld, takeIn, writeHeldTo, type HeldFile, type TakenIn } from '@main/messages/held-files'
 import type * as AtRest from '@main/records/comms/at-rest'
-import { removeOpenedCopies, setDocumentsKey } from '@main/records/comms/documents'
+import { NOT_STORED, removeOpenedCopies, setDocumentsKey } from '@main/records/comms/documents'
 import { createTestDb } from '../../helpers/db'
 
 /** Whether each file taken in was asked to be read back once it was encrypted. */
@@ -73,6 +74,28 @@ describe('taking a file in', () => {
     const stored = readFileSync(heldPath(deps.heldRoot, 7))
     expect(stored.includes('passport')).toBe(false)
     expect(readFileSync(source, 'utf8')).toBe(CONTENT)
+  })
+
+  it('takes one the app was given itself, which comes out as it was and as from the disk', async () => {
+    const MIB = 1024 * 1024
+    for (const size of [0, 1, MIB - 1, MIB, MIB + 1, 2 * MIB]) {
+      const content = Buffer.alloc(size, 'made up ')
+      const name = `../${size}.pdf`
+      const got = await takeIn(db, { name, content }, deps)
+      if ('skip' in got) throw new Error(got.skip)
+      expect([got.fileName, got.sizeBytes, got.sha256]).toEqual([(await taken(given(`${size}.pdf`, content.toString()))).fileName, size, createHash('sha256').update(content).digest('hex')])
+      got.place(size + 1)
+      const out = join(dir, `out ${size}`)
+      await writeHeldTo(db, { id: size + 1, file_name: 'x.pdf', size_bytes: size, sha256: got.sha256 }, out, deps)
+      expect(readFileSync(out).equals(content)).toBe(true)
+    }
+    expect(await nameProgram({ name: 'run.exe', content: Buffer.from('x') }, deps)).toEqual({ fileName: 'run.exe', sizeBytes: 1, sha256: createHash('sha256').update('x').digest('hex') })
+  })
+
+  it('doesn’t take one the app was given that is larger than any file may be, a program’s name included', async () => {
+    const content = { length: MAX_DOCUMENT_BYTES + 1 } as Buffer
+    expect(await takeIn(db, { name: 'huge.pdf', content }, deps)).toEqual({ skip: NOT_STORED.tooLarge })
+    expect(await nameProgram({ name: 'huge.exe', content }, deps)).toEqual({ skip: NOT_STORED.tooLarge })
   })
 
   it('leaves nothing of one that isn’t recorded after all, before or after it has its number', async () => {

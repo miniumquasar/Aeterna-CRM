@@ -128,6 +128,12 @@ function readSettings(db: Db, canChange: boolean): EmailSettings {
   }
 }
 
+/** The addresses the practice's emails are sent from, or ask to be answered at. */
+export function practiceSendsAs(db: Db): string[] {
+  const s = readSettings(db, false)
+  return [s.replyTo, s.smtp.from, s.smtp.username, s.microsoft365.account, s.resend.from].filter((address): address is string => !!address)
+}
+
 const canChangeEmail = (actor: Actor): boolean => roleAtLeast(actor.role, 'manager')
 
 /** The settings, for Settings → Email (partners and managers). */

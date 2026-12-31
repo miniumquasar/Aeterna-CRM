@@ -12,6 +12,9 @@
  *
  * One this person may not see is counted and not named, so a member of staff
  * learns that somebody should look, and nothing about whom.
+ *
+ * whoHasAddress() is the narrower question an email that has just been read
+ * asks.
  */
 import type { EnquiryDuplicates, EnquiryMatch, EnquiryMatchReason } from '@shared/contracts/intake'
 import { whatsappNumber } from '@shared/domain/comms'
@@ -78,6 +81,19 @@ function holders(db: Db, column: 'email' | 'phone', key: string | null, keyOf: (
     .all() as Array<{ kind: string; id: number; value: string }>
   for (const row of rows) if (keyOf(row.value) === key) found.add(`${row.kind}:${row.id}`)
   return found
+}
+
+/**
+ * Everybody the practice knows with this email address, on their own record or
+ * a contact's: clients, current and past, and enquiries that are open. What an
+ * email is filed by without anybody being asked (src/main/messages/mail/), so
+ * it is the address and nothing else that counts.
+ */
+export function whoHasAddress(db: Db, address: string): Array<Pick<EnquiryMatch, 'kind' | 'id'>> {
+  const isOpen = db.prepare(`SELECT 1 FROM enquiries WHERE id = ? AND status IN (${OPEN_ENQUIRY_STATUSES.map((s) => `'${s}'`).join(', ')})`)
+  return [...holders(db, 'email', senderKey('email', address), (v) => senderKey('email', v))]
+    .map((key) => ({ kind: key.startsWith('client:') ? ('client' as const) : ('enquiry' as const), id: Number(key.slice(key.indexOf(':') + 1)) }))
+    .filter((who) => who.kind === 'client' || isOpen.get(who.id) !== undefined)
 }
 
 /**

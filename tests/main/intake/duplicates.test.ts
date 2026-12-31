@@ -9,7 +9,7 @@ import type { Actor } from '@shared/domain/roles'
 import { openMemoryDatabase, type Db } from '@main/db/connection'
 import { migrate } from '@main/db/migrate'
 import { MIGRATIONS } from '@main/db/migrations'
-import { findDuplicates, MOST_MATCHES } from '@main/intake/duplicates'
+import { findDuplicates, MOST_MATCHES, whoHasAddress } from '@main/intake/duplicates'
 
 const PARTNER = { id: 1, name: 'Pat Partner', role: 'partner' } as Actor
 const SAM = { id: 3, name: 'Sam Staff', role: 'staff' } as Actor
@@ -29,6 +29,21 @@ beforeEach(() => {
 
 const find = (values: EnquiryInput, actor = PARTNER, id: number | null = null): EnquiryDuplicates => findDuplicates(db, actor, { id, values })
 const named = (d: EnquiryDuplicates): string[] => d.matches.map((m) => `${m.kind} ${m.id}: ${m.by.join(', ')}`)
+
+describe('who has an address', () => {
+  it('is every client, a past one and a contact’s included, and every open enquiry, by the address alone', () => {
+    expect(whoHasAddress(db, 'OFFICE@example.com')).toEqual([{ kind: 'client', id: 1 }])
+    expect(whoHasAddress(db, 'Tam Quay <tam@example.com>')).toEqual([{ kind: 'client', id: 2 }])
+    expect(whoHasAddress(db, 'ann.lee@example.com')).toEqual([{ kind: 'enquiry', id: 1 }])
+    db.prepare("INSERT INTO client_contacts (client_id, name, email) VALUES (2, 'Ann Lee', 'ann.lee@example.com'), (2, 'Ann', 'Ann.Lee@example.com')").run()
+    expect(whoHasAddress(db, 'ann.lee@example.com')).toEqual([{ kind: 'client', id: 2 }, { kind: 'enquiry', id: 1 }])
+  })
+
+  it('is nobody for an address nobody has, one that is none, and a lost enquiry’s', () => {
+    db.prepare("UPDATE enquiries SET email = 'dock@example.com' WHERE id = 3").run()
+    expect(['dock@example.com', 'nobody@example.com', 'office', ''].map((a) => whoHasAddress(db, a))).toEqual([[], [], [], []])
+  })
+})
 
 describe('what an enquiry may duplicate', () => {
   it('is a client with the same company number, however it was typed', () => {

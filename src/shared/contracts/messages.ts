@@ -12,7 +12,7 @@
  */
 import type { DocumentCategory } from '../domain/comms'
 import type { CivilDate } from '../domain/dates'
-import type { MessageChannel, SenderRule } from '../domain/messages'
+import type { MessageChannel, MessageWait, SenderRule } from '../domain/messages'
 import type { ChannelSpec, ChannelTable } from '../ipc/spec'
 import type { EnquiryInput, EnquiryMatch } from './intake'
 
@@ -43,6 +43,10 @@ export interface HeldMessage {
   files: number
   /** The day it is deleted if nobody acts. */
   deleteOn: CivilDate
+  /** The practice sent it, and its Sent folder was read: the sender is then whom it was sent to. */
+  sent?: true
+  /** Why the app didn't file it by itself. Not there for one added by hand. */
+  waitsFor?: MessageWait
 }
 
 export interface HeldMessagePage {
@@ -76,6 +80,8 @@ export interface HeldMessageDetail extends Omit<HeldMessage, 'files' | 'preview'
   files: HeldFileSummary[]
   /** How many messages of this sender's wait, this one among them: what blocking the sender deletes. */
   fromSender: number
+  /** The practice's own email that it answers, when it names one the app knows. */
+  answers?: { subject: string | null; sentAt: string; clientName: string }
 }
 
 /** A message a person adds by hand: one that came another way. */
@@ -143,7 +149,14 @@ export interface FileToEnquiryInput {
   files: HeldFileChoice[]
 }
 
-/** What that came to. */
+/** What attaching one to a client came to. */
+export interface FiledToClient {
+  clientId: number
+  /** Why the email itself isn't in the client's folder, in words, when it should have been. */
+  emailNotKept?: string
+}
+
+/** What attaching one to an enquiry came to. */
 export interface FiledToEnquiry {
   enquiryId: number
   /** The files its folder didn't take, which are kept encrypted with it instead, each with why. */
@@ -202,7 +215,7 @@ export interface MessagesContract {
   /** The files kept encrypted with an enquiry, for whoever may work on it. */
   'messages.kept': ChannelSpec<{ enquiryId: number }, KeptFile[]>
   /** Attaches one to a client: its text, and each file where it was chosen to go. */
-  'messages.fileToClient': ChannelSpec<FileToClientInput, { clientId: number }>
+  'messages.fileToClient': ChannelSpec<FileToClientInput, FiledToClient>
   /** Attaches one to an open enquiry, or makes a new one of it. */
   'messages.fileToEnquiry': ChannelSpec<FileToEnquiryInput, FiledToEnquiry>
   /** Deletes one, with its files. */

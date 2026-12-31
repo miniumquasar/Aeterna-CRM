@@ -13,7 +13,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import type { ClientFile, ClientFiles } from '@shared/contracts/files'
 import type { Actor } from '@shared/domain/roles'
-import { MOST_ELSEWHERE_NAMED, holdersIn, listClientFiles, sameContentOf } from '@main/files/listing'
+import { MOST_ELSEWHERE_NAMED, holdersIn, listClientFiles, sameContentOf, sameFileOf } from '@main/files/listing'
 import type { LocationState } from '@main/files/location'
 import { SUB_FOLDERS } from '@main/files/names'
 import { actorFor, addClient, createTestDb } from '../../helpers/db'
@@ -435,6 +435,17 @@ describe('files that hold the same content', () => {
     file(alderFolder, 'b.pdf', { sha256: sha('b') })
     expect(sameContentOf(db, staff, alder, [])).toEqual(new Map())
     expect(sameContentOf(db, staff, alder, [sha('a'), sha('a'), sha('c')])).toEqual(new Map([[sha('a'), { files: [a], elsewhere: [], elsewhereMore: 0, hidden: 1 }]]))
+  })
+
+  it('finds a client’s own file with a content, the oldest that is there, and never another client’s or an empty one', () => {
+    const { db, alder, file, alderFolder, birchFolder } = setUp()
+    file(birchFolder, 'a.pdf', { sha256: sha('a') })
+    expect(sameFileOf(db, alder, sha('a'))).toBeNull()
+    const first = file(alderFolder, 'a.pdf', { sha256: sha('a') })
+    file(alderFolder, 'copy of a.pdf', { sha256: sha('a') })
+    expect(sameFileOf(db, alder, sha('a'))).toBe(first)
+    db.prepare('UPDATE client_files SET size_bytes = 0 WHERE sha256 = ?').run(sha('a'))
+    expect(sameFileOf(db, alder, sha('a'))).toBeNull()
   })
 })
 

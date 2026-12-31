@@ -15,12 +15,17 @@
  * are the held files that are needed no longer removed: whatever stops the app
  * on the way, no file is lost. An enquiry can keep a file encrypted, so there
  * the change is first, and a file the folder won't take stays kept with it.
+ *
+ * An email that was read from a mailbox (block 11D) is itself a file too, and
+ * nobody is asked about it: it goes into *Correspondence*, where any mail
+ * program can open it, and nowhere while there are no client folders. What the
+ * practice sent goes there with it, since it is not something that came in.
  */
 import { HELD_FILE_PLACES, type HeldFilePlace } from '@shared/contracts/messages'
 import { DOCUMENT_CATEGORIES, type DocumentCategory } from '@shared/domain/comms'
 import { todayInLondon } from '@shared/domain/dates'
 import type { ClientFileSource } from '@shared/domain/files'
-import type { Actor } from '@shared/domain/roles'
+import type { Doer } from '../access/policy'
 import type { Db } from '../db/connection'
 import type { MessageFilesRow, MessagesRow } from '../db/schema.generated'
 import type { AddDeps, FileToWrite } from '../files/add'
@@ -37,8 +42,11 @@ export interface FilingDeps {
   findPlace(): Promise<AddDeps | null>
 }
 
-/** The sub-folder a message's files are put in, a client's and an enquiry's alike. */
+/** The sub-folder for the files that came with a message, a client's and an enquiry's alike. */
 export const INCOMING = 'Incoming'
+/** The one for an email itself, and for the files the practice sent. */
+export const CORRESPONDENCE = 'Correspondence'
+export const subFolderFor = (message: Pick<MessagesRow, 'direction'>): string => (message.direction === 'outgoing' ? CORRESPONDENCE : INCOMING)
 
 /** Why the message still waits, when a file couldn't be put in its client's folder. */
 export const stillWaits = (fileName: string, reason: string): string => `“${fileName}” couldn’t be put in the folder. ${reason} The message still waits, so you can try again or choose the encrypted store for it.`
@@ -69,19 +77,23 @@ export function choicesFor(files: readonly MessageFilesRow[], given: unknown): C
   return waiting.map((file) => ({ file, ...(chosen.get(file.id) as { to: HeldFilePlace; category: DocumentCategory | null }) }))
 }
 
-/** How a file is named in a folder: the day the message was sent, who sent it, and its own name. '2026-12-30 Ann Lee - passport.jpg' */
-export function filedName(message: Pick<MessagesRow, 'sent_at' | 'sender_name' | 'sender_address'>, fileName: string): string {
+/** How a file is named in a folder: the day the message was sent, who sent it or whom to, and its own name. '2026-12-30 Ann Lee - passport.jpg' */
+export function filedName(message: Pick<MessagesRow, 'sent_at' | 'sender_name' | 'sender_address' | 'direction'>, fileName: string): string {
   const who = Array.from(senderInWords(message)).slice(0, 40).join('').trim()
-  return `${todayInLondon(new Date(String(message.sent_at)))} ${who} - ${fileName}`
+  return `${todayInLondon(new Date(String(message.sent_at)))} ${message.direction === 'outgoing' ? 'to ' : ''}${who} - ${fileName}`
 }
 
-/** The place the folder's files go to, looked for only when there are any. */
-export async function placeFor(choices: readonly Choice[], deps: Pick<FilingDeps, 'findPlace'>): Promise<AddDeps | null> {
-  if (!choices.some((choice) => choice.to === 'folder')) return null
+/** The place the folder's files and the email itself go to, looked for only when there are any. Refused when a file was meant for it and it can't be used. */
+export async function placeFor(choices: readonly Choice[], email: MessageFilesRow | null, deps: Pick<FilingDeps, 'findPlace'>): Promise<AddDeps | null> {
+  const wanted = choices.some((choice) => choice.to === 'folder')
+  if (!wanted && email === null) return null
   const place = await deps.findPlace()
-  if (!place) throw conflict(NO_PLACE)
+  if (!place && wanted) throw conflict(NO_PLACE)
   return place
 }
+
+/** Where the email itself goes: into the folder, where there is one. */
+export const emailChoice = (email: MessageFilesRow | null, place: AddDeps | null): Choice[] => (email === null ? [] : [{ file: email, to: place ? 'folder' : 'none', category: null }])
 
 /** A file for the folder, as the files domain takes one. Its record on the message says where it went, in the change that records it there. */
 function toWrite(db: Db, message: MessagesRow, file: MessageFilesRow, heldRoot: string, now: Date): FileToWrite {
@@ -118,7 +130,7 @@ export async function writeOut<S extends { name: string; reason: string }>(
 }
 
 /** Copies a held or a kept file, encrypted as it is, into the encrypted store of the client with this code. */
-export const copyIntoStore = (db: Db, actor: Actor, clientCode: string, file: MessageFilesRow, deps: Pick<FilingDeps, 'heldRoot' | 'documentsRoot'>): Promise<StoredCopy> =>
+export const copyIntoStore = (db: Db, actor: Doer, clientCode: string, file: MessageFilesRow, deps: Pick<FilingDeps, 'heldRoot' | 'documentsRoot'>): Promise<StoredCopy> =>
   storeEncryptedCopy(db, actor, { clientCode, from: heldPath(deps.heldRoot, file.id), fileName: file.file_name, sizeBytes: file.size_bytes, sha256: file.sha256 }, deps.documentsRoot)
 
 /** What the files a message came with are recorded as having come by. */

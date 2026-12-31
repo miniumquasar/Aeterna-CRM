@@ -41,7 +41,7 @@ import { extname, join } from 'node:path'
 import type { ClientFile, ClientFiles, ClientFolderStatus, SameContent } from '@shared/contracts/files'
 import type { ClientFileSource, ClientFileState } from '@shared/domain/files'
 import { roleAtLeast, type Actor } from '@shared/domain/roles'
-import { assertClientAccess, seesAllClients } from '../access/policy'
+import { assertClientAccess, personIdOf, seesAllClients, type Doer } from '../access/policy'
 import type { Db } from '../db/connection'
 import type { ClientFilesRow } from '../db/schema.generated'
 import { opensDirectly } from '../records/comms/documents'
@@ -96,7 +96,7 @@ function placeOf(row: { rel_path: string; state: ClientFileState }): Pick<Client
  * present or a sealed file has. See the header for who is named and who is
  * only counted.
  */
-export function sameContentOf(db: Db, actor: Actor, clientId: number, sha256s: readonly string[]): Map<string, SameContent> {
+export function sameContentOf(db: Db, actor: Doer, clientId: number, sha256s: readonly string[]): Map<string, SameContent> {
   const found = new Map<string, SameContent>()
   const holders = db
     .prepare(
@@ -114,13 +114,20 @@ export function sameContentOf(db: Db, actor: Actor, clientId: number, sha256s: r
     if (!entry) found.set(row.sha256, (entry = { files: [], elsewhere: [], elsewhereMore: 0, hidden: 0 }))
     const theirs = row.client_id
     if (theirs === clientId) entry.files.push(row.id)
-    else if (theirs === null || !(everyClient || row.assigned_to === actor.id)) entry.hidden++
+    else if (theirs === null || !(everyClient || row.assigned_to === personIdOf(actor))) entry.hidden++
     else if (entry.elsewhere.length >= MOST_ELSEWHERE_NAMED) entry.elsewhereMore++
     // A folder that has a client has that client's code and name: the join gave them.
     else entry.elsewhere.push({ id: row.id, fileName: row.file_name, subFolder: placeOf(row).subFolder, client: { id: theirs, code: row.client_code as string, name: row.client_name as string } })
   }
   return found
 }
+
+/** A file of the client's own that holds this content, the oldest first: for what need not be there twice. An empty file is no file's copy. */
+export const sameFileOf = (db: Db, clientId: number, sha256: string): number | null =>
+  (db
+    .prepare("SELECT f.id FROM client_files f JOIN file_folders ff ON ff.id = f.folder_id WHERE ff.client_id = ? AND f.sha256 = ? AND f.size_bytes > 0 AND f.state IN ('present', 'sealed') ORDER BY f.id LIMIT 1")
+    .pluck()
+    .get(clientId, sha256) as number | undefined) ?? null
 
 /** How many files hold a content, whoever's they are. */
 export const holdersIn = (entry: SameContent): number => entry.files.length + entry.elsewhere.length + entry.elsewhereMore + entry.hidden

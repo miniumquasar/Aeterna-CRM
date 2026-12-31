@@ -5,25 +5,26 @@
  *  - Managers and partners: every enquiry, and those that are nobody's yet.
  *  - Staff: the enquiries they own, and no others. One a member of staff adds
  *    is theirs.
+ *  - The app itself, when it files an email that is plainly one's: every one.
  *
  * As for clients (src/main/access/policy.ts), one that isn't there is
  * `not_found` and one that is somebody else's is `forbidden`.
  */
 import type { Actor } from '@shared/domain/roles'
-import { seesAllClients, type ScopeSql } from '../access/policy'
+import { personIdOf, seesAllClients, type Doer, type ScopeSql } from '../access/policy'
 import type { Db } from '../db/connection'
 import type { EnquiriesRow } from '../db/schema.generated'
 import { UserFacingError, forbidden, notFound } from '../ipc/errors'
 
 /** Whether this person sees every enquiry. */
-export const seesAllEnquiries = (actor: Actor): boolean => seesAllClients(actor)
+export const seesAllEnquiries = (actor: Doer): boolean => seesAllClients(actor)
 
 /** The enquiry's row, if it is there and this person may work on it; otherwise a refusal in plain words. */
-export function enquiryFor(db: Db, actor: Actor | null, enquiryId: number): EnquiriesRow {
+export function enquiryFor(db: Db, actor: Doer | null, enquiryId: number): EnquiriesRow {
   if (!actor) throw new UserFacingError('unauthenticated', 'Sign in to carry on.')
   const row = db.prepare('SELECT * FROM enquiries WHERE id = ?').get(enquiryId) as EnquiriesRow | undefined
   if (!row) throw notFound('That enquiry no longer exists.')
-  if (!seesAllEnquiries(actor) && row.owner_id !== actor.id) {
+  if (!seesAllEnquiries(actor) && row.owner_id !== personIdOf(actor)) {
     throw forbidden('That enquiry isn’t yours. Ask a manager or a partner if you need to work on it.')
   }
   return row

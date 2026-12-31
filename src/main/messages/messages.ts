@@ -14,10 +14,11 @@
  * can reach it, so staff don't see it.
  */
 import { HELD_PAGE_SIZE, type HeldFileSummary, type HeldMessage, type HeldMessageDetail, type HeldMessagePage, type MessageAdded } from '@shared/contracts/messages'
-import { MESSAGE_CHANNELS, MESSAGE_LIMITS, isProgramFile, senderKey, type MessageChannel, type MessageSource } from '@shared/domain/messages'
+import type { CommDirection } from '@shared/domain/comms'
+import { MESSAGE_CHANNELS, MESSAGE_LIMITS, isProgramFile, senderKey, type MessageChannel, type MessagePart, type MessageSource, type MessageWait } from '@shared/domain/messages'
 import type { Actor } from '@shared/domain/roles'
-import { recordChange, type SystemActor } from '../access/audit'
-import { requireRole } from '../access/policy'
+import { recordChange } from '../access/audit'
+import { personIdOf, requireRole, type Doer } from '../access/policy'
 import type { Db } from '../db/connection'
 import type { MessageFilesRow, MessagesRow } from '../db/schema.generated'
 import { conflict, invalid, notFound } from '../ipc/errors'
@@ -25,7 +26,7 @@ import { oneOf, optionalInteger, optionalOneOf, optionalText, record, requiredTe
 import { intakePeriods } from '../intake/settings'
 import { optionalInstant } from '../records/comms/common'
 import { opensDirectly } from '../records/comms/documents'
-import { nameProgram, takeIn, type HeldDeps, type TakenIn } from './held-files'
+import { nameProgram, takeIn, type GivenFile, type HeldDeps, type TakenIn } from './held-files'
 import { countTurnedAway, ruleFor } from './senders'
 
 /** A message as whatever read it gives it. */
@@ -40,8 +41,17 @@ export interface IncomingMessage {
   /** Plain text. */
   body: string
   sentAt: string
-  /** The files that came with it, by their paths: only the main process ever gives them. */
-  files: readonly string[]
+  /** The files that came with it, by their paths, which only the main process ever gives, or as the app was given them itself. */
+  files: ReadonlyArray<string | GivenFile>
+  /** Which way it went: incoming unless it is said. On an outgoing one the sender is whom it was sent to. */
+  direction?: CommDirection
+  /** The email itself, as it came (block 11D). */
+  email?: GivenFile
+  mailboxId?: number | null
+  /** The practice's own message that it answers. */
+  answersId?: number | null
+  /** Why it waits for a person, for one that was read from a mailbox. */
+  waitsFor?: MessageWait | null
 }
 
 export type HoldOutcome = ({ outcome: 'held' } & MessageAdded) | { outcome: 'blocked' } | { outcome: 'known'; id: number }
@@ -53,22 +63,23 @@ export const TOO_MANY = `A message keeps at most ${MESSAGE_LIMITS.files} files.`
 export const keyOf = (channel: MessageChannel, address: string): string => senderKey(channel, address) ?? address.normalize('NFKC').trim().toLowerCase()
 
 /** Stores a message until a person decides, or says why it isn't stored. */
-export async function holdMessage(db: Db, by: Actor | SystemActor, message: IncomingMessage, deps: HeldDeps, now: Date): Promise<HoldOutcome> {
+export async function holdMessage(db: Db, by: Doer, message: IncomingMessage, deps: HeldDeps, now: Date): Promise<HoldOutcome> {
   const key = keyOf(message.channel, message.senderAddress)
   const known = (): number | undefined =>
     message.outsideId === null ? undefined : (db.prepare('SELECT id FROM messages WHERE channel = ? AND outside_id = ?').pluck().get(message.channel, message.outsideId) as number | undefined)
   const before = known()
   if (before !== undefined) return { outcome: 'known', id: before }
-  const rule = ruleFor(db, message.channel, key)
+  // A block is on what somebody sends the practice, never on what the practice sends them.
+  const rule = message.direction === 'outgoing' ? null : ruleFor(db, message.channel, key)
   if (rule?.rule === 'blocked') {
     countTurnedAway(db, rule.id)
     return { outcome: 'blocked' }
   }
 
   // The files first, each encrypted and read back; nothing names them until the message is written.
-  const kept: Array<{ file: Pick<TakenIn, 'fileName' | 'sizeBytes' | 'sha256'>; taken: TakenIn | null }> = []
+  const kept: Array<{ file: Pick<TakenIn, 'fileName' | 'sizeBytes' | 'sha256'>; taken: TakenIn | null; part: MessagePart }> = []
   const skipped: MessageAdded['skipped'] = []
-  const nameOf = (path: string): string => path.split(/[\\/]/).at(-1) ?? ''
+  const nameOf = (file: string | GivenFile): string => (typeof file === 'string' ? (file.split(/[\\/]/).at(-1) ?? '') : file.name)
   try {
     for (const [i, path] of message.files.entries()) {
       const name = nameOf(path)
@@ -77,16 +88,21 @@ export async function holdMessage(db: Db, by: Actor | SystemActor, message: Inco
       } else if (isProgramFile(name)) {
         const program = await nameProgram(path, deps)
         if ('skip' in program) skipped.push({ name, reason: program.skip })
-        else kept.push({ file: program, taken: null })
+        else kept.push({ file: program, taken: null, part: 'file' })
       } else {
         const taken = await takeIn(db, path, deps)
         if ('skip' in taken) skipped.push({ name, reason: taken.skip })
-        else kept.push({ file: taken, taken })
+        else kept.push({ file: taken, taken, part: 'file' })
       }
+    }
+    if (message.email) {
+      const taken = await takeIn(db, message.email, deps)
+      // Without it the message still has its text and its files.
+      if (!('skip' in taken)) kept.push({ file: taken, taken, part: 'email' })
     }
 
     const at = now.toISOString()
-    const userId = 'id' in by ? by.id : null
+    const userId = personIdOf(by)
     return db.transaction((): HoldOutcome => {
       // Asked again: another PC may have read the same mailbox while the files were being copied.
       const meanwhile = known()
@@ -97,16 +113,19 @@ export async function holdMessage(db: Db, by: Actor | SystemActor, message: Inco
       const id = Number(
         db
           .prepare(
-            `INSERT INTO messages (channel, source, outside_id, sender_name, sender_address, sender_key, subject, body, sent_at, delete_on, created_at, updated_at)
-             VALUES (@channel, @source, @outsideId, @senderName, @senderAddress, @key, @subject, @body, @sentAt, ${DELETE_ON.replace('created_at', '@at')}, @at, @at)`
+            `INSERT INTO messages (channel, direction, source, outside_id, sender_name, sender_address, sender_key, subject, body, sent_at, delete_on, mailbox_id, answers_id, waits_for, created_at, updated_at)
+             VALUES (@channel, @direction, @source, @outsideId, @senderName, @senderAddress, @key, @subject, @body, @sentAt, ${DELETE_ON.replace('created_at', '@at')}, @mailboxId, @answersId, @waitsFor, @at, @at)`
           )
-          .run({ ...message, key, days: intakePeriods(db).heldDays, at }).lastInsertRowid
+          .run({
+            channel: message.channel, direction: message.direction ?? 'incoming', source: message.source, outsideId: message.outsideId, senderName: message.senderName, senderAddress: message.senderAddress, key,
+            subject: message.subject, body: message.body, sentAt: message.sentAt, days: intakePeriods(db).heldDays, mailboxId: message.mailboxId ?? null, answersId: message.answersId ?? null, waitsFor: message.waitsFor ?? null, at
+          }).lastInsertRowid
       )
       const addFile = db.prepare(
-        'INSERT INTO message_files (message_id, file_name, size_bytes, sha256, state, created_at, updated_at, created_by, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
+        'INSERT INTO message_files (message_id, file_name, size_bytes, sha256, state, part, created_at, updated_at, created_by, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
       )
-      for (const { file, taken } of kept) {
-        const fileId = Number(addFile.run(id, file.fileName, file.sizeBytes, file.sha256, taken ? 'held' : 'refused', at, at, userId, userId).lastInsertRowid)
+      for (const { file, taken, part } of kept) {
+        const fileId = Number(addFile.run(id, file.fileName, file.sizeBytes, file.sha256, taken ? 'held' : 'refused', part, at, at, userId, userId).lastInsertRowid)
         taken?.place(fileId)
       }
       if (message.source === 'hand') recordChange(db, by, { action: 'messages.add', entity: 'message', entityId: id, summary: 'Added a message to the review list', after: { channel: message.channel, files: kept.length } }, now)
@@ -171,7 +190,9 @@ function heldOf(row: MessagesRow): Omit<HeldMessage, 'files' | 'preview'> {
     senderAddress: String(row.sender_address),
     subject: row.subject,
     sentAt: String(row.sent_at),
-    deleteOn: String(row.delete_on)
+    deleteOn: String(row.delete_on),
+    ...(row.direction === 'outgoing' ? { sent: true as const } : {}),
+    ...(row.waits_for === null ? {} : { waitsFor: row.waits_for as MessageWait })
   }
 }
 
@@ -188,7 +209,8 @@ export function heldMessages(db: Db, actor: Actor, req: unknown): HeldMessagePag
   const page = Math.min(asked, pages)
   const rows = db
     .prepare(
-      `SELECT m.id, m.channel, m.sender_name, m.sender_address, m.subject, substr(m.body, 1, ${PREVIEW * 4}) AS body, m.sent_at, m.delete_on, (SELECT count(*) FROM message_files f WHERE f.message_id = m.id) AS files
+      `SELECT m.id, m.channel, m.direction, m.waits_for, m.sender_name, m.sender_address, m.subject, substr(m.body, 1, ${PREVIEW * 4}) AS body, m.sent_at, m.delete_on,
+              (SELECT count(*) FROM message_files f WHERE f.message_id = m.id AND f.part = 'file') AS files
          FROM messages m WHERE m.state = 'held' AND (? IS NULL OR m.channel = ?) ORDER BY m.sent_at DESC, m.id DESC LIMIT ? OFFSET ?`
     )
     .all(channel, channel, HELD_PAGE_SIZE, (page - 1) * HELD_PAGE_SIZE) as HeldRow[]
@@ -197,9 +219,9 @@ export function heldMessages(db: Db, actor: Actor, req: unknown): HeldMessagePag
 
 export const DEALT_WITH = 'This message has been dealt with already.'
 
-/** A message that still waits, for whoever may decide on it. */
-export function requireHeld(db: Db, actor: Actor, id: number): MessagesRow {
-  requireRole(actor, 'manager', 'work on the review list')
+/** A message that still waits, for whoever may decide on it: a manager, a partner, or the app itself where nothing is left to decide. */
+export function requireHeld(db: Db, actor: Doer, id: number): MessagesRow {
+  if (!('kind' in actor)) requireRole(actor, 'manager', 'work on the review list')
   const row = db.prepare("SELECT * FROM messages WHERE id = ? AND state = 'held'").get(id) as MessagesRow | undefined
   if (!row) throw notFound(DEALT_WITH)
   return row
@@ -209,8 +231,19 @@ export function requireHeld(db: Db, actor: Actor, id: number): MessagesRow {
 export const waitingFrom = (db: Db, message: Pick<MessagesRow, 'channel' | 'sender_key'>): number[] =>
   db.prepare("SELECT id FROM messages WHERE channel = ? AND sender_key = ? AND state = 'held' ORDER BY id").pluck().all(message.channel, message.sender_key) as number[]
 
-/** The files that came with a message, in the order they came. */
-export const filesOf = (db: Db, messageId: number): MessageFilesRow[] => db.prepare('SELECT * FROM message_files WHERE message_id = ? ORDER BY id').all(messageId) as MessageFilesRow[]
+/** The files that came with a message, in the order they came; the email itself is not one of them. */
+export const filesOf = (db: Db, messageId: number): MessageFilesRow[] => db.prepare("SELECT * FROM message_files WHERE message_id = ? AND part = 'file' ORDER BY id").all(messageId) as MessageFilesRow[]
+
+/** The email itself, as it came, while the app still holds it. */
+export const emailOf = (db: Db, messageId: number): MessageFilesRow | null =>
+  (db.prepare("SELECT * FROM message_files WHERE message_id = ? AND part = 'email' AND state = 'held'").get(messageId) as MessageFilesRow | undefined) ?? null
+
+/** The practice's own message that one answers, in words a person knows it by. */
+function answered(db: Db, id: number | null): Pick<HeldMessageDetail, 'answers'> {
+  if (id === null) return {}
+  const row = db.prepare('SELECT c.subject, c.happened_at, k.name FROM communications c JOIN clients k ON k.id = c.client_id WHERE c.id = ?').get(id) as { subject: string | null; happened_at: string; name: string } | undefined
+  return row ? { answers: { subject: row.subject, sentAt: row.happened_at, clientName: row.name } } : {}
+}
 
 const summaryOf = (file: MessageFilesRow): HeldFileSummary => ({
   id: file.id,
@@ -222,7 +255,7 @@ const summaryOf = (file: MessageFilesRow): HeldFileSummary => ({
 /** One held message with its files. */
 export function heldMessage(db: Db, actor: Actor, id: number): HeldMessageDetail {
   const row = requireHeld(db, actor, id)
-  return { ...heldOf(row), body: row.body ?? '', files: filesOf(db, id).map(summaryOf), fromSender: waitingFrom(db, row).length }
+  return { ...heldOf(row), body: row.body ?? '', files: filesOf(db, id).map(summaryOf), fromSender: waitingFrom(db, row).length, ...answered(db, row.answers_id) }
 }
 
 /** How many messages this person attached, dismissed or blocked: what keeps a person's record (05_Schema.md §7.5). */
