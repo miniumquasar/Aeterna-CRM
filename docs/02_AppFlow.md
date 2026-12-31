@@ -770,14 +770,14 @@ As built of the channel (P11.57, P11.58; `src/main/ipc/files.ts` with the rules 
 | Transitions | After any of the four the next message is opened; after the first two, `clientFile { clientId, tab: 'communications' }` or `enquiry { enquiryId }` from **Open** in the notice | current |
 | Loading / Empty / Error | "Loading the review list…"; "Nothing to review" with what the list is for; "This message is no longer here" when another PC dealt with it, never while this one does; `LoadProblem` "The review list couldn't be loaded" or "The message couldn't be loaded" | current |
 
-**Block 11E (target; behind `groupReminders`; P11.279 to P11.289).** For managers and partners the strip gains *Group reminders* before *Templates*, chosen by `tab: 'group'`.
+**Block 11E (current; behind `groupReminders`; P11.279 to P11.289).** For managers and partners the strip gains *Group reminders* before *Templates*, chosen by `tab: 'group'`.
 
 | Aspect (the Group reminders tab) | Detail | Status |
 |---|---|---|
-| Channels | `groupMessages.list`, `.get`, `.pause`, `.resume`, `.tryAgain`, `.stop`; the dialog's (§13.15); event `groupMessages.changed` | target |
-| Actions | **New group reminder**; open one of the list; **Pause**, **Go on**, **Try the 3 not sent again**, **Stop…** (which asks first); *What it says*; *Everyone*, *Went wrong*, *Left out* | target |
-| Transitions | A client's row → `communications { clientId }`; **Open Settings → Email** while email can't be sent from the app | target |
-| Loading / Empty / Error | "Loading the group reminders…"; "No group reminders yet" with what one is; `LoadProblem` "The group reminders couldn't be loaded" or "The group reminder couldn't be loaded" | target |
+| Channels | `groupMessages.list`, `.get`, `.pause`, `.resume`, `.tryAgain`, `.stop`; the dialog's (§13.15); event `groupMessages.changed` | current |
+| Actions | **New group reminder**; open one of the list; **Pause**, **Go on**, **Try the 3 not sent again**, **Stop…** (which asks first); *What it says*; *Everyone*, *Went wrong*, *Left out* | current |
+| Transitions | A client's row → `communications { clientId }`; **Open Settings → Email** while email can't be sent from the app | current |
+| Loading / Empty / Error | "Loading the group reminders…"; "No group reminders yet" with what one is; `LoadProblem` "The group reminders couldn't be loaded" or "The group reminder couldn't be loaded" | current |
 
 ### 11.6 `deadlines` — Deadlines
 
@@ -1542,15 +1542,15 @@ P11.126 to P11.154 and P11.179 to P11.196. All are writes, refused while read-on
 | The email dialog | **Attach the client's files**: a box that finds them by name or folder, the newest first, up to 20; what they come to, and a refusal when that is too much; a sealed file is said to go as an ordinary copy; with the mail app, that a window will show them to drag in; with Microsoft 365 or Resend, that files can't go. An answer starts with whom it goes to, "Re:" and what it answers, quoted | current |
 | The review list | Under the list, when the mail was checked and **Check now**, or what stands in the way. On a message, why it waits ("Nobody the practice knows has this address.", "More than one client or enquiry has this address, so you say whose it is.", and so on) and what it answers; that client is offered first | current |
 
-### 13.15 New group reminder (target, block 11E)
+### 13.15 New group reminder (block 11E; behind `groupReminders`)
 
 `NewGroupDialog`, from Communications → Group reminders (P11.281 to P11.283).
 
 | Step | What | Status |
 |---|---|---|
-| Who and what | *Service*, *Type of client*, *Status*, *Looked after by*, over the clients the practice acts for, with how many that is (`clients.filterOptions`, `clients.list`); *Template*, *Subject*, *Message* with its fields left as fields. **See who gets it** asks for a group that has somebody in it and at most 500, a subject and a message | target |
-| Who gets it | Who it comes from, the pace and how long it takes; *Get it*, each with a tick and their address, and whether others share it; *Can't*, each with why; beside them what one client gets, word for word (`groupMessages.preview`, `templates.merge`). **Back to the message** loses nothing. **Send to 38 clients** starts it (`groupMessages.start`) | target |
-| Refused | Something changed since the list was read: it says so and the list is read again. Email can't be sent from the app: Send stays off, with why | target |
+| Who and what | *Service*, *Type of client*, *Status*, *Looked after by*, over the clients the practice acts for, with how many that is (`clients.filterOptions`, `clients.list`); *Template*, *Subject*, *Message* with its fields left as fields. **See who gets it** asks for a group that has somebody in it and at most 500, a subject and a message | current |
+| Who gets it | Who it comes from, the pace and how long it takes; *Get it*, each with a tick and their address, and whether others share it; *Can't*, each with why; beside them what one client gets, word for word (`groupMessages.preview`, `templates.merge`). **Back to the message** loses nothing. **Send to 38 clients** starts it (`groupMessages.start`) | current |
+| Refused | Something changed since the list was read: it says so and the list is read again. Email can't be sent from the app: Send stays off, with why | current |
 
 In a client's conversation, for a client the practice acts for: the switch *Takes group reminders* (P11.287). In *Settings → Email*: *Group reminders*, the seconds from one email to the next (P11.289).
 

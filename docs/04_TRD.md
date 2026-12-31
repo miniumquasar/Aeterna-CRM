@@ -663,7 +663,7 @@ Each step is timed and logged to `logs/startup.log`. A failure throws `StartupFa
 | `integrations.companiesHouse` | daily check 2 min after start; then looks every 60 min; at start whatever was last read over an hour ago is re-read, then every four hours while the app is open, with *Refresh now* (OD-66); stream if switched on | continuous | `src/main/ipc/integrations.ts:154`; `integrations/companies-house/service.ts` |
 | `appearance.osTheme` | on `nativeTheme` `updated` | event-driven | `src/main/ipc/appearance.ts:61` |
 
-**Phase 11, each registered only with its switch on** (`clientFolders` for block 11B's two, `enquiries` for block 11C's, `mailboxes` for block 11D's).
+**Phase 11, each registered only with its switch on** (`clientFolders` for block 11B's two, `enquiries` for block 11C's, `mailboxes` for block 11D's, `groupReminders` for block 11E's).
 
 | Job name | First run | Every | Source |
 |---|---|---|---|
@@ -672,6 +672,7 @@ Each step is timed and logged to `logs/startup.log`. A failure throws `StartupFa
 | `intake.erase` | 5 min | 24 h; erases the lost enquiries whose day has come, with their folders; nothing while read-only | `src/main/ipc/intake.ts` (P11.123); `src/main/intake/erase.ts` |
 | `messages.tidy` | 10 min | 24 h; deletes the held messages nobody acted on in time, and files no message names; nothing while read-only | `src/main/ipc/messages.ts`; `src/main/messages/dismiss.ts` |
 | `messages.mail` | 2 min | 60 min; reads what is new in each mailbox, ten minutes at most; nothing while read-only, while none is set up or while the client folders' place can't be reached | `src/main/ipc/mailboxes.ts` (P11.229); `src/main/messages/mail/check.ts` |
+| `messages.group` | at once: pauses what was being sent when the app closed | one email, then the pace set in Settings (20 s; 5 to 300), while one is being sent; woken by starting one or going on; nothing while read-only | `src/main/ipc/group-messages.ts` (P11.268); `src/main/messages/group/run.ts` |
 
 Jobs never run in tests unless a test starts them (`src/main/jobs.ts:8-10`). A failing run is logged, and the job carries on.
 
@@ -1109,7 +1110,7 @@ OD-147 changes OD-13 from P11.71: everyday client files are plain files in a pla
 - **Sending.** The email is written whole before it goes, with a Message-ID of the app's own; the bytes the server is given are the bytes kept in *Correspondence* (P11.232). A file is named by its record and has to be the client's the email is for; a sealed one goes from the encrypted store (P11.236). comms knows nothing of files: the files domain hands its side over at start-up (`src/main/email/files.ts`).
 - **The log** has how many were read, filed, held and left, and the mailbox's number; never an address, a name, a subject or a file's name (P11.230).
 
-### 9.23 Group reminders: one message, an email for each client (target, block 11E)
+### 9.23 Group reminders: one message, an email for each client (block 11E; behind `groupReminders`)
 
 - **Nothing goes by itself.** Only a manager or a partner starts one, by `groupMessages.start`, and only a person goes on with one that stopped (P11.266).
 - **What was looked at is what goes.** The preview gives a key, a hash of every address and every word of every email. Starting works all of it out again and is refused when the key is another. Every email is then written down filled in, before the first goes, so a record changed meanwhile changes none of them.

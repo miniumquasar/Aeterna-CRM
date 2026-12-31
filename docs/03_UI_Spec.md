@@ -1026,7 +1026,7 @@ Block 11D (08 §7; `02_AppFlow.md` §12.4, §13.14). As §7.7, a hook holds the 
 
 Wording: a mailbox is *read* and *checked*, never *synced*; an email *goes on a record* or *waits on the review list*.
 
-### 7.9 Group reminders (target)
+### 7.9 Group reminders
 
 Block 11E (08 §7.5; `02_AppFlow.md` §11.5, §13.15). As §7.7, a hook holds the calls and a view draws them.
 

@@ -291,6 +291,14 @@ Where §7.1 to §7.4 left it open; `04_TRD.md` §9.22 has the detail.
 - **It needs neither the review list's switch nor the mailboxes'**; without the mailboxes no report is read, so nothing says *Came back*.
 - **No files go with one.** A file is a client's own (§7.4), and one for everybody would be on no record.
 
+#### What building stage 4 settled (31 Dec 2026, P11.258 to P11.294)
+
+- **Somebody has to be signed in.** The practice's data is closed after the last sign-out, and with it the sending. A hundred clients take about half an hour, which is as long as the app waits before it signs a person out who isn't using it. The screen says so before Send, and the rest wait for **Go on**.
+- **What was being sent when the app closed never goes on by itself,** not even when the licence had ended meanwhile and is renewed later: it is paused as soon as the data can be written.
+- **The same message to the same group is started once.** While one is under way a second press, or a second person, is refused.
+- **What a mail server refused** is shown in its own words. They lost their first letters before, for every email the app sends, and that is put right for all of them.
+- **An email that came back** is one notification for a whole group reminder, and one each for the others.
+
 ### 7.6 Microsoft 365 mailboxes (stage 8)
 
 Read through Microsoft's own sign-in, which the app already uses for sending (`src/main/email/microsoft.ts`, whose scopes are `offline_access User.Read Mail.Send`), with permission to read mail added. The messages feed the same hourly check, matching, filing and review list.
