@@ -96,6 +96,7 @@ import { DEADLINE_KINDS, HMRC_SUBMISSION_KINDS, ITSA_YEAR_STATUSES } from '@shar
 import { ENQUIRY_ENTRY_KINDS, ENQUIRY_SOURCES, ENQUIRY_STATUSES, LOST_REASONS } from '@shared/domain/intake'
 import { GROUP_ITEM_STATES, GROUP_STATES, LEFT_OUT_FOR, PAUSED_FOR } from '@shared/domain/group-messages'
 import { MAIL_FOLDERS, MAIL_SECURITIES } from '@shared/domain/mailboxes'
+import { ONBOARDING_STATES, STEP_ASKED, STEP_KINDS, STEP_STATES } from '@shared/domain/onboarding'
 import { MESSAGE_CHANNELS, MESSAGE_FILE_STATES, MESSAGE_PARTS, MESSAGE_SOURCES, MESSAGE_STATES, MESSAGE_WAITS, SENDER_RULES } from '@shared/domain/messages'
 import { AUTHORISATION_METHODS, AUTHORISATION_STATUSES, CONSENT_METHODS, LOGIN_KINDS, SECRET_FIELDS } from '@shared/domain/reference-types'
 import type { ReferenceVerdict } from '@shared/domain/references'
@@ -146,6 +147,10 @@ const SHARED: Record<string, readonly string[]> = {
   'deadlines.status': DEADLINE_STATUSES,
   'documents.category': DOCUMENT_CATEGORIES,
   'email_templates.channel': TEMPLATE_CHANNELS,
+  'client_onboarding_steps.asked': STEP_ASKED,
+  'client_onboarding_steps.kind': STEP_KINDS,
+  'client_onboarding_steps.state': STEP_STATES,
+  'client_onboardings.state': ONBOARDING_STATES,
   'enquiries.lost_reason': LOST_REASONS,
   'enquiries.source': ENQUIRY_SOURCES,
   'enquiries.status': ENQUIRY_STATUSES,
