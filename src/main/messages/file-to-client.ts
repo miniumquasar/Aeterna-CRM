@@ -23,6 +23,7 @@ import { assertClientAccess, personIdOf, type Doer } from '../access/policy'
 import type { Db } from '../db/connection'
 import type { MessagesRow } from '../db/schema.generated'
 import { addFiles, recordSealedCopy, type AddDeps } from '../files/add'
+import { makeFirstFolder } from '../files/folders'
 import { sameFileOf } from '../files/listing'
 import { conflict, UserFacingError } from '../ipc/errors'
 import { record, requiredId } from '../ipc/input'
@@ -71,6 +72,8 @@ export async function fileToClient(db: Db, actor: Doer, req: FileToClientInput |
   const place = await placeFor(choices, emailItself, deps)
   let emailNotKept: string | null = null
   if (place) {
+    // A client added since the last scan has no folder yet.
+    await makeFirstFolder(db, clientId, place, now)
     const first = await intoFolder(db, actor, message, clientId, subFolderFor(message), choices, place, deps, now)
     if (first) throw conflict(stillWaits(first.name, first.reason))
     try {

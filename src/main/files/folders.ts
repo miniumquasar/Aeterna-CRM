@@ -616,6 +616,17 @@ export async function makeFolders(db: Db, root: string, now: Date = new Date(), 
   return { reached: true, present, recorded, made, adopted: tally.adopted, renamed: tally.renamed, missing: tally.missing, back: tally.back, notRecognised, problems: tally.problems, stopped }
 }
 
+/**
+ * Makes a client's folder that has never been made, with any others that wait
+ * for theirs: the pass the next scan would make, for something that is filed
+ * with a client added since the last one. One that was made and has gone is
+ * left alone, for a person to say where it went. As a pass, it never throws
+ * for anything the disk does; whoever files finds the folder there or not.
+ */
+export async function makeFirstFolder(db: Db, clientId: number, place: { root: string; limitMs?: number }, now: Date): Promise<void> {
+  if ((folderOfClient(db, clientId)?.madeAt ?? null) === null) await makeFolders(db, place.root, now, { limitMs: place.limitMs })
+}
+
 const NOT_REACHED = 'The client folders can’t be reached just now. Check the drive or the network, then try again.'
 const IN_THE_WAY = 'A file or a link already has the name this client’s folder would have. Move it or rename it, then try again.'
 const NOT_MADE = 'The folder couldn’t be made. Check that this Windows or Mac account can save into the client folders and that the drive has room, then try again.'

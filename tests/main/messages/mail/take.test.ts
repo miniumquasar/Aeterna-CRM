@@ -2,13 +2,15 @@
  * What becomes of an email that was read from a mailbox (block 11D;
  * src/main/messages/mail/take.ts), over real files. Everyone is made up.
  */
+import { existsSync, rmSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { saveEnquiry } from '@main/intake/enquiries'
 import { heldMessage, heldMessages } from '@main/messages/messages'
 import { blockSenderOf } from '@main/messages/senders'
 import { NO_ADDRESS, TOO_LARGE_TEXT } from '@main/messages/mail/take'
 import { getCommunication, updateCommunication } from '@main/records/comms/communications'
-import { actorFor } from '../../../helpers/db'
+import { actorFor, addClient } from '../../../helpers/db'
 import { NOW } from '../kit'
 import { email, mailPractice, OFFICE, type MailPractice } from './kit'
 
@@ -45,6 +47,16 @@ describe('an email from somebody the practice knows', () => {
     expect(all('client_files').map((f) => [f.source, f.added_by])).toEqual([['email', null], ['email', null]])
     expect(waiting()).toEqual([])
     expect(all('audit_log').filter((a) => a.action === 'messages.fileToClient')).toMatchObject([{ actor_id: null, actor_name: 'AETERNA CRM', summary: 'Filed an email with this client', client_id: id }])
+  })
+
+  it('has the client’s folder made for it when they were added since the last scan, and never made again once it has gone', async () => {
+    const id = addClient(p.db, { code: 'CL0102', name: 'Quay New Ltd' })
+    p.db.prepare("UPDATE clients SET email = 'ann.lee@example.com' WHERE id = ?").run(id)
+    expect(await p.take(email({ id: 'm1@example.com' }))).toMatchObject({ became: 'filed', clientId: id })
+    expect(p.under('CL0102 Quay New Ltd')).toEqual(['Correspondence/2026-12-29 Ann Lee - Our accounts.eml'])
+    rmSync(join(p.root, 'CL0102 Quay New Ltd'), { recursive: true })
+    expect(await p.take(email({ id: 'm2@example.com' }))).toEqual({ became: 'waiting' })
+    expect([existsSync(join(p.root, 'CL0102 Quay New Ltd')), waiting()[0].subject]).toEqual([false, 'Our accounts'])
   })
 
   it('goes by a contact’s address as by the client’s own, however it is written', async () => {
@@ -135,6 +147,15 @@ describe('an email the app can’t place', () => {
     expect(waiting().map((m) => [m.senderAddress, m.waitsFor])).toEqual([[NO_ADDRESS, 'unreadable'], [NO_ADDRESS, 'unreadable']])
   })
 
+  it('waits, plainly a client’s though it is, when a file of it couldn’t be kept', async () => {
+    harbour()
+    // What a full disk does, in a way a test can have it: nothing can be written there.
+    rmSync(p.deps.heldRoot, { recursive: true, force: true })
+    writeFileSync(p.deps.heldRoot, '')
+    expect(await p.take(email({ id: 'm1@example.com', files: [['Bank statement.pdf', 'made up']] }))).toEqual({ became: 'waiting' })
+    expect(waiting()).toMatchObject([{ waitsFor: 'unreadable', files: 0, preview: 'Here they are.' }])
+  })
+
   it('has now for its time when it gives none, or one still to come', async () => {
     await p.take(email({ id: 'a@x', date: '' }))
     await p.take(email({ id: 'b@x', date: 'Wed, 30 Dec 2026 23:00:00 +0000' }))
@@ -174,6 +195,12 @@ describe('an email the practice sent', () => {
     expect(await p.take(email({ ...sent, id: 's1@alder.example', files: [['Accounts.pdf', 'made up']] }), 'sent')).toMatchObject({ became: 'filed', clientId: id })
     expect(all('communications')).toMatchObject([{ direction: 'outgoing', with_whom: 'Ann Lee (ann.lee@example.com)', status: 'logged', message_id: 's1@alder.example' }])
     expect(p.under(HARBOUR)).toEqual(['Correspondence/2026-12-29 to Ann Lee - Accounts.pdf', 'Correspondence/2026-12-29 to Ann Lee - Your accounts.eml'])
+  })
+
+  it('is the client’s it went to, though another client’s record has the practice’s own address', async () => {
+    const id = harbour()
+    p.clientWith('CL0103', 'Pier Test Ltd', OFFICE)
+    expect(await p.take(email({ ...sent, id: 's1@alder.example' }), 'sent')).toMatchObject({ became: 'filed', clientId: id })
   })
 
   it('doesn’t bring a file the client’s folder has already, and says which it was', async () => {
