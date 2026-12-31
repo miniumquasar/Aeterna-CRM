@@ -85,9 +85,11 @@ async function check(ctx: CheckContext): Promise<MailCheck> {
     open,
     now: () => ctx.now(),
     mayGoOn: () => !stopping && !isReadOnly() && performance.now() - started < MOST_MS && (ctx.mayRun?.(MAIL_JOB.name) ?? true),
-    onTaken({ clientId, enquiryId }) {
+    onTaken({ clientId, enquiryId, cameBack = false }) {
       const at = ctx.now().toISOString()
       ctx.emit('messages.changed', { at })
+      // Nothing was filed; the email that came back may have been one of a group reminder's.
+      if (cameBack) return ctx.emit('groupMessages.changed', { at })
       if (enquiryId !== null) ctx.emit('enquiries.changed', { enquiryId, at })
       if (clientId !== null || enquiryId !== null) ctx.emit('files.changed', { clientIds: clientId === null ? [] : [clientId], ...(enquiryId === null ? {} : { enquiries: true }), at })
     },

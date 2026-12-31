@@ -30,8 +30,8 @@ export interface CheckDeps extends TakeDeps {
   now(): Date
   /** Asked before each email: whether the app may still write, and isn't closing. */
   mayGoOn(): boolean
-  /** Told after each email that changed something: whose record it went on, if anybody's. */
-  onTaken(taken: { clientId: number | null; enquiryId: number | null }): void
+  /** Told after each email that changed something: whose record it went on, if anybody's, and whether it said that one sent to them came back. */
+  onTaken(taken: { clientId: number | null; enquiryId: number | null; cameBack?: boolean }): void
 }
 
 /** Thrown to stop where it is, with nothing wrong: the whole check, or the reading of a mailbox that has been removed or changed meanwhile. */
@@ -65,7 +65,10 @@ async function readFolder(db: Db, mailbox: MailboxesRow, role: MailFolderRole, p
       if (taken.became === 'filed') found.filed++
       else if (taken.became === 'waiting') found.waiting++
       else if (taken.became === 'leftOut') found.leftOut++
-      if (taken.became === 'filed' || taken.became === 'waiting') deps.onTaken(taken.became === 'filed' ? taken : { clientId: null, enquiryId: null })
+      else if (taken.became === 'returned') found.returned = (found.returned ?? 0) + 1
+      if (taken.became === 'filed') deps.onTaken(taken)
+      else if (taken.became === 'returned') deps.onTaken({ clientId: taken.clientId, enquiryId: null, cameBack: true })
+      else if (taken.became === 'waiting') deps.onTaken({ clientId: null, enquiryId: null })
     }
     last = Math.max(last, item.uid)
     remember(last)

@@ -72,6 +72,8 @@ describe('the mailboxes', () => {
     expect(callsTo(bridge, 'mailboxes.check')).toHaveLength(1)
     expect(checkWords({ ...CHECK, read: 0 })).toBe('Nothing new.')
     expect(checkWords({ ...CHECK, filed: 0, waiting: 0, leftOut: 3 })).toBe('Nothing new for a client or the review list.')
+    expect(checkWords({ ...CHECK, filed: 0, waiting: 0, returned: 1 })).toBe('1 email you sent came back; the conversation says why.')
+    expect(checkWords({ ...CHECK, filed: 2, waiting: 0, returned: 2 })).toBe('2 emails went on a record. 2 emails you sent came back; the conversation says why.')
   })
 
   it('say which couldn’t be read, and why a check was refused', async () => {

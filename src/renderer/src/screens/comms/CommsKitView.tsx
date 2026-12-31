@@ -40,7 +40,15 @@ export const itemTitle = (item: Pick<Communication, 'channel' | 'direction' | 's
 
 const STATUS_TONE: Record<Communication['status'], BadgeTone> = { logged: 'neutral', opened: 'info', pending: 'warning', sent: 'success', failed: 'danger' }
 
-export function StatusBadge({ item, size = 'sm' }: { item: Pick<Communication, 'channel' | 'status' | 'sentVia' | 'direction'>; size?: 'sm' | 'md' }): JSX.Element {
+/** Where a message stands. An email that came back was sent, and didn't arrive, which is what matters. */
+export function StatusBadge({ item, size = 'sm' }: { item: Pick<Communication, 'channel' | 'status' | 'sentVia' | 'direction' | 'cameBack'>; size?: 'sm' | 'md' }): JSX.Element {
+  if (item.cameBack) {
+    return (
+      <GlassBadge tone="danger" dot size={size}>
+        Came back
+      </GlassBadge>
+    )
+  }
   const tone = item.status === 'logged' && item.direction === 'incoming' ? 'accent' : STATUS_TONE[item.status]
   return (
     <GlassBadge tone={tone} dot size={size}>

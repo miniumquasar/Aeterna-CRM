@@ -14,6 +14,9 @@
  * review list, and never nowhere. When filing can't be done it waits there
  * with why.
  *
+ * A mail server's report that an email of the practice's didn't arrive goes
+ * on that email, in the client's conversation (block 11E).
+ *
  * Left on the server, and not held: what the practice's own people send each
  * other, what a blocked sender sends, what goes to a list of people from
  * somebody the practice doesn't know (a newsletter), and what the practice
@@ -25,11 +28,13 @@ import { senderKey, type MessageWait } from '@shared/domain/messages'
 import { SYSTEM_ACTOR } from '../../access/audit'
 import type { Db } from '../../db/connection'
 import { whoHasAddress } from '../../intake/duplicates'
+import { recordReturn } from '../../records/comms/returns'
 import { fileToClient } from '../file-to-client'
 import { fileToEnquiry } from '../file-to-enquiry'
 import type { FilingDeps } from '../filing'
 import { filesOf, holdMessage } from '../messages'
 import { idOfBytes, parseEmail, type Correspondent, type ParsedEmail } from './parse'
+import type { Returned } from './returned'
 
 export interface MailToTake {
   mailboxId: number
@@ -46,6 +51,8 @@ export type TakenEmail =
   | { became: 'leftOut' }
   /** Read before, or sent from the app itself. */
   | { became: 'known' }
+  /** A mail server's report that an email of the practice's to this client didn't arrive. */
+  | { became: 'returned'; clientId: number }
 
 export interface TakeDeps extends FilingDeps {
   /** The app's data folder. */
@@ -75,7 +82,7 @@ function senderOf(mail: ParsedEmail, own: ReadonlySet<string>): Correspondent | 
 }
 
 /** The email in a client's conversation that this one answers. Ids are compared with and without the brackets they are written in. */
-function answeredBy(db: Db, mail: ParsedEmail): { id: number; client_id: number } | null {
+function answeredBy(db: Db, mail: Pick<ParsedEmail, 'answers'>): { id: number; client_id: number } | null {
   const find = db.prepare('SELECT id, client_id FROM communications WHERE message_id IN (?, ?) ORDER BY id LIMIT 1')
   for (const id of mail.answers) {
     const found = find.get(id, `<${id}>`) as { id: number; client_id: number } | undefined
@@ -98,7 +105,7 @@ async function readable(raw: Buffer): Promise<ParsedEmail> {
   try {
     return await parseEmail(raw)
   } catch {
-    return { id: idOfBytes(raw), answers: [], from: null, replyTo: null, to: [], subject: null, sentAt: null, text: '', files: [], toAList: false }
+    return { id: idOfBytes(raw), answers: [], from: null, replyTo: null, to: [], subject: null, sentAt: null, text: '', files: [], toAList: false, returned: null }
   }
 }
 
@@ -119,12 +126,24 @@ async function file(db: Db, id: number, whose: Known, deps: TakeDeps, now: Date)
   }
 }
 
+/**
+ * What becomes of a mail server's report: an email of the practice's that it
+ * says didn't arrive is marked as come back, once. Any other report stays on
+ * the server: one that it is still trying, or on an email the app doesn't know.
+ */
+function returned(db: Db, report: Returned, now: Date): TakenEmail {
+  const about = report.gaveUp ? answeredBy(db, { answers: report.ids }) : null
+  if (!about || !recordReturn(db, about.id, { address: report.address, reason: report.reason }, now)) return { became: 'leftOut' }
+  return { became: 'returned', clientId: about.client_id }
+}
+
 /** Takes in one email. Throws only while nothing of it is held yet, so that it is read again at the next check. */
 export async function takeEmail(db: Db, given: MailToTake, deps: TakeDeps, now: Date): Promise<TakenEmail> {
   const sent = given.role === 'sent'
   const mail = await readable(given.raw)
   if (db.prepare('SELECT 1 FROM communications WHERE message_id IN (?, ?)').get(mail.id, `<${mail.id}>`)) return { became: 'known' }
 
+  if (!sent && mail.returned) return returned(db, mail.returned, now)
   const sender = sent ? null : senderOf(mail, deps.own)
   if (sender === 'own') return { became: 'leftOut' }
   const others = sent ? mail.to.filter((c) => !isOwn(deps.own, c)) : sender ? [sender] : []

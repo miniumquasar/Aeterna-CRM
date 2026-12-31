@@ -1,7 +1,7 @@
 /**
  * A tiny local mail server for the SMTP tests: STARTTLS (or none), AUTH
- * PLAIN and LOGIN with one username and password, and the message kept for
- * the test to read. Only what nodemailer sends is understood; it is a test
+ * PLAIN and LOGIN with one username and password, the addresses it refuses,
+ * and the message kept for the test to read. Only what nodemailer sends is understood; it is a test
  * double, not a mail server.
  */
 import { createServer, type Server, type Socket } from 'node:net'
@@ -21,7 +21,7 @@ export interface MailServer {
   close(): Promise<void>
 }
 
-export async function mailServer(opts: { key: string; cert: string; offerTls?: boolean; username: string; password: string }): Promise<MailServer> {
+export async function mailServer(opts: { key: string; cert: string; offerTls?: boolean; username: string; password: string; refuses?: readonly string[] }): Promise<MailServer> {
   const received: Received[] = []
   const sockets = new Set<Socket>()
   const serve = (socket: Socket, secure: boolean): void => {
@@ -98,7 +98,12 @@ export async function mailServer(opts: { key: string; cert: string; offerTls?: b
           to = []
           say('250 2.1.0 OK')
         } else if (upper.startsWith('RCPT TO:')) {
-          to.push(line.slice('RCPT TO:'.length).trim().replace(/^<|>.*$/g, ''))
+          const address = line.slice('RCPT TO:'.length).trim().replace(/^<|>.*$/g, '')
+          if (opts.refuses?.includes(address)) {
+            say('550 5.1.1 No such mailbox')
+            continue
+          }
+          to.push(address)
           say('250 2.1.5 OK')
         } else if (upper === 'DATA') {
           data = []

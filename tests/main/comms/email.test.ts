@@ -178,6 +178,17 @@ describe('sending by SMTP', () => {
       await noTls.close()
     }
   })
+
+  it('says why the mail server refused an email in the server’s own words, whole', async () => {
+    const s = await mailServer({ key: TLS.key, cert: TLS.cert, ...CREDENTIALS, refuses: ['client@example.org'] })
+    try {
+      const to = { host: '127.0.0.1', port: s.port, security: 'starttls', ...CREDENTIALS, testCa: TLS.cert } as const
+      await expect(sendBySmtp(to, { name: 'P', address: 'practice@example.org' }, null, EMAIL)).rejects.toThrow('The mail server refused the message: 550 5.1.1 No such mailbox')
+      expect(s.received).toHaveLength(0)
+    } finally {
+      await s.close()
+    }
+  })
 })
 
 describe('SMTP through the PC’s proxy (OD-16)', () => {
