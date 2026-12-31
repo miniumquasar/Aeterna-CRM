@@ -143,6 +143,14 @@ describe('an email with files', () => {
     expect(await send({ files: [id] }, actorFor('staff'))).toMatchObject({ outcome: 'sent' })
   })
 
+  it('is kept in a folder made for it when the client was added since the last scan', async () => {
+    p.db.prepare('DELETE FROM file_folders WHERE client_id = ?').run(client)
+    rmSync(join(p.root, HARBOUR), { recursive: true })
+    const sent = await send()
+    expect(sent.copyNotKept).toBeUndefined()
+    expect(p.under(HARBOUR)).toEqual([expect.stringMatching(/^Correspondence\/.*\.eml$/)])
+  })
+
   it('stays sent when its copy can’t be kept, and says why; with no place there is none to keep', async () => {
     rmSync(join(p.root, HARBOUR), { recursive: true })
     const sent = await send()

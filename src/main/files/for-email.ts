@@ -19,6 +19,7 @@ import type { EmailFiles } from '../email/files'
 import { UserFacingError, conflict, invalid, notFound } from '../ipc/errors'
 import { readDocument, showDocumentInFolder } from '../records/comms/documents'
 import { addFiles, type AddDeps } from './add'
+import { makeFirstFolder } from './folders'
 import { REACH_LIMIT_MS, within } from './location'
 import { fileFor, goneWords, pathOf, type FileOfClient, type OpenDeps } from './open'
 
@@ -95,6 +96,7 @@ export const emailFilesOf = (deps: (db: Db) => EmailFilesDeps): EmailFiles => ({
     try {
       const place = await deps(db).placeOrNone()
       if (!place) return null
+      await makeFirstFolder(db, clientId, place, now)
       const written = {
         fileName: copy.name,
         sizeBytes: copy.content.length,
