@@ -124,6 +124,35 @@ A file is copied, never moved, and never put over another: a second *Letter.pdf*
 
 **Missing files.** The app never deletes a file from a client's folder: delete it in File Explorer or Finder. It is then listed under *Missing from the folder*, with its note and tags, until it is put back or a partner forgets its record. A file renamed or moved outside the app isn't missing: it keeps its record. One both renamed and edited while nobody was looking may be taken for a new file.
 
+## 8b. Enquiries
+
+*Being finished behind a switch and not yet offered in the released app; this section describes it as it will work.*
+
+Someone who has asked about the practice's services is an **enquiry**, not a client. Enquiries are a tab of their own on **Clients**. They have no client code and no deadlines, and no count, report or reminder about clients includes them. You see the enquiries you own; managers and partners see everyone's.
+
+**Adding one.** **Add an enquiry** needs only a name. Whatever else you know helps: who to speak to, an email address or a phone number, a company number (**Look up at Companies House** fills in what the register has), where they came from and what they want. If they look like a client or an enquiry you already have, the form says so.
+
+**Working one.** Open it to see its details, its timeline and its files. Log a note, a call or a meeting as it happens. The main button is always the next step: **Mark as contacted**, **Proposal sent**, then **Convert to a client…**. Once the practice has client folders each enquiry has one too, under *Enquiries*, and you add files as you do for a client (§8a).
+
+**Converting.** The enquiry becomes a client at status Onboarding, looked after by its owner, with the next client code unless you type one. The details, the timeline, the folder and what they asked for all go with it. It happens whole or not at all: if one of its files is open in another program, the app says so and nothing changes.
+
+**Losing one.** **Mark as lost…** asks why. The details, the timeline and the folder with every file in it are then **erased for good after 90 days** (a partner can change the period), and the screen says on which day. **Open it again** before then keeps it. Move anything the practice must keep out of the folder first.
+
+## 8c. The review list (managers and partners)
+
+*Being finished behind a switch and not yet offered in the released app; this section describes it as it will work.*
+
+**Communications → Review list** holds messages from people the app can't place. For now you put them there yourself with **Add a message**; the practice's mailboxes will fill it by themselves in a later version. Nothing in it is on a client's record until somebody decides.
+
+Open a message to read it and to open its files. A file opens as a read-only copy. A program or a script that came with a message is named, and isn't kept. Then choose one:
+
+- **New enquiry…** makes one from the message, with its details filled in.
+- **Attach…** puts it on a client's record, or on an open enquiry. Those it may be from are offered first, with the reason. You can have the app remember the sender for that client.
+- **Block the sender…** deletes the message and keeps nothing they send later.
+- **Dismiss…** deletes the message and its files at once.
+
+For each file you say where it goes: the *Incoming* folder, the encrypted store (for a passport, say), or nowhere. On a client's record it has the tag *Source / Email* or *Source / WhatsApp*, so you can filter for what came that way. A message nobody deals with is deleted after 90 days, and it says on which day.
+
 ## 9. Reports and the forecast
 
 Reports has the practice report (as a PDF, named for the licensed firm) and the exports. Forecast shows deadlines, work and money over the months ahead, by month and by person. The optional local assistant, when a manager has set it up, writes a briefing on Forecast and on each client's Overview; it runs on this computer and is never given a client's references.

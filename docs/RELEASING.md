@@ -213,6 +213,33 @@ The owner's *Installer* pass for client folders (A26 in `06_Plan.md`; 08 §12.4)
 
 Send back the results, and a screenshot of anything that failed. They are recorded as an *Installer* pass in `docs/PASSES.md`, one row for each computer; a failure becomes a lettered task and its item is run again before the switch goes on. Then uninstall with *Also remove my data* ticked, and delete the test client folders and the test backups yourself: the app never deletes them.
 
+## 3d. Stage 2 on real PCs: enquiries and the review list
+
+The owner's *Installer* pass for enquiries and the review list (A27 in `06_Plan.md`; 08 §12.4), on a real Windows PC and on his Mac, before their switch goes on. §3c's *Before you start* applies here too, with a build from the branch that turns this switch on, and client folders already chosen. Use made-up people only, with addresses ending in `.example`.
+
+### The checklist
+
+1. **An enquiry and its folder.** Add an enquiry, *Robin Test*. Press **Open the folder**, and save a Word document into *General* with File Explorer or Finder. Press **Scan now** in Settings → Client folders.
+   *Pass if:* the folder is `Enquiries` → `Robin Test` in the client folders, with *Incoming* and *General*; the document is listed on the enquiry within a minute, and opens from there.
+2. **Dropping and pasting on an enquiry.** Drop two files on its card; paste a screenshot.
+   *Pass if:* both go into *Incoming*, and are there in File Explorer or Finder.
+3. **Converting while a file is open.** Leave the Word document open in Word. Press **Convert to a client…** and go through with it.
+   *Pass if:* on Windows it is refused in words, the enquiry is unchanged and its folder is where it was. On a Mac it may simply work; if it does, the document can still be saved afterwards.
+4. **Converting.** Close Word and convert again.
+   *Pass if:* the client's file opens; its folder is named with the new code and has what the enquiry's had; `Enquiries` no longer has it; the timeline is in the client's conversation; the file is on its Files tab with its tags.
+5. **On a share.** With client folders on a network share, repeat 3 and 4 with the document open **on the other PC**.
+   *Pass if:* the same holds: refused whole, or done whole. Never a folder in both places.
+6. **A message with files.** **Review list → Add a message**, with a PDF, a picture and a program (any `.exe` or `.dmg`). Open the PDF from the message.
+   *Pass if:* the program is named as not kept; the PDF opens as a read-only copy; nothing of the message is in the client folders or can be found by searching the disk for its name.
+7. **Office's own guard.** Add a message with a Word document, open it from the message; then attach the message to a client with the document going to *Incoming*, and open it from the client's Files tab.
+   *Pass if:* on Windows Word opens both in Protected View. On a Mac, Finder shows the file as downloaded.
+8. **Erasing with a file open.** Mark an enquiry as lost; open a file from its folder in Word; press **Erase now…** and give the password.
+   *Pass if:* on Windows it is refused and nothing of the enquiry has gone; with Word closed it goes, folder and all, and isn't in the Recycle Bin or Trash. On a Mac it may go the first time.
+9. **Erasing touches nothing else.** Look through the client folders after 8.
+   *Pass if:* every client's folder and the other enquiries' are as they were.
+
+Record it as §3c says.
+
 ## 4. Publishing
 
 1. Download the run's artifact, and put the installer on the download page with its SHA-256 from `SHA256SUMS.txt` and the release notes (what's new, from step 1). Keep the SBOM with the release's records, and give it to a firm that asks what the app is made of. The installer itself puts the third-party notices, `THIRD-PARTY-NOTICES.txt`, in the folder the app is installed in, beside Electron's `LICENSE.electron.txt` and Chromium's `LICENSES.chromium.html`, so a firm can read every package's licence there, with the code the database module compiles in (About and help says where, and holds the typefaces' licences); the download holds no separate copy. `SHA256SUMS.txt` doesn't list it: that file holds one line per installer, the file a firm checks before it installs, and the SBOM isn't installed.

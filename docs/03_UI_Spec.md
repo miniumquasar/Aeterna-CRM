@@ -999,9 +999,9 @@ Rules for these screens:
 - **Wording.** "Show in folder" and "Open the folder", as today, on every platform. Buttons say what they do: **Add files**, **Seal**, **Unseal**, **Scan now**, **Make the folder**. An error says what happened and what to do next.
 - **Motion.** A row added or changed by a scan appears without animation; Reduce motion changes nothing here.
 
-### 7.7 Enquiries and the review list (target)
+### 7.7 Enquiries and the review list
 
-Block 11C (08 §6; `02_AppFlow.md` §11.4, §11.5, §11.27, §12.3, §13.13). Every screen follows §7.1: a hook holds the calls, a view draws them.
+Block 11C (08 §6; `02_AppFlow.md` §11.4, §11.5, §11.27, §12.3, §13.13). Every line is current (read against the code by P11.200), and shown only while the `enquiries` switch is on. Every screen follows §7.1: a hook holds the calls, a view draws them.
 
 | Piece | Built from | Notes |
 |---|---|---|
