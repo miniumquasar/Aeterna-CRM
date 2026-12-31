@@ -25,6 +25,7 @@ import { scopeKit, type ScopeKit } from '../../../helpers/access'
 import { TEST_DB_KEY } from '../../../helpers/db'
 import { registerAllForTest } from '../../../helpers/ipc'
 import { email, OFFICE, standIn, type StandInServer } from './kit'
+import { report } from './report'
 
 const VALUES: MailboxInput = { name: 'Office', address: OFFICE, host: 'imap.alder.example', port: 993, security: 'tls', username: OFFICE, password: 'made-up pass', readsSent: true, readBack: 90 }
 let scratch = ''
@@ -107,6 +108,16 @@ describe('a check', () => {
     expect(kit.ipc.events.find((e) => e.event === 'files.changed')?.payload).toMatchObject({ clientIds: [kit.clientId] })
     expect(await kit.ipc.ok('mailboxes.status', undefined)).toMatchObject({ checking: false, lastCheckedAt: kit.now().toISOString() })
     expect((await kit.ipc.ok('comms.timeline', { clientId: kit.clientId })).items).toMatchObject([{ channel: 'email', direction: 'incoming', author: null }])
+  })
+
+  it('tells the conversation and the group reminders of an email that came back', async () => {
+    start()
+    await kit.ipc.ok('mailboxes.save', { values: VALUES })
+    kit.db.prepare("INSERT INTO communications (client_id, channel, direction, subject, body, status, message_id, happened_at) VALUES (?, 'email', 'outgoing', 'x', 'x', 'sent', 'own-1@alder.example', ?)").run(kit.clientId, kit.now().toISOString())
+    server.inbox = [{ uid: 1, raw: report() }, { uid: 2, raw: report({ about: 'another@alder.example' }) }]
+    kit.ipc.events.length = 0
+    expect(await kit.ipc.ok('mailboxes.check', undefined)).toEqual({ read: 2, filed: 0, waiting: 0, leftOut: 1, returned: 1, problems: [] })
+    expect([told('messages.changed'), told('groupMessages.changed'), told('files.changed')]).toEqual([1, 1, 0])
   })
 
   it('runs once, whoever asks for it while it runs', async () => {
