@@ -47,7 +47,7 @@ function noticeBody(notice: FilesNotice, everyClient: boolean): string {
     case 'mismatch':
       return notice.canOpenSettings ? 'Settings → Client folders says why, and connects this PC to the right folder.' : 'A manager or a partner connects this PC.'
     case 'not_made':
-      return 'It is made at the next scan, or now.'
+      return 'It is made with their first file, at the next scan, or now.'
     case 'missing':
       return `${notice.folderName} wasn’t found in the client folders. It may have been moved, renamed or deleted outside the app. The files listed below are its records.`
   }

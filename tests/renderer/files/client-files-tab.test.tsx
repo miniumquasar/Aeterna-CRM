@@ -326,8 +326,8 @@ describe('the Files tab, when something stands between this PC and the client’
   })
 
   it.each([
-    ['isn’t made yet', null, 'This client’s folder isn’t made yet', 'It is made at the next scan, or now.'],
-    ['isn’t made yet, by its record', { name: 'ALD001 Alder Ltd', state: 'not_made' as const }, 'This client’s folder isn’t made yet', 'It is made at the next scan, or now.'],
+    ['isn’t made yet', null, 'This client’s folder isn’t made yet', 'It is made with their first file, at the next scan, or now.'],
+    ['isn’t made yet, by its record', { name: 'ALD001 Alder Ltd', state: 'not_made' as const }, 'This client’s folder isn’t made yet', 'It is made with their first file, at the next scan, or now.'],
     ['is missing', { name: 'ALD001 Alder Ltd', state: 'missing' as const }, 'This client’s folder is missing', 'ALD001 Alder Ltd wasn’t found in the client folders.']
   ])('says the client’s folder %s, and makes it when asked', async (_what, folder, title, words) => {
     const success = vi.spyOn(toast, 'success')
