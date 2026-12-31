@@ -10,12 +10,13 @@
  */
 import { useId, type KeyboardEvent, type RefObject } from 'react'
 import { Search, X } from 'lucide-react'
-import type { ClientSearchResult, YearEnd } from '@shared/contracts/clients'
+import type { YearEnd } from '@shared/contracts/clients'
 import { maxYearEndDay } from '@shared/domain/clients'
 import { MASKED, MAX_REFERENCE_LENGTH, compactReference, type ReferenceResult } from '@shared/domain/references'
 import { MONTHS_LONG } from '@shared/domain/dates'
 import { Field, GlassBadge, GlassButton, Reference, Select, TextInput, type SelectOption } from '@renderer/components/ui'
 import { cx } from '@renderer/lib/cx'
+import type { PickerRow } from './useClientKitFields'
 
 export const KEPT_ON_SAVE = 'Saving keeps it as entered and flags it under Issues.'
 
@@ -220,20 +221,24 @@ export interface ClientPickerViewProps {
   /** The search once typing has settled; the list shows only while it is not empty. */
   query: string
   /** The clients found for it. */
-  rows: readonly ClientSearchResult[]
+  rows: readonly PickerRow[]
   /** The result ↑ ↓ have reached. */
   active: number
   onActive: (index: number) => void
-  onChoose: (client: ClientSearchResult) => void
+  onChoose: (client: PickerRow) => void
   /** Still looking, with nothing found yet. */
   searching: boolean
+  /** What to type, and what is said when nothing matches, where it isn't clients that are looked for. */
+  hint?: string
+  noMatch?: (query: string) => string
 }
 
 /**
  * Finds another client by name, code, other name or reference (the same
  * search as Go to…). ↑ ↓ move through the results, Enter chooses.
  */
-export function ClientPickerView({ label, value, error, onClear, listId, text, onText, onKeyDown, inputRef, query, rows, active, onActive, onChoose, searching }: ClientPickerViewProps): JSX.Element {
+export function ClientPickerView({ label, value, error, hint = 'Type a name, code or reference', noMatch = (q) => `No client matches “${q}”.`, ...picker }: ClientPickerViewProps): JSX.Element {
+  const { onClear, listId, text, onText, onKeyDown, inputRef, query, rows, active, onActive, onChoose, searching } = picker
   if (value) {
     return (
       <Field label={label} error={error}>
@@ -250,7 +255,7 @@ export function ClientPickerView({ label, value, error, onClear, listId, text, o
     )
   }
   return (
-    <Field label={label} error={error} hint="Type a name, code or reference">
+    <Field label={label} error={error} hint={hint}>
       <div className="relative">
         <TextInput
           ref={inputRef}
@@ -294,7 +299,7 @@ export function ClientPickerView({ label, value, error, onClear, listId, text, o
                 </span>
               </li>
             ))}
-            {rows.length === 0 && <li className="px-3 py-2 text-sm text-fg-muted">{searching ? 'Searching…' : `No client matches “${query}”.`}</li>}
+            {rows.length === 0 && <li className="px-3 py-2 text-sm text-fg-muted">{searching ? 'Searching…' : noMatch(query)}</li>}
           </ul>
         )}
       </div>
