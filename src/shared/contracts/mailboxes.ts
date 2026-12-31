@@ -73,6 +73,8 @@ export interface MailCheck {
   waiting: number
   /** Left on the server alone: a blocked sender's, a newsletter, the practice's own people's, or sent to nobody it knows. */
   leftOut: number
+  /** Emails of the practice's that a mail server says didn't arrive; not there when there are none. */
+  returned?: number
   /** The mailboxes that couldn't be read, or not to the end, and why. */
   problems: Array<{ mailbox: string; problem: string }>
 }
