@@ -7,7 +7,8 @@
  * its next deadline (the compliance domain's one open-deadline list, which
  * keeps a winding-down client's final returns until they are closed), the
  * firm and the person signed in, plus the few values the caller gives (an
- * HMRC authorisation link and its expiry); Suggest one looks at the same records and
+ * HMRC authorisation link and its expiry, or what onboarding waits for);
+ * Suggest one looks at the same records and
  * chooses, saying why. Owned by the comms domain.
  */
 import { CLIENT_TYPE_LABELS, formatYearEnd, isPerson, nextYearEnd, taxYearOn } from '@shared/domain/clients'
@@ -299,7 +300,7 @@ function callerValues(req: unknown): Partial<Record<MergeValueKey, string>> {
   const given = record(req)
   const allowed = MERGE_VALUE_KEYS as readonly string[]
   const other = Object.keys(given).find((k) => !allowed.includes(k))
-  if (other !== undefined) throw invalid(`Only the HMRC authorisation link and when it expires can be given with a template, not {${other}}.`, 'values')
+  if (other !== undefined) throw invalid(`Only an HMRC authorisation link, when it expires, and what onboarding waits for can be given with a template, not {${other}}.`, 'values')
   const out: Partial<Record<MergeValueKey, string>> = {}
   const link = optionalText(given.hmrc_authorisation_link, 'values', 'The authorisation link', { max: MERGE_VALUE_LIMIT })
   if (link) {
@@ -308,6 +309,8 @@ function callerValues(req: unknown): Partial<Record<MergeValueKey, string>> {
   }
   const expires = optionalDate(given.hmrc_authorisation_expires_on, 'values', 'When the link expires')
   if (expires) out.hmrc_authorisation_expires_on = long(expires)
+  const items = optionalText(given.onboarding_items, 'values', 'What onboarding waits for', { max: MERGE_VALUE_LIMIT })
+  if (items) out.onboarding_items = items
   return out
 }
 

@@ -159,7 +159,7 @@ describe('templates', () => {
     const fields = placeholdersIn(`${HMRC_AUTHORISATION_TEMPLATE.subject}\n${HMRC_AUTHORISATION_TEMPLATE.body}`)
     expect(fields).toEqual(expect.arrayContaining(['{greeting}', '{hmrc_authorisation_link}', '{hmrc_authorisation_expires_on}', '{your_name}', '{firm_name}']))
     for (const f of fields) expect(isMergeKey(f.slice(1, -1)), f).toBe(true)
-    expect(MERGE_FIELDS.filter((f) => f.group === 'hmrc').map((f) => f.key)).toEqual([...MERGE_VALUE_KEYS])
+    expect([...MERGE_FIELDS.filter((f) => f.group === 'hmrc').map((f) => f.key), 'onboarding_items']).toEqual([...MERGE_VALUE_KEYS])
 
     await p.ok('partner', 'firm.update', { name: 'Alder & Birch LLP', phone: '0113 496 0000' })
     const alder = await p.client('Alder Bakeries Ltd', { assignedToId: staff.id, email: 'office@alder.example' })
