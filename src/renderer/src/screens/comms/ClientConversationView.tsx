@@ -98,10 +98,10 @@ export function ClientConversationView(t: ClientConversationReady): JSX.Element 
           </GlassPanel>
         )
       ) : (
-        <Timeline items={t.items} today={t.today} onEdit={t.edit} />
+        <Timeline items={t.items} today={t.today} onEdit={t.edit} onReply={t.reply ?? undefined} />
       )}
       {dialog?.kind === 'compose' ? (
-        <ComposeDialog clientId={t.clientId} mode={dialog.mode} templateKey={dialog.templateKey} onClose={t.closeDialog} />
+        <ComposeDialog clientId={t.clientId} mode={dialog.mode} templateKey={dialog.templateKey} answers={dialog.answers} onClose={t.closeDialog} />
       ) : dialog?.kind === 'log' ? (
         <LogDialog clientId={t.clientId} item={dialog.item} channel={dialog.channel} onClose={t.closeDialog} />
       ) : null}

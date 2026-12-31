@@ -24,9 +24,12 @@
  *   if (t.state === 'ready') <ClientConversationView {...t} />
  */
 import { useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import type { ClientTimeline, CommChannel, Communication } from '@shared/contracts/comms'
 import type { CivilDate } from '@shared/domain/dates'
-import { useApiQuery, type ApiCallError } from '@renderer/lib/api'
+import { readsMailboxes } from '@shared/files-and-messages'
+import { useApiEvent, useApiQuery, type ApiCallError } from '@renderer/lib/api'
+import { currentSwitches } from '@renderer/lib/switches'
 import { navigate } from '@renderer/stores/router'
 import type { ComposeMode } from './ComposeDialog'
 import { useCommsState } from './commsState'
@@ -38,7 +41,7 @@ export type ConversationShow = 'all' | 'messages' | 'calls' | 'notes' | 'followU
 export type ConversationPlace = 'screen' | 'clientFile'
 
 /** The dialog drawn over the conversation: write an email or WhatsApp message, or log a call, meeting or note (`item` null for a new one). */
-export type ConversationDialog = { kind: 'compose'; mode: ComposeMode; templateKey?: string | null } | { kind: 'log'; channel: CommChannel; item: Communication | null }
+export type ConversationDialog = { kind: 'compose'; mode: ComposeMode; templateKey?: string | null; answers?: Communication } | { kind: 'log'; channel: CommChannel; item: Communication | null }
 
 /** What ClientConversationView draws, and what it calls back, once the conversation has come. */
 export interface ClientConversationReady {
@@ -73,6 +76,8 @@ export interface ClientConversationReady {
   compose: (mode: ComposeMode) => void
   /** Log a call, Log a meeting or Add a note. */
   log: (channel: CommChannel) => void
+  /** Answer an email the client sent; null while the app keeps no emails to answer. */
+  reply: ((item: Communication) => void) | null
   /** Open an item from the timeline to change it. */
   edit: (item: Communication) => void
   /** Client file (from the screen) or Open in Communications (from the client file). */
@@ -99,6 +104,9 @@ function shown(item: Communication, show: ConversationShow): boolean {
 
 export function useClientConversation(clientId: number, place: ConversationPlace): ClientConversationState {
   const q = useApiQuery('comms.timeline', { clientId })
+  const queryClient = useQueryClient()
+  // An email from this client can come at any moment, and is put here by the main process.
+  useApiEvent('messages.changed', () => void queryClient.invalidateQueries({ queryKey: ['comms.timeline'] }))
   const [show, setShow] = useState<ConversationShow>('all')
   const [opened, setOpened] = useState<ConversationDialog | null>(null)
   // A link asked for a dialog for this client (the client file's quick actions): it shows until closed.
@@ -131,6 +139,7 @@ export function useClientConversation(clientId: number, place: ConversationPlace
     },
     compose: (mode) => setOpened({ kind: 'compose', mode }),
     log: (channel) => setOpened({ kind: 'log', channel, item: null }),
+    reply: readsMailboxes(currentSwitches()) ? (item) => setOpened({ kind: 'compose', mode: 'email', answers: item }) : null,
     edit: (item) => setOpened({ kind: 'log', channel: item.channel, item }),
     openElsewhere: () => {
       if (place === 'screen') navigate('clientFile', { clientId, tab: 'communications' })
