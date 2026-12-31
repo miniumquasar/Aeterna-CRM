@@ -280,6 +280,17 @@ Where §7.1 to §7.4 left it open; `04_TRD.md` §9.22 has the detail.
 - One press of Send starts the batch. The app then sends one message per client at a steady pace, set in Settings, and logs each on that client's file. The batch can be paused, resumed or cancelled.
 - A non-delivery report that comes back is recognised by the hourly check and shown against the client and the batch.
 
+#### What the design of stage 4 settled (P11.256, 31 Dec 2026)
+
+- **The group is the client list's filter** by service, type, status and who looks after them, over the clients the practice acts for, at most 500.
+- **More reasons for leaving somebody out** than the two above: ticked off by hand, a blank their record can't fill in, no longer a client.
+- **An address or a name that changes** between the preview and Send refuses the sending; one that changes after it is put right by trying that client again.
+- **It pauses by itself** after three failures in a row, when email can't be sent from the app, when whoever sends it no longer may, and when the app was closed, or everybody had signed out, before the end. A person goes on with it, and the rest go in their name.
+- **What a mail server refused** can be tried once more; what may have gone when the app closed isn't.
+- **An email that came back** is shown on any email sent to one client too, not only on a group reminder's.
+- **It needs neither the review list's switch nor the mailboxes'**; without the mailboxes no report is read, so nothing says *Came back*.
+- **No files go with one.** A file is a client's own (§7.4), and one for everybody would be on no record.
+
 ### 7.6 Microsoft 365 mailboxes (stage 8)
 
 Read through Microsoft's own sign-in, which the app already uses for sending (`src/main/email/microsoft.ts`, whose scopes are `offline_access User.Read Mail.Send`), with permission to read mail added. The messages feed the same hourly check, matching, filing and review list.
@@ -372,7 +383,7 @@ Nine stages, client folders and tags first (OD-156). Each stage is useful by its
 | 11B | 1. Client folders and tags | The client-folders location, a folder per client, the index and its scans, tags, the Files tab and Files screen, open and show in Finder or File Explorer, the sealed store, backups that include the folders | 90 to 110; *(25 Dec 2026, P11.6)* 91 filed, P11.7 to P11.72 | After stage 0 |
 | 11C | 2. Enquiries and the review list | The Enquiries list with its folders, conversion to a client, and the review list, filled by hand until stage 3 feeds it | 60 to 75; *(30 Dec 2026, P11.72)* 131 filed, P11.73 to P11.203 | After stage 1 |
 | 11D | 3. Email in and out | Mailboxes by IMAP, the hourly check, matching and filing, sending with attachments | 110 to 130; *(31 Dec 2026, P11.202)* 54 filed, P11.204 to P11.257 | After stage 2 |
-| 11E | 4. Group reminders by email | Filtered groups, the preview, paced sending, bounces | 35 to 45 | After stage 3 |
+| 11E | 4. Group reminders by email | Filtered groups, the preview, paced sending, bounces | 35 to 45; *(31 Dec 2026, P11.256)* 39 filed, P11.258 to P11.296 | After stage 3 |
 | 11F | 5. WhatsApp link | The trial, then linking, reading, filing and sending, and group reminders by WhatsApp | 90 to 115 | After the trial passes |
 | 11G | 6. Onboarding | The checklist, Chasers due, stalled steps, the gate with its override | 60 to 80 | After stage 2 |
 | 11H | 7. Proposals and letters | The fee table, the proposal, the engagement letter, the clearance letter | 50 to 60 | After stage 6 |

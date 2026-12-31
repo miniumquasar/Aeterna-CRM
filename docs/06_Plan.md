@@ -300,7 +300,7 @@ Only the code spans are the order; the words around them say what each group is.
   - **6A.** The rest of Phase 3, then Phase 4 (with P1.3b to P1.3g, the secret scan widened and `.gitignore` with it, straight after P4.1), ending in the release candidate: `P3.53–P3.59, P3.62, P3.62a, P3.63, P3.63a, P3.64, P3.64a, P3.66–P3.71a, P3.74–P3.81a, P3.86, P3.86a, P3.82–P3.85a, P3.87–P3.91a, P3.93, P3.93a, P3.95–P3.108a, P3.110, P3.110a, P3.111, P3.111c, P3.112, P3.112a, P3.114, P3.114a, P3.115, P3.115a, P3.115b, P3.117–P3.122b, P3.124, P3.124a, P3.124b, P3.125, P3.125a, P3.127, P3.127a, P3.128, P3.128a, P3.128b, P3.130–P3.140a, P3.142–P3.152a, P3.154, P3.154a, P3.156–P3.170va, P3.172, P3.172aa–P3.172dp, P3.173, P3.173a, P3.173b, P3.173c, P3.173d, P3.173e, P3.174, P4.1, P1.3b, P1.3c, P1.3d, P1.3e, P1.3f, P1.3g, P4.1a, P4.2, P4.2a, P4.17, P4.17a, P4.3–P4.16e, P4.18–P4.25d, P4.27, P4.27a, P4.27b, P4.27c, P4.27d, P4.27e, P4.27f, P4.27g, P4.27h, P4.27i, P4.27j, P4.27ja, P4.26, P4.28–P4.43, P4.32a, P4.31, P4.32`. Then S6.1.
   - **6B.** The evidence pack, which follows 6A's accessibility statement, then HMRC's approval and the pilot: `P8.93, P8.97, P8.100`. S6.2 to S6.4 come between HMRC's approval and the pilot, and S6.5 closes the stage.
 - **Stage 7.** `P8.99, P8.1b`, then S7.1 to S7.3.
-- **Stage 11. Phase 11 (OD-146), taken now.** The owner's approval of 25 Dec 2026. Block 11A first: the records; then the unzipper override, what else the audits report and the plan tools on one branch, merged with the first *Full check* since pass 346; then the Close of the fix branch that has waited on that check since 11 Dec 2026; then block 11B's design: `P11.1, P11.2, P11.2a, P11.2b, P11.2c, P11.3, P11.4, P11.5, P11.6`. Then block 11B, client folders and tags (filed by that design on 25 Dec 2026), branch by branch in the order of its table, each branch merged before the next is cut: `P11.7, P11.8, P11.8a, P11.8aa, P11.8ab, P11.8b, P11.8ba, P11.8bb, P11.8c, P11.8d, P11.9, P11.9a, P11.9b, P11.10, P11.11, P11.12, P11.13, P11.14, P11.14a, P11.15, P11.15a, P11.14b, P11.15b, P11.16, P11.16a, P11.16b, P11.17, P11.17a, P11.18, P11.18a, P11.18b, P11.19, P11.19a, P11.20, P11.21, P11.22, P11.23, P11.24, P11.24a, P11.24b, P11.24c, P11.25, P11.26, P11.27, P11.28, P11.28a, P11.28b, P11.28ba, P11.28c, P11.29, P11.29a, P11.29b, P11.29c, P11.30, P11.30a, P11.31, P11.31a, P11.31b, P11.32, P11.33, P11.34, P11.34a, P11.34b, P11.34c, P11.35, P11.36, P11.36a, P11.37, P11.38, P11.38a, P11.38b, P11.39, P11.39a, P11.40, P11.40a, P11.41, P11.41a, P11.42, P11.42a, P11.43, P11.43a, P11.43c, P11.43b, P11.44, P11.44a, P11.44b, P11.45, P11.45a, P11.46, P11.46a, P11.46b, P11.47, P11.47a, P11.47b, P11.48, P11.48a, P11.49, P11.49a, P11.49b, P11.50, P11.50a, P11.50b, P11.51, P11.51a, P11.51b, P11.51c, P11.51d, P11.52, P11.52a, P11.53, P11.53a, P11.53b, P11.53c, P11.53d, P11.54, P11.54a, P11.54b, P11.55, P11.55a, P11.56, P11.56a, P11.57, P11.57a, P11.58, P11.58a, P11.58b, P11.59, P11.59a, P11.59c, P11.59b, P11.59d, P11.60, P11.60a, P11.61, P11.61d, P11.61a, P11.61e, P11.61f, P11.61b, P11.61c, P11.62, P11.62a, P11.63c, P11.63d, P11.63, P11.63a, P11.63b, P11.63e, P11.64, P11.64a, P11.64b, P11.64c, P11.65, P11.65c, P11.65d, P11.65e, P11.65f, P11.65a, P11.65l, P11.65g, P11.65h, P11.65i, P11.65b, P11.65j, P11.65k, P11.66b, P11.66, P11.66a, P11.67, P11.68, P11.69, P11.70, P11.70a, P11.70b, P11.70c, P11.70d, P11.70e, P11.70f, P11.71, P11.71a, P11.71b, P11.72`. Then block 11C, enquiries and the review list (filed by P11.72 on 30 Dec 2026), the same way: `P11.73, P11.74, P11.75, P11.76, P11.77, P11.78, P11.79, P11.80, P11.81, P11.82, P11.83, P11.84, P11.85, P11.86, P11.87, P11.88, P11.89, P11.89a, P11.89b, P11.90, P11.91, P11.92, P11.93, P11.94, P11.95, P11.96, P11.97, P11.98, P11.99, P11.100, P11.101, P11.102, P11.102a, P11.103, P11.104, P11.105, P11.106, P11.107, P11.108, P11.109, P11.110, P11.111, P11.112, P11.113, P11.114, P11.115, P11.116, P11.117, P11.118, P11.119, P11.120, P11.121, P11.122, P11.123, P11.124, P11.125, P11.125a, P11.126, P11.127, P11.128, P11.129, P11.130, P11.131, P11.132, P11.133, P11.134, P11.135, P11.136, P11.137, P11.138, P11.139, P11.140, P11.141, P11.142, P11.143, P11.144, P11.145, P11.146, P11.147, P11.148, P11.149, P11.150, P11.151, P11.152, P11.153, P11.154, P11.155, P11.156, P11.157, P11.158, P11.159, P11.160, P11.161, P11.162, P11.163, P11.164, P11.165, P11.166, P11.167, P11.168, P11.169, P11.170, P11.171, P11.172, P11.173, P11.174, P11.175, P11.176, P11.177, P11.178, P11.178a, P11.178b, P11.178c, P11.179, P11.180, P11.181, P11.182, P11.183, P11.184, P11.185, P11.186, P11.187, P11.188, P11.189, P11.190, P11.191, P11.192, P11.193, P11.194, P11.195, P11.196, P11.197, P11.197a, P11.198, P11.199, P11.200, P11.201, P11.202, P11.203`. Then block 11D, email in and out (filed by P11.202 on 31 Dec 2026), the same way: `P11.204, P11.205, P11.206, P11.207, P11.208, P11.209, P11.210, P11.211, P11.212, P11.213, P11.214, P11.215, P11.216, P11.217, P11.218, P11.219, P11.220, P11.221, P11.222, P11.223, P11.224, P11.225, P11.226, P11.227, P11.228, P11.229, P11.230, P11.231, P11.232, P11.233, P11.234, P11.235, P11.236, P11.237, P11.238, P11.239, P11.240, P11.241, P11.242, P11.243, P11.244, P11.245, P11.246, P11.247, P11.248, P11.249, P11.250, P11.251, P11.252, P11.253, P11.254, P11.255, P11.256, P11.257`. The switch goes on with the last branch but one, after the owner's Installer pass on real PCs (A26); the design of block 11C can be done while that pass is awaited. Each later block's rows join this bullet when its design task files them.
+- **Stage 11. Phase 11 (OD-146), taken now.** The owner's approval of 25 Dec 2026. Block 11A first: the records; then the unzipper override, what else the audits report and the plan tools on one branch, merged with the first *Full check* since pass 346; then the Close of the fix branch that has waited on that check since 11 Dec 2026; then block 11B's design: `P11.1, P11.2, P11.2a, P11.2b, P11.2c, P11.3, P11.4, P11.5, P11.6`. Then block 11B, client folders and tags (filed by that design on 25 Dec 2026), branch by branch in the order of its table, each branch merged before the next is cut: `P11.7, P11.8, P11.8a, P11.8aa, P11.8ab, P11.8b, P11.8ba, P11.8bb, P11.8c, P11.8d, P11.9, P11.9a, P11.9b, P11.10, P11.11, P11.12, P11.13, P11.14, P11.14a, P11.15, P11.15a, P11.14b, P11.15b, P11.16, P11.16a, P11.16b, P11.17, P11.17a, P11.18, P11.18a, P11.18b, P11.19, P11.19a, P11.20, P11.21, P11.22, P11.23, P11.24, P11.24a, P11.24b, P11.24c, P11.25, P11.26, P11.27, P11.28, P11.28a, P11.28b, P11.28ba, P11.28c, P11.29, P11.29a, P11.29b, P11.29c, P11.30, P11.30a, P11.31, P11.31a, P11.31b, P11.32, P11.33, P11.34, P11.34a, P11.34b, P11.34c, P11.35, P11.36, P11.36a, P11.37, P11.38, P11.38a, P11.38b, P11.39, P11.39a, P11.40, P11.40a, P11.41, P11.41a, P11.42, P11.42a, P11.43, P11.43a, P11.43c, P11.43b, P11.44, P11.44a, P11.44b, P11.45, P11.45a, P11.46, P11.46a, P11.46b, P11.47, P11.47a, P11.47b, P11.48, P11.48a, P11.49, P11.49a, P11.49b, P11.50, P11.50a, P11.50b, P11.51, P11.51a, P11.51b, P11.51c, P11.51d, P11.52, P11.52a, P11.53, P11.53a, P11.53b, P11.53c, P11.53d, P11.54, P11.54a, P11.54b, P11.55, P11.55a, P11.56, P11.56a, P11.57, P11.57a, P11.58, P11.58a, P11.58b, P11.59, P11.59a, P11.59c, P11.59b, P11.59d, P11.60, P11.60a, P11.61, P11.61d, P11.61a, P11.61e, P11.61f, P11.61b, P11.61c, P11.62, P11.62a, P11.63c, P11.63d, P11.63, P11.63a, P11.63b, P11.63e, P11.64, P11.64a, P11.64b, P11.64c, P11.65, P11.65c, P11.65d, P11.65e, P11.65f, P11.65a, P11.65l, P11.65g, P11.65h, P11.65i, P11.65b, P11.65j, P11.65k, P11.66b, P11.66, P11.66a, P11.67, P11.68, P11.69, P11.70, P11.70a, P11.70b, P11.70c, P11.70d, P11.70e, P11.70f, P11.71, P11.71a, P11.71b, P11.72`. Then block 11C, enquiries and the review list (filed by P11.72 on 30 Dec 2026), the same way: `P11.73, P11.74, P11.75, P11.76, P11.77, P11.78, P11.79, P11.80, P11.81, P11.82, P11.83, P11.84, P11.85, P11.86, P11.87, P11.88, P11.89, P11.89a, P11.89b, P11.90, P11.91, P11.92, P11.93, P11.94, P11.95, P11.96, P11.97, P11.98, P11.99, P11.100, P11.101, P11.102, P11.102a, P11.103, P11.104, P11.105, P11.106, P11.107, P11.108, P11.109, P11.110, P11.111, P11.112, P11.113, P11.114, P11.115, P11.116, P11.117, P11.118, P11.119, P11.120, P11.121, P11.122, P11.123, P11.124, P11.125, P11.125a, P11.126, P11.127, P11.128, P11.129, P11.130, P11.131, P11.132, P11.133, P11.134, P11.135, P11.136, P11.137, P11.138, P11.139, P11.140, P11.141, P11.142, P11.143, P11.144, P11.145, P11.146, P11.147, P11.148, P11.149, P11.150, P11.151, P11.152, P11.153, P11.154, P11.155, P11.156, P11.157, P11.158, P11.159, P11.160, P11.161, P11.162, P11.163, P11.164, P11.165, P11.166, P11.167, P11.168, P11.169, P11.170, P11.171, P11.172, P11.173, P11.174, P11.175, P11.176, P11.177, P11.178, P11.178a, P11.178b, P11.178c, P11.179, P11.180, P11.181, P11.182, P11.183, P11.184, P11.185, P11.186, P11.187, P11.188, P11.189, P11.190, P11.191, P11.192, P11.193, P11.194, P11.195, P11.196, P11.197, P11.197a, P11.198, P11.199, P11.200, P11.201, P11.202, P11.203`. Then block 11D, email in and out (filed by P11.202 on 31 Dec 2026), the same way: `P11.204, P11.205, P11.206, P11.207, P11.208, P11.209, P11.210, P11.211, P11.212, P11.213, P11.214, P11.215, P11.216, P11.217, P11.218, P11.219, P11.220, P11.221, P11.222, P11.223, P11.224, P11.225, P11.226, P11.227, P11.228, P11.229, P11.230, P11.231, P11.232, P11.233, P11.234, P11.235, P11.236, P11.237, P11.238, P11.239, P11.240, P11.241, P11.242, P11.243, P11.244, P11.245, P11.246, P11.247, P11.248, P11.249, P11.250, P11.251, P11.252, P11.253, P11.254, P11.255, P11.256, P11.257`. Then block 11E, group reminders by email (filed by P11.256 on 31 Dec 2026), the same way: `P11.258, P11.259, P11.260, P11.261, P11.262, P11.263, P11.264, P11.265, P11.266, P11.267, P11.268, P11.269, P11.270, P11.271, P11.272, P11.273, P11.274, P11.275, P11.276, P11.277, P11.278, P11.279, P11.280, P11.281, P11.282, P11.283, P11.284, P11.285, P11.286, P11.287, P11.288, P11.289, P11.290, P11.291, P11.292, P11.293, P11.294, P11.295, P11.296`. The switch goes on with the last branch but one, after the owner's Installer pass on real PCs (A26); the design of block 11C can be done while that pass is awaited. Each later block's rows join this bullet when its design task files them.
 
 ### Owner actions and stage steps
 
@@ -340,6 +340,7 @@ Only the code spans are the order; the words around them say what each group is.
 - [ ] **A26** (25 Dec 2026, P11.6; OD-147) The Installer pass for stage 1, client folders and tags, on a real Windows PC and on his Mac, before P11.71 merges: `RELEASING.md` §3c's list, which P11.68 writes (File Explorer and Finder opening a folder and a file from the app; a file renamed or moved outside the app keeping its tags; the same on a network share; a change showing without *Scan now* on a local disk; drag in and paste; seal and unseal; a backup and *Put the client folders back* on a second PC). The build sessions run on Linux and cannot show these (08 §12.4). Made-up clients and files only, unless he chooses his own.
 - [ ] **A27** (30 Dec 2026, P11.72; OD-154) The Installer pass for stage 2, enquiries and the review list, on a real Windows PC and on his Mac, before P11.203 merges: `RELEASING.md` §3d's list, which P11.199 writes.
 - [ ] **A28** (31 Dec 2026, P11.202; OD-150) The Installer pass for stage 3, email in and out, on a real Windows PC and on his Mac with the mailbox of A22, before P11.257 merges: `RELEASING.md` §3e's list, which P11.253 writes.
+- [ ] **A29** (31 Dec 2026, P11.256; OD-153) The Installer pass for stage 4, group reminders, on a real Windows PC and on his Mac, sent through the practice's own mail service to addresses of its own, before P11.296 merges: `RELEASING.md` §3f's list, which P11.292 writes.
 - [x] **S2.1** Release Stage 2 (rule 5). *Closed (22 Nov 2026) by OD-119 (a): no practice data yet; no release before S4.5.*
 - [x] **S2.2** Take the health check before the re-import: A9's counts again, on a fresh copy, deleted afterwards as A9's is. The in-app panel arrives with P7.18b in Stage 4. *Closed (22 Nov 2026) by OD-118 (a): no practice data yet; S4.7 takes its place.*
 - [x] **S2.3** A partner re-imports the workbook (Settings → Import → *Import again, or load the passwords*), after a backup (Settings → Backups → **Back up now**). Before pressing Import, read the preview's warning "*N rows imported before were deleted here since and will be added again*" (07 §24). If N is not 0, stop and tell the developer: either wait for Part A's omission tools (P5.6–P5.9), or import and delete those rows again at once, and the pass says which. Then press Compliance → Onboarding gaps → **Recheck all clients** (07 §29.2). That button settles the onboarding marks; the deadline rules have already rerun at the import's commit for the clients it touched, and the background check reruns them for every client a minute after the app starts. *Closed (22 Nov 2026) by OD-118 (a): no practice data yet; one import, after S4.5 (OD-117 (a)).*
@@ -22034,6 +22035,380 @@ What every task of the block keeps to:
   - Verify: the full `npm test`; `npx electron-vite build`; `npm run smoke -- --flows`; the **Installer pass** (A28)
   - Branch: `feat/mail-switch`
   - Commit: `feat(messages): switch mailboxes on`
+  - Documents in the same commit: `01_PRD.md`, `02_AppFlow.md`, `HANDOVER.md`, `08_Client_Files_Messages_Onboarding.md` §11
+
+### 11E. Group reminders by email (stage 4; OD-152, OD-153)
+
+Stage 4 of 08 §11, filed by P11.256 on 31 Dec 2026. 08 §7.5 is the plan, and what this design settled stands after it. `01_PRD.md` §4.20, `02_AppFlow.md` §11.5 and §13.15, `03_UI_Spec.md` §7.9, `04_TRD.md` §9.23 and `05_Schema.md` §6.7.17 to §6.7.20 hold its stories, screens, rules and tables, all marked *target* until P11.293 reads each against the code. 39 tasks on 6 branches, taken in this order, each cut from the integration branch once the one before it has merged:
+
+| Branch | Tasks | What it brings |
+|---|---|---|
+| `feat/group-reminders` | P11.258 to P11.271 (14) | A group reminder in the main process: its switch, words and tables, who gets one and why the rest don’t, sending one at a time, and its channels |
+| `feat/came-back` | P11.272 to P11.278 (7) | An email that came back: read from the mail server’s report, and put on the email it is about |
+| `feat/group-screens` | P11.279 to P11.289 (11) | The screens: one reminder, a new one in two steps, the tab of Communications, the client’s switch and the pace |
+| `feat/group-on` | P11.290 to P11.294 (5) | The flow in the built app, the guides, the checks for real PCs, the specifications brought in line, the review |
+| `docs/phase-11g-design` | P11.295 (1) | Block 11G’s design and rows (documents only) |
+| `feat/group-switch-on` | P11.296 (1) | The switch, on a branch of its own that waits for the owner’s Installer pass |
+
+What every task of the block keeps to:
+
+- **Behind the switch.** `groupReminders` is off until P11.296. With it off, every channel of the block answers `unavailable`, no job of the block runs and no screen shows anything new; an email that came back is shown all the same once mailboxes are read. A copy run from source turns it on with `AETERNA_GROUP_REMINDERS=1`.
+- **Nothing goes without a person** who has seen whom it goes to and what it says.
+- **Nobody gets one twice, or another client's**, whatever stops the app on the way.
+- **Nothing personal in the app's log or the audit log** of a group reminder: how many, and not whom (`04_TRD.md` §9.23).
+- **Made-up data only**; the tests' mail servers run on the computer that runs the tests.
+
+- [ ] P11.258 Add the switch for group reminders
+  - Why: OD-146 (2): each stage stays behind a switch of its own; 08 §7.5.
+  - Files: `src/shared/files-and-messages.ts`, `src/main/files/switch.ts`, `tests/shared/files/switches.test.ts`
+  - Depends on: P11.256, P11.255
+  - Acceptance: `groupReminders` is off, and needs neither of the other two of email. `AETERNA_GROUP_REMINDERS=1` turns it on in a copy run from source; an installed copy ignores it and says so in its log. `requireGroupReminders()` is the refusal every channel of the block starts with.
+  - Verify: `npm run gate`; `npm test -- tests/shared/files tests/main/files/switch.test.ts`
+  - Branch: `feat/group-reminders`
+  - Commit: `feat(messages): add the switch for group reminders`
+
+- [ ] P11.259 Hold the main process and the page to that switch
+  - Why: The task before.
+  - Files: `tests/main/files/switch.test.ts`, `src/renderer/src/lib/switches.ts`
+  - Depends on: P11.258
+  - Acceptance: The refusal, in words of its own whatever the other switches are; the variable, in a copy from source and in an installed one. The page is told of it as of the others.
+  - Verify: `npm run gate`; `npm test -- tests/main/files/switch.test.ts`
+  - Branch: `feat/group-reminders`
+  - Commit: `test(messages): hold group reminders to their switch`
+
+- [ ] P11.260 Say what a group reminder is, for both processes
+  - Why: OD-152, OD-153; 08 §7.5; US-GRP-01.
+  - Files: `src/shared/domain/group-messages.ts` (new), `src/shared/domain/comms.ts`
+  - Depends on: P11.259
+  - Acceptance: Where one stands, why it is paused, what became of a client’s email, and why a client is left out; the seconds from one email to the next (20, from 5 to 300), the most clients one goes to (500), and how many failures in a row stop it (3). What both processes say of one that can’t go, and of an email that came back without a reason, is written once.
+  - Verify: `npm run gate`; `npm test -- tests/repo`
+  - Branch: `feat/group-reminders`
+  - Commit: `feat(messages): say what a group reminder is, for both processes`
+
+- [ ] P11.261 Say in words what the audit log has of group reminders
+  - Why: 08 §7.5; each thing recorded has words of its own in the audit log, held by a test that reads the code.
+  - Files: `src/shared/domain/aml.ts`, `tests/shared/aml/words.test.ts`
+  - Depends on: P11.260
+  - Acceptance: *Group reminders*, then what was done: started, paused, gone on with, stopped, done with, tried again, the pace changed, or changed for a client.
+  - Verify: `npm run gate`; `npm test -- tests/shared/aml`
+  - Branch: `feat/group-reminders`
+  - Commit: `feat(messages): give the audit log words for group reminders`
+
+- [ ] P11.262 Write the migration for group reminders and emails that came back
+  - Why: `CLAUDE.md` (*Schema changes only through migrations*); OD-76: one unit with the row that follows.
+  - Files: `src/main/db/migrations/1500_messages/1503_group_messages.ts` (new)
+  - Depends on: P11.261
+  - Acceptance: Four tables: `group_messages`; `group_message_clients`, once for each client, whose words are kept only while they may still be sent; `group_opt_outs`; and `communication_returns`. One paused has a reason and one ended has a day. Nothing applies it yet.
+  - Verify: `npm run gate`; `npm test -- tests/main/migrate.test.ts`
+  - Branch: `feat/group-reminders`
+  - Commit: `feat(messages): add the tables for group reminders`
+
+- [ ] P11.263 Apply it, and describe the four tables
+  - Why: OD-76: the second half of the pair; the branch does not merge with only the first done.
+  - Files: `src/main/db/migrations/1500_messages/index.ts`, `src/shared/contracts/import-dictionary.ts`, `tests/main/schema-enums.test.ts`; `src/main/db/schema.generated.ts` is regenerated
+  - Depends on: P11.262
+  - Acceptance: The dictionary names every new column in words; group reminders are for managers and partners in the data explorer. The enums test holds the lists to the domain’s.
+  - Verify: `npm run gate`; `npm test -- tests/main/schema.test.ts tests/main/schema-enums.test.ts tests/main/import/explorer.test.ts tests/docs/schema-doc.test.ts tests/main/schema-generated.test.ts`
+  - Branch: `feat/group-reminders`
+  - Commit: `feat(messages): apply the group reminders' tables, and describe them`
+  - Documents in the same commit: `05_Schema.md` (§4, §5.2, §6.7.17 to §6.7.20), `04_TRD.md` §7
+
+- [ ] P11.264 Keep with an email that it came back
+  - Why: 08 §7.5: a non-delivery report is shown against the client and the batch.
+  - Files: `src/main/records/comms/returns.ts` (new), `src/main/records/comms/communications.ts`, `src/shared/contracts/comms.ts`
+  - Depends on: P11.263
+  - Acceptance: Once for each email the practice sent, with whom it didn’t reach and why in the mail server’s words; whoever sent it is told, or the managers when they have left. For a group reminder one notification stands for all of its emails. The audit log has that an email came back, and not whose address it was.
+  - Verify: `npm run gate`; `npm test -- tests/main/comms`
+  - Branch: `feat/group-reminders`
+  - Commit: `feat(comms): keep with an email that it came back`
+
+- [ ] P11.265 Work out who gets a group reminder, and exactly what
+  - Why: US-GRP-01, US-GRP-02. The contract starts with its shapes; its channels come with their handlers.
+  - Files: `src/shared/contracts/group-messages.ts` (new), `src/main/messages/group/recipients.ts` (new), `src/shared/ipc/events.ts`
+  - Depends on: P11.264
+  - Acceptance: The group is the client list’s own filter over the clients the practice acts for. Each gets an email of their own, to their address or the first contact’s who has one, filled in from their record; one whose record can’t fill in every blank gets none, with which. A key stands for every address and every word, so that nothing goes out that nobody looked at.
+  - Verify: `npm run gate`; `npm test -- tests/main/ipc.contract.test.ts`
+  - Branch: `feat/group-reminders`
+  - Commit: `feat(messages): work out who gets a group reminder, and what`
+
+- [ ] P11.266 Start one, send it one at a time, pause it and end it
+  - Why: OD-152; US-GRP-03, US-GRP-04.
+  - Files: `src/main/messages/group/batches.ts` (new), `src/main/messages/group/run.ts` (new), `tests/main/messages/group/kit.ts` (new)
+  - Depends on: P11.265
+  - Acceptance: Starting writes down every email before the first goes. Each goes as one a person writes does, in the name of whoever started it or went on with it last. Asked again before each: that email can be sent, that this person may, and that the client is still one and takes them. Three failures in a row pause it and tell the managers. After the app was closed a person says whether it goes on, and one that was on its way then isn’t sent again. What couldn’t be sent can be tried once more, to the address the client has now.
+  - Verify: `npm run gate`; `npm test -- tests/main/access`
+  - Branch: `feat/group-reminders`
+  - Commit: `feat(messages): send a group reminder, one client at a time`
+
+- [ ] P11.267 Test who gets one, and the sending
+  - Why: The two tasks before.
+  - Files: `tests/main/messages/group/batches.test.ts` (new), `tests/main/messages/group/run.test.ts` (new)
+  - Depends on: P11.266
+  - Acceptance: Every reason for leaving a client out; a name with brackets in it; a change between looking and sending; each way it is paused, goes on, ends and is tried again; and that the audit log names nobody it goes to.
+  - Verify: `npm run gate`; `npm test -- tests/main/messages/group`
+  - Branch: `feat/group-reminders`
+  - Commit: `test(messages): who gets a group reminder, and its sending`
+
+- [ ] P11.268 Send them while the app is open
+  - Why: 08 §7.5: at a steady pace. The contract is wired with no channel yet.
+  - Files: `src/main/ipc/group-messages.ts` (new), `src/main/ipc/register-all.ts`, `src/shared/ipc/contract.ts`
+  - Depends on: P11.267
+  - Acceptance: One email, then as long as the practice has set, then the next. The pace holds when one is paused and goes on. It sends nothing while the data is read-only or another PC may have it, stops with the other jobs, and pauses at start-up what was being sent when the app closed.
+  - Verify: `npm run gate`; `npm test -- tests/main/ipc.contract.test.ts tests/main/access-matrix.test.ts`
+  - Branch: `feat/group-reminders`
+  - Commit: `feat(messages): send group reminders while the app is open`
+
+- [ ] P11.269 Give them their channels
+  - Why: `04_TRD.md` §5: a channel arrives with its handler and its class.
+  - Files: `src/shared/contracts/group-messages.ts`, `src/main/ipc/group-messages.ts`, `tests/main/messages/group/channels.test.ts` (new)
+  - Depends on: P11.268
+  - Acceptance: Preview, start, list, get, pause, go on, try again, stop, and whether a client takes them. Managers and partners only, but for the last two, which are for whoever sees the client. With the switch off each answers `unavailable` and nothing is sent.
+  - Verify: `npm run gate`; `npm test -- tests/main/messages/group tests/main/access-matrix.test.ts`
+  - Branch: `feat/group-reminders`
+  - Commit: `feat(messages): give group reminders their channels`
+
+- [ ] P11.270 Let a manager set the pace
+  - Why: US-GRP-05.
+  - Files: `src/shared/contracts/group-messages.ts`, `src/main/ipc/group-messages.ts`, `tests/main/access-matrix.test.ts`
+  - Depends on: P11.269
+  - Acceptance: `groupMessages.savePace`: from 5 to 300 seconds, and it holds for the next email of one that is being sent. It has no client data in it.
+  - Verify: `npm run gate`; `npm test -- tests/main/messages/group tests/main/access-matrix.test.ts`
+  - Branch: `feat/group-reminders`
+  - Commit: `feat(messages): let a manager set how fast group reminders go`
+
+- [ ] P11.271 Test the pace
+  - Why: The task before.
+  - Files: `tests/main/messages/group/pace.test.ts` (new)
+  - Depends on: P11.270
+  - Acceptance: 20 seconds until it is changed; its limits; managers and partners only; one line in the audit log for one change.
+  - Verify: `npm run gate`; `npm test -- tests/main/messages/group`
+  - Branch: `feat/group-reminders`
+  - Commit: `test(messages): the pace of group reminders`
+
+- [ ] P11.272 Keep the words of an email’s headers in a module of their own
+  - Why: The next task reads headers too.
+  - Files: `src/main/messages/mail/words.ts` (new), `src/main/messages/mail/parse.ts`, `tests/main/messages/mail/parse.test.ts`
+  - Depends on: P11.271
+  - Acceptance: One line of plain text, and the ids in a header, moved as they are.
+  - Verify: `npm run gate`; `npm test -- tests/main/messages/mail/parse.test.ts`
+  - Branch: `feat/came-back`
+  - Commit: `refactor(messages): give the words of an email's headers a module`
+
+- [ ] P11.273 Know a mail server’s report that an email didn’t arrive
+  - Why: 08 §7.5; RFC 3464. US-GRP-06.
+  - Files: `src/main/messages/mail/returned.ts` (new), `src/main/messages/mail/parse.ts`, `src/main/messages/mail/take.ts`
+  - Depends on: P11.272
+  - Acceptance: Which email it is about, by the Message-ID in it; whom it didn’t reach; and why. Only a report in the form written for programs, that says the server has given up, about an email the practice sent, marks that email. Any other report stays on the server, and none waits on the review list.
+  - Verify: `npm run gate`; `npm test -- tests/main/messages/mail`
+  - Branch: `feat/came-back`
+  - Commit: `feat(messages): know a report that an email didn't arrive`
+
+- [ ] P11.274 Count them in a check, and tell the screens
+  - Why: The task before.
+  - Files: `src/main/messages/mail/check.ts`, `src/shared/contracts/mailboxes.ts`, `src/main/ipc/mailboxes.ts`
+  - Depends on: P11.273
+  - Acceptance: A check says how many came back; the client’s conversation and the group reminders are read again.
+  - Verify: `npm run gate`; `npm test -- tests/main/messages/mail`
+  - Branch: `feat/came-back`
+  - Commit: `feat(messages): count the emails that came back in a check`
+
+- [ ] P11.275 Test the reports, and what becomes of them
+  - Why: The two tasks before.
+  - Files: `tests/main/messages/mail/report.ts` (new), `tests/main/messages/mail/returned.test.ts` (new), `tests/main/messages/mail/channels.test.ts`
+  - Depends on: P11.274
+  - Acceptance: With the whole email in it, its headers alone or neither; several people in one; one that is still trying; one that isn’t a report; one about an email the app never sent; and the same report twice.
+  - Verify: `npm run gate`; `npm test -- tests/main/messages/mail`
+  - Branch: `feat/came-back`
+  - Commit: `test(messages): reports that an email didn't arrive`
+
+- [ ] P11.276 Say what came back after a check
+  - Why: US-GRP-06.
+  - Files: `src/renderer/src/screens/messages/useCheckMail.ts`, `tests/renderer/messages/mailboxes-section.test.tsx`
+  - Depends on: P11.275
+  - Acceptance: "1 email you sent came back; the conversation says why." beside what else the check brought.
+  - Verify: `npm run gate`; `npm test -- tests/renderer/messages/mailboxes-section.test.tsx`
+  - Branch: `feat/came-back`
+  - Commit: `feat(messages): say what came back after a check`
+
+- [ ] P11.277 Show in the conversation which email came back
+  - Why: US-GRP-06.
+  - Files: `src/renderer/src/screens/comms/CommsKitView.tsx`, `src/renderer/src/screens/comms/TimelineView.tsx`
+  - Depends on: P11.276
+  - Acceptance: *Came back* in place of *Sent*, with whom it didn’t reach and the mail server’s words under it.
+  - Verify: `npm run gate`; `npm test -- tests/renderer/comms`; `npm run smoke`
+  - Branch: `feat/came-back`
+  - Commit: `feat(comms): show in the conversation which email came back`
+
+- [ ] P11.278 Give what a mail server said whole
+  - Why: Found on driving the block’s flow: the reason under an email that was refused read “an’t send mail”, since a pattern meant for a code in capitals took the first letter.
+  - Files: `src/main/email/transports.ts`, `tests/main/comms/email.test.ts`, `tests/main/comms/mail-server.ts`
+  - Depends on: P11.277
+  - Acceptance: An email a mail server refused has the server’s own reply under it, “550 5.1.1 No such mailbox”, and no letter of it is lost. The tests’ mail server refuses the addresses it is told to.
+  - Verify: `npm run gate`; `npm test -- tests/main/comms/email.test.ts`
+  - Branch: `feat/came-back`
+  - Commit: `fix(email): give what a mail server said whole`
+
+- [ ] P11.279 Give the group reminders’ words and one reminder’s state
+  - Why: `03_UI_Spec.md` §7.1, §7.9; US-GRP-04.
+  - Files: `src/renderer/src/screens/messages/groupKit.tsx` (new), `src/renderer/src/screens/messages/useGroupReminder.ts` (new)
+  - Depends on: P11.278
+  - Acceptance: A pill for where one stands and for what became of an email; words for every reason; how long the rest takes. The hook pauses, goes on, tries again and, after asking, stops; it shows everyone, those that went wrong, or those left out.
+  - Verify: `npm run gate`; `npm test -- tests/repo`
+  - Branch: `feat/group-screens`
+  - Commit: `feat(messages): give group reminders their words and one's state`
+
+- [ ] P11.280 Draw one group reminder
+  - Why: US-GRP-04.
+  - Files: `src/renderer/src/screens/messages/GroupReminder.tsx` (new), `src/renderer/src/screens/messages/GroupReminderView.tsx` (new)
+  - Depends on: P11.279
+  - Acceptance: How far it has come, in words and as a bar; why it is paused and what to do; each client with where theirs went and what became of it, what went wrong first; a client’s conversation one click away; the message as it was written.
+  - Verify: `npm run gate`; `npm test -- tests/renderer/presenter-ratchet.test.ts`
+  - Branch: `feat/group-screens`
+  - Commit: `feat(messages): draw one group reminder`
+
+- [ ] P11.281 Hold a new group reminder’s two steps
+  - Why: US-GRP-01, US-GRP-02, US-GRP-03.
+  - Files: `src/renderer/src/screens/messages/useNewGroupDialog.ts` (new)
+  - Depends on: P11.280
+  - Acceptance: The group, counted as it is chosen; the message, with its fields left as fields; then the list, worked out afresh each time it is opened, with who was ticked off kept. When something changed since it was looked at, sending is refused and the list is read again.
+  - Verify: `npm run gate`; `npm test -- tests/repo`
+  - Branch: `feat/group-screens`
+  - Commit: `feat(messages): hold a new group reminder's two steps`
+
+- [ ] P11.282 Draw a new group reminder
+  - Why: The task before.
+  - Files: `src/renderer/src/screens/messages/NewGroupDialog.tsx` (new), `src/renderer/src/screens/messages/NewGroupDialogView.tsx` (new), `src/renderer/src/screens/messages/NewGroupCheckView.tsx` (new)
+  - Depends on: P11.281
+  - Acceptance: First who and what; then who gets it, each with a tick, beside what any one of them gets word for word, and who can’t with why. **Send to 38 clients** says how many. The second click of a double-click on the first step’s button isn’t taken for it.
+  - Verify: `npm run gate`; `npm test -- tests/renderer/presenter-ratchet.test.ts`
+  - Branch: `feat/group-screens`
+  - Commit: `feat(messages): draw a new group reminder`
+
+- [ ] P11.283 Test a new group reminder
+  - Why: The two tasks before.
+  - Files: `tests/renderer/messages/new-group.test.tsx` (new)
+  - Depends on: P11.282
+  - Acceptance: The count, a template, the checks of the first step, the list, ticking off, sending once, the double-click, a change meanwhile, going back, and email that can’t be sent.
+  - Verify: `npm run gate`; `npm test -- tests/renderer/messages`
+  - Branch: `feat/group-screens`
+  - Commit: `test(messages): a new group reminder, from the group to Send`
+
+- [ ] P11.284 Draw the group reminders beside the one that is open
+  - Why: US-GRP-04.
+  - Files: `src/renderer/src/screens/messages/useGroupTab.ts` (new), `src/renderer/src/screens/messages/GroupTab.tsx` (new), `src/renderer/src/screens/messages/GroupTabView.tsx` (new)
+  - Depends on: P11.283
+  - Acceptance: The newest first, each with how far it has come; the newest is open until another is chosen. While email can’t be sent from the app it says so, with the way to *Settings → Email*.
+  - Verify: `npm run gate`; `npm test -- tests/renderer/presenter-ratchet.test.ts`
+  - Branch: `feat/group-screens`
+  - Commit: `feat(messages): draw the group reminders`
+
+- [ ] P11.285 Make them a tab of Communications
+  - Why: OD-67: the sidebar stays as it is; 08 §4.
+  - Files: `src/renderer/src/screens/comms/useCommunicationsScreen.ts`, `src/renderer/src/screens/comms/CommunicationsScreen.tsx`, `src/renderer/src/screens/comms/CommunicationsScreenView.tsx`
+  - Depends on: P11.284
+  - Acceptance: *Group reminders* (`tab: 'group'`), between *Review list* and *Templates*, for managers and partners while the switch is on.
+  - Verify: `npm run gate`; `npm test -- tests/renderer/comms`; `npm run smoke`
+  - Branch: `feat/group-screens`
+  - Commit: `feat(comms): make group reminders a tab of Communications`
+
+- [ ] P11.286 Ask whether a client takes group reminders
+  - Why: US-GRP-07.
+  - Files: `src/renderer/src/screens/messages/useGroupTakes.ts` (new), `src/renderer/src/screens/messages/GroupTakes.tsx` (new)
+  - Depends on: P11.285
+  - Acceptance: A switch that says what it does; off while the data is read-only.
+  - Verify: `npm run gate`; `npm test -- tests/repo`
+  - Branch: `feat/group-screens`
+  - Commit: `feat(messages): ask whether a client takes group reminders`
+
+- [ ] P11.287 Put it in the client’s conversation
+  - Why: The task before.
+  - Files: `src/renderer/src/screens/comms/useClientConversation.ts`, `src/renderer/src/screens/comms/ClientConversationView.tsx`
+  - Depends on: P11.286
+  - Acceptance: For a client the practice acts for, while the switch is on.
+  - Verify: `npm run gate`; `npm test -- tests/renderer/comms`; `npm run smoke`
+  - Branch: `feat/group-screens`
+  - Commit: `feat(comms): put that switch in the client's conversation`
+
+- [ ] P11.288 Draw the pace
+  - Why: US-GRP-05.
+  - Files: `src/renderer/src/screens/settings/useGroupPace.ts` (new), `src/renderer/src/screens/settings/GroupPace.tsx` (new), `src/renderer/src/screens/settings/GroupPaceView.tsx` (new)
+  - Depends on: P11.287
+  - Acceptance: The seconds from one email to the next, with its limits and why it might be made longer.
+  - Verify: `npm run gate`; `npm test -- tests/renderer/presenter-ratchet.test.ts`
+  - Branch: `feat/group-screens`
+  - Commit: `feat(messages): draw how fast group reminders go`
+
+- [ ] P11.289 Put it under Settings → Email, and test the screens
+  - Why: The tasks before.
+  - Files: `src/renderer/src/screens/settings/EmailSection.tsx`, `tests/renderer/messages/group-reminders.test.tsx` (new)
+  - Depends on: P11.288
+  - Acceptance: Under the email settings while the switch is on. The test covers the tab, one reminder, its actions, the words for every reason, the pace, the client’s switch and an email that came back.
+  - Verify: `npm run gate`; `npm test -- tests/renderer/messages tests/renderer/comms`; `npm run smoke`
+  - Branch: `feat/group-screens`
+  - Commit: `feat(settings): put the pace of group reminders under Email`
+
+- [ ] P11.290 Drive a group reminder from the message to an email that came back
+  - Why: `CLAUDE.md` (*Verification gates, exactly*).
+  - Files: `e2e/flows/group-reminders.mjs` (new), `e2e/smoke.mjs`
+  - Depends on: P11.289
+  - Acceptance: Against two mail servers on this computer: it can’t be sent through the mail app and says so; the list says who gets it, what, and who can’t; one is ticked off; one goes and one is refused, with why; the address is put right and it is tried again; the first comes back and says so in both places; and a client who takes none is left out of the next. The smoke test visits the tab while the switch is on.
+  - Verify: `npx electron-vite build`; `npm run smoke -- --flows`
+  - Branch: `feat/group-on`
+  - Commit: `test(messages): drive a group reminder in the built app`
+
+- [ ] P11.291 Write group reminders into the guides
+  - Why: `01_PRD.md` §4.20.
+  - Files: `docs/USER-GUIDE.md`, `docs/ADMIN-GUIDE.md`, `docs/legal/PRIVACY-NOTICE.md` — documentation only
+  - Depends on: P11.290
+  - Acceptance: Choosing a group, the two steps, what *Paused* and *Came back* mean and what to do, trying again, and the client who takes none; the pace, and what a mail service allows in a day; that these are reminders to clients about work in hand and not marketing.
+  - Verify: `node scripts/secret-scan.mjs --all`
+  - Branch: `feat/group-on`
+  - Commit: `docs(messages): write group reminders into the guides`
+
+- [ ] P11.292 List the block’s checks for a real mail service, a real Windows PC and a real Mac
+  - Why: 08 §12.4.
+  - Files: `docs/RELEASING.md` — documentation only
+  - Depends on: P11.291
+  - Acceptance: §3f: one to a few addresses of the practice’s own through its own mail service; one address that doesn’t exist; the app closed, the PC asleep and the network gone half-way; and what the mail service says to fifty in a row at the usual pace.
+  - Verify: `node scripts/secret-scan.mjs --all`
+  - Branch: `feat/group-on`
+  - Commit: `docs(messages): list the block's checks for real mail and real PCs`
+
+- [ ] P11.293 Bring the specifications in line with group reminders as built
+  - Why: `CLAUDE.md`; 08 §12.1.
+  - Files: `docs/01_PRD.md`, `docs/02_AppFlow.md`, `docs/03_UI_Spec.md`, `docs/04_TRD.md`, `docs/05_Schema.md`, `docs/DOMAINS.md`, `docs/08_Client_Files_Messages_Onboarding.md` — documentation only
+  - Depends on: P11.292
+  - Acceptance: Every *target* entry of this design read against the code and made *current*, or corrected; 08 §7.5 gains what was learnt.
+  - Verify: `npm test -- tests/docs`
+  - Branch: `feat/group-on`
+  - Commit: `docs(messages): bring the specifications in line with group reminders`
+
+- [ ] P11.294 Review group reminders before they are switched on
+  - Why: As P11.70 for stage 1.
+  - Files: `docs/PASSES.md`, `docs/06_Plan.md` — documentation only
+  - Depends on: P11.293
+  - Acceptance: A clean-slate review, recorded as a *Review* pass: the code against 08 §7.5 and `01` to `05`; that nothing goes without a person; that nobody gets one twice, or another client’s; that no address, name or subject reaches a log; the switch off changes nothing. Each deviation is filed as a lettered task and closed first.
+  - Verify: `git diff --stat <last-pass-commit> HEAD -- . ':!docs/PASSES.md'` before recording
+  - Branch: `feat/group-on`
+  - Commit: `docs(passes): record the review of group reminders`
+
+- [ ] P11.295 Design block 11G, client onboarding, and file its rows
+  - Why: OD-155; 08 §9, §11: each block is filed by its own design task. Block 11F, WhatsApp, is designed once its trial has passed (A23), and nothing of block 11G waits for it.
+  - Files: `docs/01_PRD.md`, `docs/02_AppFlow.md`, `docs/03_UI_Spec.md`, `docs/04_TRD.md`, `docs/05_Schema.md`, `docs/DOMAINS.md`, `docs/06_Plan.md`, `docs/HANDOVER.md` — documentation only
+  - Depends on: P11.293
+  - Acceptance: The onboarding pipeline of 08 §9, its checks and its gate, each marked *target*; then the block’s rows here, in order, on its branches.
+  - Verify: `python3 tools/plan-runner/order.py`; `node scripts/secret-scan.mjs --all`
+  - Branch: `docs/phase-11g-design`
+  - Commit: `docs(plan): design block 11G, client onboarding`
+
+- [ ] P11.296 Switch group reminders on
+  - Why: OD-146 (2); 08 §12.1 step 4.
+  - Files: `src/shared/files-and-messages.ts` (`groupReminders: true`), `tests/shared/files/switches.test.ts`
+  - Depends on: P11.294, P11.257, A29
+  - Acceptance: After stage 3’s switch has merged and the owner has run `RELEASING.md` §3f (A29): the switch is on, the smoke test visits Communications → Group reminders, and every test passes with it on.
+  - Verify: the full `npm test`; `npx electron-vite build`; `npm run smoke -- --flows`; the **Installer pass** (A29)
+  - Branch: `feat/group-switch-on`
+  - Commit: `feat(messages): switch group reminders on`
   - Documents in the same commit: `01_PRD.md`, `02_AppFlow.md`, `HANDOVER.md`, `08_Client_Files_Messages_Onboarding.md` §11
 
 ## Parked until Phases 1 and 2 are complete
