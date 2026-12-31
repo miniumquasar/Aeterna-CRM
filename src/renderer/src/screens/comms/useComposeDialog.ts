@@ -3,6 +3,10 @@
  * draws what this returns (03_UI_Spec §7.1, OD-2 strict). Owned by the comms
  * domain.
  *
+ * An answer to an email a client sent starts from that email (reply.ts), and
+ * the client's files can go with an email where the app sends any
+ * (useAttachedFiles.ts); both came with block 11D.
+ *
  * Two hooks, because the form starts from what is read first:
  *  - useComposeDialog() reads what the message starts from: the client's
  *    conversation (`comms.timeline`, for the record and its contacts), how
@@ -25,7 +29,7 @@
  *   <ComposeDialogView {...useComposeForm(opening.start, mode, onClose)} />
  */
 import { useRef, useState, type RefObject } from 'react'
-import type { ClientTimeline, EmailStatus, EmailTemplate, TemplateSuggestion } from '@shared/contracts/comms'
+import type { ClientTimeline, Communication, EmailStatus, EmailTemplate, TemplateSuggestion } from '@shared/contracts/comms'
 import { unfilled } from '@shared/domain/comms'
 import { addDays, type CivilDate } from '@shared/domain/dates'
 import type { SelectOption } from '@renderer/components/ui'
@@ -34,6 +38,8 @@ import { useConfirm } from '@renderer/stores/confirm'
 import { invoke, useApiMutation, useApiQuery, type ApiCallError } from '@renderer/lib/api'
 import { refusedField } from '@renderer/screens/clients/kit/ui'
 import { COMMS_QUERIES, emailRecipients, insertAt, phoneRecipients, useEmailStatus, useToday } from './kit'
+import { replyTo, withoutQuoted } from './reply'
+import { useAttachedFiles, type AttachedFiles } from './useAttachedFiles'
 
 export type ComposeMode = 'email' | 'whatsapp'
 
@@ -49,6 +55,8 @@ export interface ComposeStart {
   values: Record<string, string>
   /** The template the dialog was opened with, filled in from the client's record; null when none. */
   template: { key: string; subject: string; body: string } | null
+  /** The email it answers; null for one that starts afresh. */
+  answers: Communication | null
 }
 
 /** What the message starts from: being read, couldn't be read (with Try again), or read. */
@@ -73,7 +81,8 @@ export function useComposeDialog(clientId: number, templateKey?: string | null):
       status: status.data,
       templates: templates.data,
       values: values.data.values,
-      template: templateKey && start.data ? { key: templateKey, subject: start.data.subject, body: start.data.body } : null
+      template: templateKey && start.data ? { key: templateKey, subject: start.data.subject, body: start.data.body } : null,
+      answers: null
     }
   }
 }
@@ -156,25 +165,32 @@ export interface ComposeFormState {
   /** The earliest follow-up date. */
   today: CivilDate
   quickFollowUps: QuickFollowUp[]
+  /** The client's files that go with an email; null while the app sends none. */
+  attached: AttachedFiles | null
 }
+
+/** The line above what is quoted, which is nothing anybody wrote. */
+const WROTE = /^On .* wrote:$/m
 
 const REFUSED_FIELDS = ['to', 'cc', 'subject', 'body', 'phone', 'message', 'followUpOn']
 
-export function useComposeForm({ timeline, status, templates, values, template }: ComposeStart, startMode: ComposeMode, onClose: () => void): ComposeFormState {
+export function useComposeForm({ timeline, status, templates, values, template, answers }: ComposeStart, startMode: ComposeMode, onClose: () => void): ComposeFormState {
   const today = useToday()
   const confirm = useConfirm()
   const client = timeline.client
   const emails = emailRecipients(client, client.contacts)
   const phones = phoneRecipients(client, client.contacts)
   const [mode, setMode] = useState<ComposeMode>(startMode)
-  const [to, setTo] = useState(emails[0]?.value ?? OTHER)
-  const [toOther, setToOther] = useState('')
+  const [reply] = useState(() => answers && replyTo(answers))
+  const known = reply?.to ? emails.find((r) => r.value.toLowerCase() === reply.to) : emails[0]
+  const [to, setTo] = useState(known?.value ?? OTHER)
+  const [toOther, setToOther] = useState(known ? '' : (reply?.to ?? ''))
   const [cc, setCc] = useState('')
   const [phone, setPhone] = useState(phones[0]?.value ?? OTHER)
   const [phoneOther, setPhoneOther] = useState('')
   const [templateKey, setTemplateKey] = useState(template?.key ?? '')
-  const [subject, setSubject] = useState(template?.subject ?? '')
-  const [body, setBody] = useState(template?.body ?? '')
+  const [subject, setSubject] = useState(template?.subject ?? reply?.subject ?? '')
+  const [body, setBody] = useState(template?.body ?? reply?.body ?? '')
   const [followUpOn, setFollowUpOn] = useState<CivilDate | null>(null)
   const [suggestions, setSuggestions] = useState<TemplateSuggestion[] | null>(null)
   const [suggesting, setSuggesting] = useState(false)
@@ -182,6 +198,7 @@ export function useComposeForm({ timeline, status, templates, values, template }
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [problem, setProblem] = useState<string | null>(null)
   const bodyRef = useRef<HTMLTextAreaElement>(null)
+  const attached = useAttachedFiles(client.id, status.files)
   const sendEmail = useApiMutation('email.send', { invalidates: COMMS_QUERIES })
   const openWhatsApp = useApiMutation('whatsapp.open', { invalidates: COMMS_QUERIES })
 
@@ -194,7 +211,7 @@ export function useComposeForm({ timeline, status, templates, values, template }
   }
   const resolvedTo = to === OTHER ? toOther.trim() : to
   const resolvedPhone = phone === OTHER ? phoneOther.trim() : phone
-  const blanks = unfilled(`${mode === 'email' ? subject : ''}\n${body}`)
+  const blanks = unfilled(`${mode === 'email' ? subject : ''}\n${answers ? withoutQuoted(body) : body}`)
 
   const apply = async (key: string, filled?: { subject: string; body: string; reason?: string }): Promise<void> => {
     if (!key) {
@@ -202,7 +219,8 @@ export function useComposeForm({ timeline, status, templates, values, template }
       setReason(null)
       return
     }
-    if (body.trim() && !(await confirm({ title: 'Replace what you’ve written with this template?', confirmLabel: 'Use the template', cancelLabel: 'Keep my message' }))) return
+    // An answer nobody has written into yet has nothing in it to lose.
+    if (body.trim() && body !== reply?.body && !(await confirm({ title: 'Replace what you’ve written with this template?', confirmLabel: 'Use the template', cancelLabel: 'Keep my message' }))) return
     setTemplateKey(key)
     setSuggestions(null)
     if (filled) {
@@ -246,7 +264,7 @@ export function useComposeForm({ timeline, status, templates, values, template }
 
   const send = (): void => {
     setProblem(null)
-    if (!body.trim()) {
+    if (!body.trim() || (answers && !withoutQuoted(body).replace(WROTE, '').trim())) {
       setErrors({ body: 'Write the message.' })
       return
     }
@@ -259,12 +277,23 @@ export function useComposeForm({ timeline, status, templates, values, template }
         setErrors({ subject: 'Give the email a subject.' })
         return
       }
+      if (attached?.tooMuch) {
+        setProblem(attached.tooMuch)
+        return
+      }
       sendEmail.mutate(
-        { clientId: client.id, to: resolvedTo, cc: cc.trim() || null, subject: subject.trim(), body, templateKey: templateKey || null, followUpOn },
+        {
+          clientId: client.id, to: resolvedTo, cc: cc.trim() || null, subject: subject.trim(), body, templateKey: templateKey || null, followUpOn,
+          ...(attached && attached.ids.length > 0 ? { files: attached.ids } : {}),
+          ...(answers ? { answers: answers.id } : {})
+        },
         {
           onSuccess: (r) => {
             if (r.outcome === 'failed') toast.error('The email wasn’t sent', { description: `${r.error ?? ''} It is recorded in the conversation as not sent.`.trim(), durationMs: 12_000 })
-            else if (r.outcome === 'opened') toast.success('Opened in your mail app', { description: r.onClipboard ? 'The message was too long to pass across, so it is on the clipboard: paste it into the email.' : 'Check it there and send it. It is recorded in the conversation.' })
+            else if (r.outcome === 'opened') {
+              const next = r.onClipboard ? 'The message was too long to pass across, so it is on the clipboard: paste it into the email.' : 'Check it there and send it. It is recorded in the conversation.'
+              toast.success('Opened in your mail app', { description: r.filesShown ? `Drag the files into the email from the window they are shown in. ${next}` : next, ...(r.filesShown ? { durationMs: 12_000 } : {}) })
+            } else if (r.copyNotKept) toast.warning('Email sent, but its copy isn’t in the client’s folder', { description: `${r.copyNotKept} What it says is in the conversation.` })
             else toast.success('Email sent', { description: `To ${r.communication.recipients ?? resolvedTo}.` })
             onClose()
           },
@@ -370,6 +399,7 @@ export function useComposeForm({ timeline, status, templates, values, template }
     followUpOn,
     setFollowUpOn,
     today,
-    quickFollowUps: [quick('In a week', addDays(today, 7)), quick('In two weeks', addDays(today, 14)), quick('In a month', addDays(today, 30)), ...(followUpOn ? [quick('No follow-up', null)] : [])]
+    quickFollowUps: [quick('In a week', addDays(today, 7)), quick('In two weeks', addDays(today, 14)), quick('In a month', addDays(today, 30)), ...(followUpOn ? [quick('No follow-up', null)] : [])],
+    attached
   }
 }

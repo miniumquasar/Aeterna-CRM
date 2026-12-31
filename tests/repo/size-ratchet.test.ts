@@ -159,7 +159,7 @@ const LONG_LINES: Readonly<Record<string, number>> = {
   'src/renderer/src/screens/comms/CommunicationsScreenView.tsx': 2,
   'src/renderer/src/screens/comms/useClientDocumentsTab.ts': 1,
   'src/renderer/src/screens/comms/useCommsKit.ts': 1,
-  'src/renderer/src/screens/comms/useComposeDialog.ts': 2,
+  'src/renderer/src/screens/comms/useComposeDialog.ts': 1,
   'src/renderer/src/screens/comms/useLogDialog.ts': 1,
   'src/renderer/src/screens/companies-house/ChangesTab.tsx': 1,
   'src/renderer/src/screens/companies-house/ClientCompaniesHouseTabView.tsx': 6,
