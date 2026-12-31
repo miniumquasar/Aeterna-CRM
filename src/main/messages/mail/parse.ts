@@ -13,6 +13,7 @@ import PostalMime, { type Address, type Attachment } from 'postal-mime'
 import { MESSAGE_LIMITS } from '@shared/domain/messages'
 import { isEmailAddress } from '../../email/message'
 import { htmlToText } from './html-text'
+import { returnedIn, type Returned } from './returned'
 import { idsIn, NOT_TEXT, oneLine } from './words'
 
 export interface Correspondent {
@@ -45,6 +46,8 @@ export interface ParsedEmail {
   files: EmailFile[]
   /** Sent to a list of people: a newsletter, an advertisement, a mailing list's. */
   toAList: boolean
+  /** Set for a mail server's report on an email that was sent; null for any other. */
+  returned: Returned | null
 }
 
 /** What stands at the end of a text that was cut. */
@@ -104,6 +107,7 @@ export async function parseEmail(raw: Buffer): Promise<ParsedEmail> {
     sentAt: Number.isNaN(at) ? null : new Date(at).toISOString(),
     text: textOf(mail.text, mail.html),
     files: mail.attachments.filter((a) => !isPartOfText(a)).map((a) => ({ name: oneLine(a.filename, 200) ?? UNNAMED[a.mimeType] ?? 'file', content: bytesOf(a) })),
-    toAList: /^(bulk|list|junk)$/i.test(header('precedence').trim()) || header('list-id') !== '' || header('list-unsubscribe') !== ''
+    toAList: /^(bulk|list|junk)$/i.test(header('precedence').trim()) || header('list-id') !== '' || header('list-unsubscribe') !== '',
+    returned: returnedIn(header('content-type'), mail.attachments, answers)
   }
 }
