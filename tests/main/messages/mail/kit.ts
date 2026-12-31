@@ -49,6 +49,8 @@ export interface StandInServer {
   sent: StandInMail[]
   uidValidity: string
   hasSent: boolean
+  /** What the server calls its Sent folder. */
+  sentPath: string
   /** What was asked of it, in order. */
   asked: string[]
   /** Runs before a message is given. */
@@ -61,7 +63,7 @@ export interface StandInServer {
 
 export function standIn(): StandInServer {
   const server: StandInServer = {
-    inbox: [], sent: [], uidValidity: '7', hasSent: true, asked: [],
+    inbox: [], sent: [], uidValidity: '7', hasSent: true, sentPath: 'Sent', asked: [],
     async open(account) {
       if (server.refuses) throw server.refuses
       server.asked.push(`in ${account.username}`)
@@ -74,7 +76,7 @@ export function standIn(): StandInServer {
       }
       return {
         inbox: 'INBOX',
-        sent: server.hasSent ? 'Sent' : null,
+        sent: server.hasSent ? server.sentPath : null,
         async open(path) {
           current = path === 'INBOX' ? server.inbox : server.sent
           return { uidValidity: server.uidValidity, newest: Math.max(0, ...current.map((m) => m.uid)), count: current.length }
