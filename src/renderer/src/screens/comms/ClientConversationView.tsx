@@ -2,7 +2,7 @@
  * One client's conversation, drawn: who they are (name, code, and why they
  * are no longer a client) and how to reach them, with the way to the client
  * file or to Communications; Email, WhatsApp, Log a call, Log a meeting and
- * Add a note; the open follow-ups; Show with how many items there are; the
+ * Add a note; whether they take group reminders; the open follow-ups; Show with how many items there are; the
  * timeline, or the empty state for a client with nothing yet and the quiet
  * one when Show leaves nothing; and the dialog open over it. Visual only
  * (CLAUDE.md, State Separation; 03_UI_Spec §7.1): everything it shows and
@@ -13,6 +13,7 @@ import { EmptyState, GlassBadge, GlassButton, GlassCard, GlassPanel, Reference, 
 import { WriteButton } from '@renderer/components/licence/WriteButton'
 import { plural } from '@renderer/lib/format'
 import { QuietEmpty } from '@renderer/screens/clients/kit/ui'
+import { GroupTakes } from '@renderer/screens/messages/GroupTakes'
 import { ComposeDialog } from './ComposeDialog'
 import { LogDialog } from './LogDialog'
 import { Timeline } from './Timeline'
@@ -76,6 +77,7 @@ export function ClientConversationView(t: ClientConversationReady): JSX.Element 
             Add a note
           </WriteButton>
         </div>
+        {t.asksAboutGroups && <GroupTakes clientId={t.clientId} />}
       </GlassPanel>
 
       {t.showFollowUps && (

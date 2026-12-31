@@ -78,6 +78,8 @@ export interface ClientConversationReady {
   log: (channel: CommChannel) => void
   /** Answer an email the client sent; null while the app keeps no emails to answer. */
   reply: ((item: Communication) => void) | null
+  /** Whether they take group reminders is asked here: the app sends them, and this is somebody the practice acts for. */
+  asksAboutGroups: boolean
   /** Open an item from the timeline to change it. */
   edit: (item: Communication) => void
   /** Client file (from the screen) or Open in Communications (from the client file). */
@@ -140,6 +142,7 @@ export function useClientConversation(clientId: number, place: ConversationPlace
     compose: (mode) => setOpened({ kind: 'compose', mode }),
     log: (channel) => setOpened({ kind: 'log', channel, item: null }),
     reply: readsMailboxes(currentSwitches()) ? (item) => setOpened({ kind: 'compose', mode: 'email', answers: item }) : null,
+    asksAboutGroups: currentSwitches().groupReminders && !c.noLonger,
     edit: (item) => setOpened({ kind: 'log', channel: item.channel, item }),
     openElsewhere: () => {
       if (place === 'screen') navigate('clientFile', { clientId, tab: 'communications' })

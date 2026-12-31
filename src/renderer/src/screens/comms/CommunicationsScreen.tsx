@@ -8,7 +8,9 @@
  *
  * While the `enquiries` switch is on, managers and partners have a third tab,
  * Review list ({ tab: 'review' }, screens/messages/ReviewTab): the messages
- * from people the app can't place, with how many wait beside its name.
+ * from people the app can't place, with how many wait beside its name. While
+ * `groupReminders` is on they have Group reminders ({ tab: 'group' },
+ * screens/messages/GroupTab): one message to a chosen group of clients.
  *
  * The container (03_UI_Spec §7.1): useCommunicationsScreen() holds the reads,
  * the route, the search and the filter; CommunicationsScreenView draws what

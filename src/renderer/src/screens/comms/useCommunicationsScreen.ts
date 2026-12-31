@@ -37,7 +37,7 @@ import { navigate } from '@renderer/stores/router'
 import { useActor } from '@renderer/stores/session'
 import { useCommsState } from './commsState'
 
-export type CommunicationsTab = 'conversations' | 'review' | 'templates'
+export type CommunicationsTab = 'conversations' | 'review' | 'group' | 'templates'
 
 /** A read that failed, with its error and a way to ask again. */
 export interface CommunicationsProblem {
@@ -47,12 +47,14 @@ export interface CommunicationsProblem {
 }
 
 export interface CommunicationsScreenState {
-  /** The tab shown: Templates, or the Review list where there is one, when the route asks for it; Conversations otherwise. */
+  /** The tab shown: Templates, or the Review list or Group reminders where there is one, when the route asks for it; Conversations otherwise. */
   tab: CommunicationsTab
   /** The Review list is a tab here: the switch is on, and the person is a manager or a partner. */
   reviews: boolean
   /** How many messages wait on it, once they have been read. */
   waiting: number | undefined
+  /** Group reminders is a tab here: its switch is on, and the person is a manager or a partner. */
+  sendsToGroups: boolean
   /** Shows a tab; going back to Conversations keeps the chosen client. */
   chooseTab: (id: string) => void
   /** The client whose conversation is shown, when the route names one. */
@@ -79,8 +81,10 @@ export interface CommunicationsScreenState {
 export function useCommunicationsScreen(params: RouteParams): CommunicationsScreenState {
   const state = useCommsState()
   const clientId = typeof params.clientId === 'number' && params.clientId > 0 ? params.clientId : null
-  const reviews = roleAtLeast(useActor()?.role, 'manager') && currentSwitches().enquiries
-  const tab: CommunicationsTab = params.tab === 'templates' ? 'templates' : params.tab === 'review' && reviews ? 'review' : 'conversations'
+  const manages = roleAtLeast(useActor()?.role, 'manager')
+  const reviews = manages && currentSwitches().enquiries
+  const sendsToGroups = manages && currentSwitches().groupReminders
+  const tab: CommunicationsTab = params.tab === 'templates' ? 'templates' : params.tab === 'review' && reviews ? 'review' : params.tab === 'group' && sendsToGroups ? 'group' : 'conversations'
 
   // A link's request for a dialog, kept until the client's conversation opens it; the address then names only the client.
   const paramsKey = JSON.stringify(params)
@@ -109,6 +113,7 @@ export function useCommunicationsScreen(params: RouteParams): CommunicationsScre
     tab,
     reviews,
     waiting: held.data && held.data.counts.email + held.data.counts.whatsapp,
+    sendsToGroups,
     chooseTab: (id) => navigate('communications', id !== 'conversations' ? { tab: id } : clientId ? { clientId } : {}, { replace: true }),
     clientId,
     select: (id) => navigate('communications', { clientId: id }, { replace: true }),
