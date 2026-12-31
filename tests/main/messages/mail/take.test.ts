@@ -6,6 +6,7 @@ import { existsSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { saveEnquiry } from '@main/intake/enquiries'
+import { candidatesFor } from '@main/messages/match'
 import { heldMessage, heldMessages } from '@main/messages/messages'
 import { blockSenderOf } from '@main/messages/senders'
 import { NO_ADDRESS, TOO_LARGE_TEXT } from '@main/messages/mail/take'
@@ -132,6 +133,9 @@ describe('an email the app can’t place', () => {
     sentTo(id, 'ours@alder.example')
     expect(await p.take(email({ headers: ['References: <else@x> <ours@alder.example>'] }))).toEqual({ became: 'waiting' })
     expect(heldMessage(p.db, manager, 1).answers).toEqual({ subject: 'Your return', sentAt: NOW.toISOString(), clientName: 'Harbour Test Ltd' })
+    // Whose email it answers is offered first, and still only offered.
+    p.clientWith('CL0102', 'Ann Lee', 'other@example.com')
+    expect(candidatesFor(p.db, manager, 1).map((c) => [c.name, c.by, c.answered])).toEqual([['Harbour Test Ltd', [], true], ['Ann Lee', ['name'], undefined]])
   })
 
   it('waits by its heading alone when it is too large, whoever sent it', async () => {

@@ -109,6 +109,8 @@ export interface ChosenMessageFile {
 export interface MessageCandidate extends EnquiryMatch {
   /** A person chose this client for the sender before. */
   remembered: boolean
+  /** The message answers an email that is in this client's conversation. */
+  answered?: true
 }
 
 /**

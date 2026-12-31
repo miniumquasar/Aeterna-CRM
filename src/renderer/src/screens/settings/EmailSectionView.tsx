@@ -9,6 +9,7 @@
  */
 import { ChevronDown, ChevronRight, LogIn, LogOut, Send } from 'lucide-react'
 import type { SmtpSecurity } from '@shared/contracts/comms'
+import { EMAIL_FILES_MB } from '@shared/domain/comms'
 import { ReadOnlyNote } from '@renderer/components/licence/ReadOnlyNote'
 import { WriteButton } from '@renderer/components/licence/WriteButton'
 import { PasswordField } from '@renderer/components/session/PasswordField'
@@ -20,6 +21,8 @@ const SMTP_SECURITY_OPTIONS: readonly SelectOption<SmtpSecurity>[] = [
   { value: 'starttls', label: 'STARTTLS (usually port 587)' },
   { value: 'tls', label: 'TLS (usually port 465)' }
 ]
+
+const FILES_HINT = `From ${EMAIL_FILES_MB.least} to ${EMAIL_FILES_MB.most}. Many mailboxes refuse an email over 20 to 25 MB, and files grow by about a third on the way.`
 
 /** A secret's hint once one is saved and none is typed. */
 const KEPT = 'Saved. Type a new one to replace it.'
@@ -52,6 +55,11 @@ export function EmailSectionView(props: EmailFormState): JSX.Element {
       )}
 
       {form.method === 'smtp' && <SmtpPanel {...props} />}
+      {form.method === 'smtp' && form.filesMb !== null && (
+        <Field label="The most a client’s files may come to with one email (MB)" hint={FILES_HINT} error={errors.filesMb ?? null}>
+          <TextInput inputMode="numeric" className="tabular max-w-[8rem]" value={form.filesMb} onChange={(e) => props.setFilesMb(e.target.value)} data-testid="email-files-mb" />
+        </Field>
+      )}
       {form.method === 'microsoft365' && <Microsoft365Panel {...props} />}
 
       {form.method === 'resend' && (

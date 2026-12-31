@@ -4,8 +4,8 @@
  *
  * candidatesFor() looks for the clients and the open enquiries that have the
  * sender's address or number, on their own record or a contact's, that have
- * the sender's name, or that a person chose for this sender before
- * (senders.ts). It says which of these each is found by, the likeliest first,
+ * the sender's name, that a person chose for this sender before
+ * (senders.ts), or whose email the message answers. It says which of these each is found by, the likeliest first,
  * and decides nothing: a name can be anyone's, two people can share an
  * address, and an address can be written by anybody.
  */
@@ -33,7 +33,13 @@ export function candidatesFor(db: Db, actor: Actor, messageId: number): MessageC
       found.push({ kind: 'client', ...client, by: [], remembered: true })
     }
   }
-  // Chosen by a person before; then the address or the number; then only the name. Each part keeps the order it came in.
-  const likely = (c: MessageCandidate): number => (c.remembered ? 0 : c.by.some((by) => by !== 'name') ? 1 : 2)
+  if (message.answers_id !== null) {
+    const theirs = db.prepare('SELECT c.id, c.name, c.code FROM communications x JOIN clients c ON c.id = x.client_id WHERE x.id = ?').get(message.answers_id) as { id: number; name: string; code: string } | undefined
+    const known = theirs && found.find((match) => match.kind === 'client' && match.id === theirs.id)
+    if (known) known.answered = true
+    else if (theirs) found.push({ kind: 'client', ...theirs, by: [], remembered: false, answered: true })
+  }
+  // Chosen by a person before, or whose email it answers; then the address or the number; then only the name. Each part keeps the order it came in.
+  const likely = (c: MessageCandidate): number => (c.remembered || c.answered ? 0 : c.by.some((by) => by !== 'name') ? 1 : 2)
   return found.map((c, i) => ({ c, i })).sort((a, b) => likely(a.c) - likely(b.c) || a.i - b.i).map(({ c }) => c)
 }

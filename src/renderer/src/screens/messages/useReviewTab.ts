@@ -21,7 +21,10 @@ import { create } from 'zustand'
 import type { HeldMessage, HeldMessagesQuery } from '@shared/contracts/messages'
 import { todayInLondon, type CivilDate } from '@shared/domain/dates'
 import { senderKey, type MessageChannel } from '@shared/domain/messages'
+import { readsMailboxes } from '@shared/files-and-messages'
 import { useApiEvent, useApiQuery, type ApiCallError } from '@renderer/lib/api'
+import { currentSwitches } from '@renderer/lib/switches'
+import { useCheckMail, type MailNow } from './useCheckMail'
 
 /** Where the review list was left. */
 interface ReviewListState {
@@ -67,6 +70,8 @@ export interface ReviewTabState {
   closeAdding: () => void
   /** A message was added by hand: opens it, on the list of both channels. */
   added: (id: number) => void
+  /** Where the mail stands, while mailboxes are read. */
+  mail: MailNow | null
 }
 
 /** The message to open once one is gone: the first after it that isn't gone too, or the nearest before it. */
@@ -83,6 +88,8 @@ export const FIRST_PAGE: HeldMessagesQuery = { channel: null, page: 1 }
 
 export function useReviewTab(): ReviewTabState {
   const { channel, page, openId, set } = useReviewList()
+  const reads = readsMailboxes(currentSwitches())
+  const mail = useCheckMail(reads)
   const [adding, setAdding] = useState(false)
   const found = useApiQuery('messages.held', channel === null && page === 1 ? FIRST_PAGE : { channel, page }, { placeholderData: keepPreviousData })
   const queryClient = useQueryClient()
@@ -115,6 +122,7 @@ export function useReviewTab(): ReviewTabState {
     adding,
     add: () => setAdding(true),
     closeAdding: () => setAdding(false),
-    added: (id) => set({ channel: null, page: 1, openId: id })
+    added: (id) => set({ channel: null, page: 1, openId: id }),
+    mail: reads ? mail : null
   }
 }

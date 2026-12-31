@@ -2,13 +2,16 @@
  * One conversation, drawn, newest first: the emails and WhatsApp messages
  * sent, and the calls, meetings, notes and messages received that were
  * logged. Each item shows what it was, when, who with, what happened to it
- * and where its follow-up stands; a follow-up can be marked done (with
- * Undo), a logged item changed, and any item removed. Visual only
+ * and where its follow-up stands, and the files that came or went with it,
+ * each to be opened; a follow-up can be marked done (with Undo), an email a
+ * client sent answered, a logged item changed, and any item removed. Visual only
  * (CLAUDE.md, State Separation; 03_UI_Spec §7.1): everything it shows and
  * does comes from the timeline's props and useTimeline(). Owned by the comms
  * domain.
  */
-import { Check, Pencil, RotateCcw, Trash2 } from 'lucide-react'
+import { Check, Mail, Paperclip, Pencil, Reply, RotateCcw, Trash2 } from 'lucide-react'
+import type { CommunicationFile } from '@shared/contracts/comms'
+import { formatBytes } from '@renderer/components/system/format'
 import { GlassButton, GlassPanel, Reference } from '@renderer/components/ui'
 import { WriteButton } from '@renderer/components/licence/WriteButton'
 import { cx } from '@renderer/lib/cx'
@@ -17,7 +20,7 @@ import type { TimelineProps, TimelineState } from './useTimeline'
 
 export type TimelineViewProps = TimelineProps & TimelineState
 
-export function TimelineView({ items, showClient = false, onOpenClient, onEdit, compact = false, label = 'Conversation', isExpanded, toggleExpanded, followUpPending, completeFollowUp, remove }: TimelineViewProps): JSX.Element {
+export function TimelineView({ items, showClient = false, onOpenClient, onEdit, onReply, compact = false, label = 'Conversation', isExpanded, toggleExpanded, followUpPending, completeFollowUp, remove, openFile }: TimelineViewProps): JSX.Element {
   return (
     <ol className={cx('flex flex-col', compact ? 'gap-1.5' : 'gap-2.5')} aria-label={label} data-testid="timeline">
       {items.map((item) => {
@@ -65,7 +68,13 @@ export function TimelineView({ items, showClient = false, onOpenClient, onEdit, 
                     {open ? 'Show less' : 'Show the whole message'}
                   </GlassButton>
                 )}
+                {!compact && item.files && <Files files={item.files} openFile={openFile} />}
                 <div className="mt-1.5 flex flex-wrap items-center gap-1" data-print="hide">
+                  {onReply && item.channel === 'email' && item.direction === 'incoming' && (
+                    <WriteButton size="sm" icon={Reply} onClick={() => onReply(item)} data-testid="timeline-reply">
+                      Reply
+                    </WriteButton>
+                  )}
                   {(item.followUpState === 'due' || item.followUpState === 'overdue') && (
                     <WriteButton size="sm" icon={Check} loading={followUpPending} onClick={() => completeFollowUp(item, true)} data-testid="follow-up-done">
                       Follow-up done
@@ -91,5 +100,32 @@ export function TimelineView({ items, showClient = false, onOpenClient, onEdit, 
         )
       })}
     </ol>
+  )
+}
+
+/** The files that came or went with a message, and the email itself where it is kept. One the client has no such file of is only named. */
+function Files({ files, openFile }: { files: readonly CommunicationFile[]; openFile: TimelineState['openFile'] }): JSX.Element {
+  return (
+    <ul className="mt-2 flex flex-wrap gap-1.5" aria-label="Files with it">
+      {files.map((file, i) => {
+        const Icon = file.part === 'email' ? Mail : Paperclip
+        const name = file.part === 'email' ? 'The email itself' : file.name
+        return (
+          <li key={i} className="min-w-0 max-w-full">
+            {openFile && file.fileId !== null ? (
+              <GlassButton size="sm" variant="ghost" icon={Icon} title={`${file.name} (${formatBytes(file.sizeBytes)})`} aria-label={`Open ${file.name}`} onClick={() => openFile(file)}>
+                <span className="block max-w-[18rem] truncate">{name}</span>
+              </GlassButton>
+            ) : (
+              <span className="flex items-center gap-1.5 px-2 py-1 text-xs text-fg-muted">
+                <Icon size={13} aria-hidden className="shrink-0" />
+                <span className="truncate">{name}</span>
+                {file.fileId === null && <span className="shrink-0">· not among the client’s files</span>}
+              </span>
+            )}
+          </li>
+        )
+      })}
+    </ul>
   )
 }

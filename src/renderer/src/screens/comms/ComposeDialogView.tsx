@@ -6,6 +6,7 @@
  * everything it shows and does comes from useComposeForm(). Owned by the
  * comms domain.
  */
+import type { ReactNode } from 'react'
 import { Lightbulb, Mail, MessageCircle } from 'lucide-react'
 import type { TemplateSuggestion } from '@shared/contracts/comms'
 import { COMMS_LIMITS } from '@shared/domain/comms'
@@ -15,6 +16,11 @@ import type { ComposeFormState } from './useComposeDialog'
 
 const URGENCY_TONE: Record<TemplateSuggestion['urgency'], BadgeTone> = { overdue: 'danger', due: 'warning', missing: 'info', routine: 'neutral' }
 const URGENCY_LABEL: Record<TemplateSuggestion['urgency'], string> = { overdue: 'Overdue', due: 'Due soon', missing: 'Missing', routine: 'Routine' }
+
+export interface ComposeDialogViewProps extends Omit<ComposeFormState, 'attached'> {
+  /** The files that go with an email, drawn; nothing where none can. */
+  attached?: ReactNode
+}
 
 export function ComposeDialogView({
   onClose,
@@ -56,8 +62,9 @@ export function ComposeDialogView({
   followUpOn,
   setFollowUpOn,
   today,
-  quickFollowUps
-}: ComposeFormState): JSX.Element {
+  quickFollowUps,
+  attached
+}: ComposeDialogViewProps): JSX.Element {
   return (
     <CommsFormDialog open onClose={onClose} title={title} description={description} size="lg" saveLabel={saveLabel} saving={saving} saveDisabled={saveDisabled} onSave={send} problem={problem} what={what} testId="compose-send">
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -151,6 +158,7 @@ export function ComposeDialogView({
           )}
         </div>
       </Field>
+      {mode === 'email' && attached}
       <Field label="Follow up on" optional hint="A reminder to chase, shown in the conversation and on the follow-ups list." error={errors.followUpOn ?? null}>
         <DateInput value={followUpOn} onChange={setFollowUpOn} min={today} />
         <div className="flex flex-wrap gap-1" data-print="hide">
