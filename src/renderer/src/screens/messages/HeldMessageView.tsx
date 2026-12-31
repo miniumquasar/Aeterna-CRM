@@ -1,7 +1,9 @@
 /**
- * One held message, drawn: who it is from and when; whoever that is likely to
- * be; its text, as plain text; its files; and the four things to do with it,
- * always in the same order. Visual only (CLAUDE.md, State Separation;
+ * One held message, drawn: who it is from and when; why it waits, and what it
+ * answers; whoever it is likely to be from; its text, as plain text; its
+ * files; and the four things to do with it, always in the same order. One the
+ * practice sent is only attached or dismissed: whom it went to is known, and
+ * is nobody to block. Visual only (CLAUDE.md, State Separation;
  * 03_UI_Spec §7.1): everything it shows and does comes from useHeldMessage().
  * Owned by the messages domain.
  */
@@ -12,7 +14,7 @@ import { WriteButton } from '@renderer/components/licence/WriteButton'
 import { formatBytes } from '@renderer/components/system/format'
 import { EmptyState, GlassBadge, GlassButton, GlassCard, LoadProblem, Loading } from '@renderer/components/ui'
 import { formatDateTime } from '@renderer/lib/format'
-import { deletedWords, fromWords, NotKept, offeredWords } from './messagesKit'
+import { answersWords, deletedWords, fromWords, NotKept, offeredWords, WAITS_WORDS } from './messagesKit'
 import type { HeldMessageState } from './useHeldMessage'
 
 export function HeldMessageView({ message, problem, mayBe, today, openFile, block, dismiss, busy, ask }: HeldMessageState): JSX.Element {
@@ -25,7 +27,7 @@ export function HeldMessageView({ message, problem, mayBe, today, openFile, bloc
       title={message.subject ?? `A ${MESSAGE_CHANNEL_LABELS[message.channel]} message`}
       subtitle={
         <>
-          From <span className="font-medium text-fg">{fromWords(message)}</span>, {formatDateTime(message.sentAt)}
+          {message.sent ? 'Sent to' : 'From'} <span className="font-medium text-fg">{fromWords(message)}</span>, {formatDateTime(message.sentAt)}
         </>
       }
       padding="md"
@@ -38,24 +40,33 @@ export function HeldMessageView({ message, problem, mayBe, today, openFile, bloc
     >
       <div className="flex flex-col gap-4">
         <div className="flex flex-wrap items-center gap-2" role="group" aria-label="What to do with it">
-          <WriteButton size="sm" variant={known ? 'secondary' : 'primary'} icon={Inbox} disabled={busy} onClick={() => ask('enquiry')} data-testid="message-enquiry">
-            New enquiry…
-          </WriteButton>
-          <WriteButton size="sm" variant={known ? 'primary' : 'secondary'} icon={Link2} disabled={busy} onClick={() => ask('attach')} data-testid="message-attach">
+          {!message.sent && (
+            <WriteButton size="sm" variant={known ? 'secondary' : 'primary'} icon={Inbox} disabled={busy} onClick={() => ask('enquiry')} data-testid="message-enquiry">
+              New enquiry…
+            </WriteButton>
+          )}
+          <WriteButton size="sm" variant={known || message.sent ? 'primary' : 'secondary'} icon={Link2} disabled={busy} onClick={() => ask('attach')} data-testid="message-attach">
             Attach…
           </WriteButton>
-          <WriteButton size="sm" variant="ghost" icon={Ban} disabled={busy} onClick={block} data-testid="message-block">
-            Block the sender…
-          </WriteButton>
+          {!message.sent && (
+            <WriteButton size="sm" variant="ghost" icon={Ban} disabled={busy} onClick={block} data-testid="message-block">
+              Block the sender…
+            </WriteButton>
+          )}
           <WriteButton size="sm" variant="ghost" icon={MailX} disabled={busy} onClick={dismiss} data-testid="message-dismiss">
             Dismiss…
           </WriteButton>
         </div>
+        {(message.waitsFor || message.answers) && (
+          <p className="text-[13px] text-fg-muted" data-testid="message-waits">
+            {[message.waitsFor && WAITS_WORDS[message.waitsFor], message.answers && answersWords(message.answers)].filter(Boolean).join(' ')}
+          </p>
+        )}
         {known && (
           <ul className="flex flex-col gap-0.5 rounded-xl bg-info-soft px-3 py-2 text-[13px] text-fg" aria-label="Who it may be from">
             {mayBe.map((c) => (
               <li key={`${c.kind}-${c.id}`}>
-                {c.remembered ? 'From' : 'May be from'} {c.name}
+                {message.sent ? 'May be with' : c.remembered ? 'From' : 'May be from'} {c.name}
                 {c.code ? ` (${c.code})` : c.kind === 'enquiry' ? ', an open enquiry' : ''}: {offeredWords(c)}.
               </li>
             ))}

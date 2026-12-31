@@ -87,7 +87,8 @@ export function useAttachDialog({ message, candidates, chosen, done, onClose }: 
   const candidate = offered.find((c) => keyOf(c) === whom)
   const target = candidate ?? (whom === 'client' ? client && { kind: 'client' as const, ...client } : whom === 'enquiry' ? enquiry && { kind: 'enquiry' as const, ...enquiry } : null)
   // Somebody the app would find again by the address or the number needs no remembering, so that isn't ticked for them.
-  const remember = target?.kind !== 'client' || candidate?.remembered ? null : (ticked ?? !(candidate && likely(candidate)))
+  // Nor does anybody the practice wrote to: that is no sender.
+  const remember = target?.kind !== 'client' || candidate?.remembered || message.sent ? null : (ticked ?? !(candidate && likely(candidate)))
 
   const save = (): void => {
     setAsked(true)
@@ -99,7 +100,8 @@ export function useAttachDialog({ message, candidates, chosen, done, onClose }: 
       toClient.mutate(
         { id: message.id, clientId, files, ...(remember === null ? {} : { remember }) },
         {
-          onSuccess: () => {
+          onSuccess: ({ emailNotKept }) => {
+            if (emailNotKept) toast.warning('The email itself isn’t in the client’s folder', { description: `${emailNotKept} What it says is in the conversation.` })
             toast.success(`Attached to ${name}`, { action: { label: 'Open', onClick: () => navigate('clientFile', { clientId, tab: 'communications' }) } })
             done()
           },
