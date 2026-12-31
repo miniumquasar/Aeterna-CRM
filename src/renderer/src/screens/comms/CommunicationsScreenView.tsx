@@ -4,15 +4,16 @@
  * follow up, and the clients with recent or open communications (follow-ups
  * needing a look first), with a way to start with any client, beside the
  * chosen client's conversation; or, with no client chosen, the follow-ups due
- * today and the invitation to choose one. Visual only (CLAUDE.md, State
+ * today and the invitation to choose one. For those it is for, the Review
+ * list is a tab too, with how many messages wait (block 11C). Visual only (CLAUDE.md, State
  * Separation; 03_UI_Spec §7.1): everything it shows and does comes from
  * useCommunicationsScreen(). Owned by the comms domain.
  */
 import { Suspense, lazy } from 'react'
-import { CalendarClock, FileText, MessagesSquare, Search } from 'lucide-react'
+import { CalendarClock, FileText, MailQuestion, MessagesSquare, Search } from 'lucide-react'
 import { CONVERSATION_FILTERS, CONVERSATION_FILTER_LABELS } from '@shared/domain/comms'
-import { EmptyState, GlassBadge, GlassCard, GlassPanel, Loading, LoadProblem, PageHeader, SearchInput, Segmented, Tabs } from '@renderer/components/ui'
-import { formatDate, plural } from '@renderer/lib/format'
+import { EmptyState, GlassBadge, GlassCard, GlassPanel, Loading, LoadProblem, PageHeader, SearchInput, Segmented, Tabs, type TabItem } from '@renderer/components/ui'
+import { formatCount, formatDate, plural } from '@renderer/lib/format'
 import { ClientPicker } from '@renderer/screens/clients/kit/fields'
 import { QuietEmpty } from '@renderer/screens/clients/kit/ui'
 import { ClientConversation } from './ClientConversation'
@@ -20,11 +21,15 @@ import { ConversationList } from './ConversationList'
 import type { CommunicationsScreenState } from './useCommunicationsScreen'
 
 const TemplatesTab = lazy(() => import('./TemplatesTab'))
+const ReviewTab = lazy(() => import('@renderer/screens/messages/ReviewTab'))
 
 const TABS = [
   { id: 'conversations', label: 'Conversations', icon: MessagesSquare },
   { id: 'templates', label: 'Templates', icon: FileText }
 ] as const
+
+/** The review list's tab stands between them: conversations not yet anyone's. */
+const withReview = (waiting: number | undefined): readonly TabItem[] => [TABS[0], { id: 'review', label: 'Review list', icon: MailQuestion, ...(waiting ? { badge: formatCount(waiting) } : {}) }, TABS[1]]
 
 const FILTER_OPTIONS = CONVERSATION_FILTERS.map((f) => ({ value: f, label: CONVERSATION_FILTER_LABELS[f] }))
 
@@ -32,11 +37,9 @@ export function CommunicationsScreenView(s: CommunicationsScreenState): JSX.Elem
   return (
     <>
       <PageHeader title="Communications" subtitle="Every client conversation in one place: emails, WhatsApp messages, calls, meetings and notes, with follow-ups" icon={MessagesSquare} />
-      <Tabs label="Communications" tabs={TABS} value={s.tab} onChange={s.chooseTab}>
-        {s.tab === 'templates' ? (
-          <Suspense fallback={<Loading />}>
-            <TemplatesTab />
-          </Suspense>
+      <Tabs label="Communications" tabs={s.reviews ? withReview(s.waiting) : TABS} value={s.tab} onChange={s.chooseTab}>
+        {s.tab !== 'conversations' ? (
+          <Suspense fallback={<Loading />}>{s.tab === 'review' ? <ReviewTab /> : <TemplatesTab />}</Suspense>
         ) : (
           <Conversations {...s} />
         )}

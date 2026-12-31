@@ -6,8 +6,12 @@
  *
  *   const picker = useClientPicker(value, onChange, excludeId)
  *   <ClientPickerView label={label} value={value} error={error} {...picker} />
+ *
+ * usePicker() is the box itself, whatever is looked for: the enquiries'
+ * picker (screens/enquiries/EnquiryPicker.tsx) is the same box with a search
+ * of its own.
  */
-import { useId, useMemo, useRef, useState, type KeyboardEvent, type RefObject } from 'react'
+import { useId, useRef, useState, type KeyboardEvent, type RefObject } from 'react'
 import type { ClientSearchResult } from '@shared/contracts/clients'
 import { useApiQuery } from '@renderer/lib/api'
 import { useDebounced } from '@renderer/lib/hooks'
@@ -18,6 +22,12 @@ export interface ChosenClient {
   name: string
   code: string
 }
+
+/** A result as the picker's view draws it. One that has no code (an enquiry) gives an empty one. */
+export type PickerRow = Pick<ClientSearchResult, 'id' | 'name' | 'code' | 'matchedOn' | 'noLonger'>
+
+/** What is found for what was typed. It is asked only once something is, and while nothing is chosen. */
+export type PickerSearch = (query: string, wanted: boolean) => { rows: readonly PickerRow[]; searching: boolean }
 
 /** What the picker's view needs besides its label, the client chosen and its error. */
 export interface ClientPickerState {
@@ -34,11 +44,11 @@ export interface ClientPickerState {
   /** The search once typing has settled. */
   query: string
   /** The clients found for it, six at most. */
-  rows: ClientSearchResult[]
+  rows: readonly PickerRow[]
   /** The result ↑ ↓ have reached. */
   active: number
   onActive: (index: number) => void
-  onChoose: (client: ClientSearchResult) => void
+  onChoose: (client: PickerRow) => void
   /** Still looking, with nothing found yet. */
   searching: boolean
 }
@@ -49,14 +59,22 @@ export interface ClientPickerState {
  * chosen, leaving out `excludeId` (the client the picker is for).
  */
 export function useClientPicker(value: ChosenClient | null, onChange: (client: ChosenClient | null) => void, excludeId?: number): ClientPickerState {
+  return usePicker(value, onChange, function useClientSearch(query, wanted) {
+    const results = useApiQuery('clients.search', { query, limit: 6, excludeId }, { enabled: wanted })
+    return { rows: results.data ?? [], searching: results.isFetching && !results.data }
+  })
+}
+
+/** The picker's box, whatever `useSearch` looks for: a hook, the same one at every render. */
+export function usePicker(value: ChosenClient | null, onChange: (chosen: ChosenClient | null) => void, useSearch: PickerSearch): ClientPickerState {
   const id = useId()
   const listId = `${id}-results`
   const [text, setText] = useState('')
   const [active, setActive] = useState(0)
   const query = useDebounced(text.trim(), 150)
-  const results = useApiQuery('clients.search', { query, limit: 6, excludeId }, { enabled: query.length > 0 && value === null })
+  const found = useSearch(query, query.length > 0 && value === null)
   const inputRef = useRef<HTMLInputElement>(null)
-  const rows: ClientSearchResult[] = useMemo(() => (query && results.data ? results.data : []), [query, results.data])
+  const rows = query ? found.rows : []
 
   const onClear = (): void => {
     onChange(null)
@@ -66,7 +84,7 @@ export function useClientPicker(value: ChosenClient | null, onChange: (client: C
     setText(typed)
     setActive(0)
   }
-  const onChoose = (r: ClientSearchResult): void => {
+  const onChoose = (r: PickerRow): void => {
     onChange({ id: r.id, name: r.name, code: r.code })
     setText('')
   }
@@ -82,6 +100,6 @@ export function useClientPicker(value: ChosenClient | null, onChange: (client: C
       onChoose(rows[active])
     }
   }
-  const searching = query.length > 0 && results.isFetching && !results.data
+  const searching = query.length > 0 && found.searching
   return { onClear, listId, text, onText, onKeyDown, inputRef, query, rows, active, onActive: setActive, onChoose, searching }
 }

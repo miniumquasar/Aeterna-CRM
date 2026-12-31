@@ -10,12 +10,16 @@
  *    a manager or a partner (one that a member of staff adds is theirs);
  *  - `enquiries.save`: the enquiry. A new one is then opened.
  *
+ * A new one can also be made of something: started with what that says
+ * (`startWith`) and saved its own way (`saveWith`), as a held message is
+ * (screens/messages/useNewEnquiryDialog.ts).
+ *
  *   <EnquiryDialogView {...useEnquiryDialog({ enquiry, onClose })} />
  */
 import { useState } from 'react'
 import { keepPreviousData } from '@tanstack/react-query'
 import type { PersonRef } from '@shared/contracts/clients'
-import type { Enquiry, EnquiryDuplicates, EnquiryMatch } from '@shared/contracts/intake'
+import type { Enquiry, EnquiryDuplicates, EnquiryInput, EnquiryMatch } from '@shared/contracts/intake'
 import { emailProblem, hasCompanyRecord, phoneProblem, typeFromName, type ClientType } from '@shared/domain/clients'
 import type { EnquirySource } from '@shared/domain/intake'
 import { roleAtLeast } from '@shared/domain/roles'
@@ -31,6 +35,10 @@ import { ENQUIRY_QUERIES } from './enquiriesKit'
 export interface EnquiryDialogProps {
   /** The enquiry to change, or null for a new one. */
   enquiry: Enquiry | null
+  /** What a new one starts with. */
+  startWith?: Partial<EnquiryForm>
+  /** How a new one is saved, where that isn't `enquiries.save`; `refused` shows what was wrong. */
+  saveWith?: { save: (values: EnquiryInput, refused: (error: unknown) => void) => void; saving: boolean }
   onClose: () => void
 }
 
@@ -76,7 +84,7 @@ export interface EnquiryDialogState {
 /** How long after the last key duplicates are looked for (milliseconds). */
 export const LOOK_AFTER_MS = 300
 
-const started = (e: Enquiry | null): EnquiryForm => ({
+const started = (e: Enquiry | null, startWith: Partial<EnquiryForm> = {}): EnquiryForm => ({
   name: e?.name ?? '',
   type: e?.type ?? null,
   contactName: e?.contactName ?? '',
@@ -86,14 +94,15 @@ const started = (e: Enquiry | null): EnquiryForm => ({
   source: e?.source ?? 'phone',
   sourceDetail: e?.sourceDetail ?? '',
   wants: e?.wants ?? '',
-  ownerId: e?.owner?.id ?? null
+  ownerId: e?.owner?.id ?? null,
+  ...startWith
 })
 
 const filled = (text: string): string | null => text.trim() || null
 
-export function useEnquiryDialog({ enquiry, onClose }: EnquiryDialogProps): EnquiryDialogState {
+export function useEnquiryDialog({ enquiry, startWith, saveWith, onClose }: EnquiryDialogProps): EnquiryDialogState {
   const manager = roleAtLeast(useActor()?.role, 'manager')
-  const [form, setForm] = useState(() => started(enquiry))
+  const [form, setForm] = useState(() => started(enquiry, startWith))
   const [typeChosen, setTypeChosen] = useState(enquiry !== null)
   const [local, setLocal] = useState<Partial<Record<keyof EnquiryForm, string>>>({})
   const refusals = useFormErrors()
@@ -133,6 +142,7 @@ export function useEnquiryDialog({ enquiry, onClose }: EnquiryDialogProps): Enqu
       name: form.name.trim(), type, contactName: filled(form.contactName), email: filled(form.email), phone: filled(form.phone), companyNumber: filled(form.companyNumber),
       source: form.source, sourceDetail: filled(form.sourceDetail), wants: filled(form.wants), ...(manager ? { ownerId: form.ownerId } : {})
     }
+    if (saveWith) return saveWith.save(values, refusals.fail)
     save.mutate(
       { id: enquiry?.id ?? null, values },
       {
@@ -166,8 +176,9 @@ export function useEnquiryDialog({ enquiry, onClose }: EnquiryDialogProps): Enqu
     manager,
     people: options.data?.people ?? [],
     error: (box) => local[box] ?? refusals.errors[box] ?? null,
-    problem: refusals.problem,
-    saving: save.isPending,
+    // What is wrong with the files of a message names a box this form doesn't have.
+    problem: refusals.problem ?? refusals.errors.files ?? null,
+    saving: saveWith?.saving ?? save.isPending,
     save: submit,
     onClose
   }

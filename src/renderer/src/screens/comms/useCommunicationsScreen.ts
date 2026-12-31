@@ -3,12 +3,15 @@
  * draws what this returns (03_UI_Spec §7.1, OD-2 strict). Owned by the comms
  * domain.
  *
- * The channel, read twice:
+ * The channels:
  *  - `comms.conversations` with the search (once typing pauses) and the
  *    filter: the clients with conversations, read while Conversations is the
  *    tab shown;
  *  - `comms.conversations` with the follow-ups filter: the clients to follow
- *    up today, read only while Conversations is shown with no client chosen.
+ *    up today, read only while Conversations is shown with no client chosen;
+ *  - `messages.held`, its first page, for how many messages wait on the
+ *    Review list's tab: for a manager or a partner while the `enquiries`
+ *    switch is on, and read again when a message comes or is dealt with.
  *
  * Also here: the tab and the client, read from the route ({ clientId, tab });
  * the search and the filter, kept in useCommsState() while the app is open;
@@ -21,15 +24,20 @@
  *   <CommunicationsScreenView {...s} />
  */
 import { useEffect } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import type { CommChannel, ConversationFilter, ConversationList, ConversationRow } from '@shared/contracts/comms'
 import { COMM_CHANNELS } from '@shared/domain/comms'
-import { useApiQuery, type ApiCallError } from '@renderer/lib/api'
+import { roleAtLeast } from '@shared/domain/roles'
+import { useApiEvent, useApiQuery, type ApiCallError } from '@renderer/lib/api'
 import { useDebounced } from '@renderer/lib/hooks'
+import { currentSwitches } from '@renderer/lib/switches'
 import type { RouteParams } from '@renderer/navigation/routes'
+import { FIRST_PAGE } from '@renderer/screens/messages/useReviewTab'
 import { navigate } from '@renderer/stores/router'
+import { useActor } from '@renderer/stores/session'
 import { useCommsState } from './commsState'
 
-export type CommunicationsTab = 'conversations' | 'templates'
+export type CommunicationsTab = 'conversations' | 'review' | 'templates'
 
 /** A read that failed, with its error and a way to ask again. */
 export interface CommunicationsProblem {
@@ -39,8 +47,12 @@ export interface CommunicationsProblem {
 }
 
 export interface CommunicationsScreenState {
-  /** The tab shown: Templates when the route asks for it, Conversations otherwise. */
+  /** The tab shown: Templates, or the Review list where there is one, when the route asks for it; Conversations otherwise. */
   tab: CommunicationsTab
+  /** The Review list is a tab here: the switch is on, and the person is a manager or a partner. */
+  reviews: boolean
+  /** How many messages wait on it, once they have been read. */
+  waiting: number | undefined
   /** Shows a tab; going back to Conversations keeps the chosen client. */
   chooseTab: (id: string) => void
   /** The client whose conversation is shown, when the route names one. */
@@ -67,7 +79,8 @@ export interface CommunicationsScreenState {
 export function useCommunicationsScreen(params: RouteParams): CommunicationsScreenState {
   const state = useCommsState()
   const clientId = typeof params.clientId === 'number' && params.clientId > 0 ? params.clientId : null
-  const tab: CommunicationsTab = params.tab === 'templates' ? 'templates' : 'conversations'
+  const reviews = roleAtLeast(useActor()?.role, 'manager') && currentSwitches().enquiries
+  const tab: CommunicationsTab = params.tab === 'templates' ? 'templates' : params.tab === 'review' && reviews ? 'review' : 'conversations'
 
   // A link's request for a dialog, kept until the client's conversation opens it; the address then names only the client.
   const paramsKey = JSON.stringify(params)
@@ -87,10 +100,16 @@ export function useCommunicationsScreen(params: RouteParams): CommunicationsScre
   const query = useDebounced(state.search.trim(), 200)
   const list = useApiQuery('comms.conversations', { search: query, filter: state.filter }, { enabled: conversations })
   const due = useApiQuery('comms.conversations', { filter: 'followUps' }, { enabled: conversations && clientId === null })
+  const held = useApiQuery('messages.held', FIRST_PAGE, { enabled: reviews })
+  const queryClient = useQueryClient()
+  // The review list listens for itself while it is the tab shown, and the number is of the same read.
+  useApiEvent('messages.changed', () => reviews && tab !== 'review' && void queryClient.invalidateQueries({ queryKey: ['messages.held'] }))
 
   return {
     tab,
-    chooseTab: (id) => navigate('communications', id === 'templates' ? { tab: 'templates' } : clientId ? { clientId } : {}, { replace: true }),
+    reviews,
+    waiting: held.data && held.data.counts.email + held.data.counts.whatsapp,
+    chooseTab: (id) => navigate('communications', id !== 'conversations' ? { tab: id } : clientId ? { clientId } : {}, { replace: true }),
     clientId,
     select: (id) => navigate('communications', { clientId: id }, { replace: true }),
     search: state.search,

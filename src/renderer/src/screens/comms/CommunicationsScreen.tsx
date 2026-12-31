@@ -6,6 +6,10 @@
  * client and a dialog: { clientId, compose: 'email' | 'whatsapp', log: 'call'
  * | 'meeting' | 'note', tab: 'templates' }. Owned by the comms domain.
  *
+ * While the `enquiries` switch is on, managers and partners have a third tab,
+ * Review list ({ tab: 'review' }, screens/messages/ReviewTab): the messages
+ * from people the app can't place, with how many wait beside its name.
+ *
  * The container (03_UI_Spec §7.1): useCommunicationsScreen() holds the reads,
  * the route, the search and the filter; CommunicationsScreenView draws what
  * it returns.

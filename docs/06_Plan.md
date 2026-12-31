@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** the integration branch `claude/aeterna-crm-build` at `e36b194`; the app's code is as at `2dc0362` · **Last recorded pass:** 392, on `e36b194` (the full check of `feat/held-messages`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `feat/review-list`, from the integration branch at `ea0e25a`; the app's code is as at `56c5e14` · **Last recorded pass:** 392, on `e36b194` (the full check of `feat/held-messages`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
@@ -45,8 +45,8 @@
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 139 of 139 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 331 of 339 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A, 9B and 9D now (OD-113), 9G, the Mac app, now (OD-132), the later blocks when the owner says yes; *(13 Dec 2026, OD-144)* 9G's P9.61 to P9.68c were built and ticked on `chore/merge-9g`, which never merges here; 9G's Close, P9.69 and every later Mac task are done in Aeterna-CRM-MAC. *(pass 365, F1)* Was: "9G and every later Mac task are built in Aeterna-CRM-MAC" | 73 of 101 done |
-| 11 | Client files, messages and onboarding (the owner's approval of 25 Dec 2026, OD-146; `08_Client_Files_Messages_Onboarding.md`): block 11A, clear the way; then client folders and tags (11B, filed 25 Dec 2026 by P11.6), enquiries and the review list (11C), email in and out (11D), group reminders by email (11E), the WhatsApp link after its trial (11F), onboarding (11G), proposals and letters (11H) and Microsoft 365 mailboxes (11I), each block filed by its own design task | 301 of 329 done |
-| **All** | | **1897 of 1964 done** |
+| 11 | Client files, messages and onboarding (the owner's approval of 25 Dec 2026, OD-146; `08_Client_Files_Messages_Onboarding.md`): block 11A, clear the way; then client folders and tags (11B, filed 25 Dec 2026 by P11.6), enquiries and the review list (11C), email in and out (11D), group reminders by email (11E), the WhatsApp link after its trial (11F), onboarding (11G), proposals and letters (11H) and Microsoft 365 mailboxes (11I), each block filed by its own design task | 319 of 329 done |
+| **All** | | **1915 of 1964 done** |
 | Build order | The owner's actions A1–A26 and the stage steps S2.1–S7.3 and S11.1 (*Build order*). *(25 Dec 2026, OD-146)* Was: "A1–A20", 16 of 44. *(25 Dec 2026, P11.6)* Was: "A1–A25 and the stage steps S2.1–S7.3", 16 of 49. *(28 Dec 2026, A25)* Was: 16 of 51 | 17 of 51 done |
 
 ---
@@ -277,7 +277,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 521 (516 done) | Stage 5 done | S6.5 |
 | **7. Income Tax live** | HMRC's approval after SDST's answer, the production scope, a release and a reconnect; shadow mode and the pilot | 2 | SDST confirms (A4 a) | S7.3 |
 | **8. Later** | 07's C12: Income Tax filing, the Assist APIs, the Self Assessment account, each after its own design pass (parked list) | — | HMRC availability; owner decisions | — |
-| **11. Phase 11: client files, messages and onboarding** | The owner's approval of 25 Dec 2026 (OD-146; `08_Client_Files_Messages_Onboarding.md`). Block 11A clears the way: the decisions, the unzipper override (OD-134 as changed), what else the audits report, the plan tools, the Close of `fix/key-and-temp-store` and block 11B's design. Then blocks 11B to 11I in 08 §11's order, each filed by its own design task and switched on by its own task. *(25 Dec 2026, P11.6)* Block 11B, client folders and tags, is filed: P11.7 to P11.72, on twelve branches | 329 (301 done) | Now (the owner's approval of 25 Dec 2026, OD-146) | Each block's switch-on task and its Installer pass (A21 to A26). For block 11B: P11.71, after A21 and A26 |
+| **11. Phase 11: client files, messages and onboarding** | The owner's approval of 25 Dec 2026 (OD-146; `08_Client_Files_Messages_Onboarding.md`). Block 11A clears the way: the decisions, the unzipper override (OD-134 as changed), what else the audits report, the plan tools, the Close of `fix/key-and-temp-store` and block 11B's design. Then blocks 11B to 11I in 08 §11's order, each filed by its own design task and switched on by its own task. *(25 Dec 2026, P11.6)* Block 11B, client folders and tags, is filed: P11.7 to P11.72, on twelve branches | 329 (319 done) | Now (the owner's approval of 25 Dec 2026, OD-146) | Each block's switch-on task and its Installer pass (A21 to A26). For block 11B: P11.71, after A21 and A26 |
 
 ### The order in full
 
@@ -21096,7 +21096,7 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/main/messages`
   - Branch: `feat/held-messages`
   - Commit: `feat(messages): list and open what is kept with an enquiry`
-  - Note: `c795fc7`. `src/main/messages/kept.ts`, `src/shared/contracts/messages.ts`, `tests/main/messages/kept.test.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
+  - Note: `c795fc7`. `src/main/messages/kept.ts`, `src/shared/contracts/messages.ts`, `tests/main/messages/kept.test.ts`. Checks: typecheck, lint, the related tests, `tests/repo`. *(31 Dec 2026)* The commit's change is this task's, but its subject and body are P11.194's: the session's list of drafts held two under one short name.
 
 - [x] P11.171 Serve the review list — 19df77f
   - Why: `02_AppFlow.md` §11.5.
@@ -21208,7 +21208,7 @@ What every task of the block keeps to:
   - Commit: `chore(deps): upgrade js-yaml past its advisory`
   - Note: `2dc0362`. 4.3.2 to 4.3.3, the only change in the lock file. Checks: both audits, typecheck, lint, the build, `tests/repo`.
 
-- [ ] P11.179 Write what the review list’s screens draw alike
+- [x] P11.179 Write what the review list’s screens draw alike — 7eb9f53
   - Why: `03_UI_Spec.md` §7.7.
   - Files: `src/renderer/src/screens/messages/messagesKit.tsx` (new), `tests/renderer/messages/kit.tsx` (new), `tests/renderer/messages/messages-kit.test.tsx` (new)
   - Depends on: P11.178c
@@ -21216,8 +21216,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/renderer`
   - Branch: `feat/review-list`
   - Commit: `feat(messages): write what the review list's screens draw alike`
+  - Note: `7eb9f53`. `src/renderer/src/screens/messages/messagesKit.tsx`, `tests/renderer/messages/kit.tsx`, `tests/renderer/messages/messages-kit.test.tsx`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.180 Hold what the review list and a message need
+- [x] P11.180 Hold what the review list and a message need — 65056f5
   - Why: OD-2 (strict): the calls live in hooks.
   - Files: `src/renderer/src/screens/messages/useReviewTab.ts` (new), `src/renderer/src/screens/messages/useReviewActions.ts` (new), `src/renderer/src/screens/messages/useHeldMessage.ts` (new)
   - Depends on: P11.179
@@ -21225,8 +21226,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm run typecheck`; the two tasks after this test it
   - Branch: `feat/review-list`
   - Commit: `feat(messages): hold what the review list and a message need`
+  - Note: `65056f5`. `src/renderer/src/screens/messages/useHeldMessage.ts`, `src/renderer/src/screens/messages/useReviewActions.ts`, `src/renderer/src/screens/messages/useReviewTab.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.181 Draw a held message
+- [x] P11.181 Draw a held message — 65a175e
   - Why: US-MSG-01, US-MSG-04.
   - Files: `src/renderer/src/screens/messages/HeldMessageView.tsx` (new), `src/renderer/src/screens/messages/HeldMessage.tsx` (new), `tests/renderer/messages/held-message.test.tsx` (new)
   - Depends on: P11.180
@@ -21234,8 +21236,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/renderer`
   - Branch: `feat/review-list`
   - Commit: `feat(messages): draw a held message`
+  - Note: `65a175e`. `src/renderer/src/screens/messages/HeldMessage.tsx`, `src/renderer/src/screens/messages/HeldMessageView.tsx`, `tests/renderer/messages/held-message.test.tsx`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.182 Draw the review list
+- [x] P11.182 Draw the review list — 838a157
   - Why: US-MSG-01; `02_AppFlow.md` §11.5.
   - Files: `src/renderer/src/screens/messages/ReviewTabView.tsx` (new), `src/renderer/src/screens/messages/ReviewTab.tsx` (new), `tests/renderer/messages/review-list.test.tsx` (new)
   - Depends on: P11.181
@@ -21243,8 +21246,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/renderer`
   - Branch: `feat/review-list`
   - Commit: `feat(messages): draw the review list`
+  - Note: `838a157`. `src/renderer/src/screens/messages/ReviewTab.tsx`, `src/renderer/src/screens/messages/ReviewTabView.tsx`, `tests/renderer/messages/review-list.test.tsx`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.183 Show the review list as a tab of Communications
+- [x] P11.183 Show the review list as a tab of Communications — 0753c90
   - Why: 08 §4.
   - Files: `src/renderer/src/screens/comms/useCommunicationsScreen.ts`, `src/renderer/src/screens/comms/CommunicationsScreenView.tsx`, `tests/renderer/messages/review-tab.test.tsx` (new)
   - Depends on: P11.182
@@ -21252,8 +21256,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/renderer`
   - Branch: `feat/review-list`
   - Commit: `feat(messages): show the review list as a tab of Communications`
+  - Note: `0753c90`. `src/renderer/src/screens/comms/CommunicationsScreenView.tsx`, `src/renderer/src/screens/comms/useCommunicationsScreen.ts`, `tests/renderer/messages/review-tab.test.tsx`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.184 Let the enquiry form start from something
+- [x] P11.184 Let the enquiry form start from something — 97a4e05
   - Why: US-MSG-03; one form, not two.
   - Files: `src/renderer/src/screens/enquiries/useEnquiryDialog.ts`, `src/renderer/src/screens/enquiries/EnquiryDialogView.tsx`, `src/renderer/src/screens/enquiries/enquiriesKit.tsx`
   - Depends on: P11.183
@@ -21261,8 +21266,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/renderer`
   - Branch: `feat/review-list`
   - Commit: `feat(intake): let the enquiry form start from something`
+  - Note: `97a4e05`. `src/renderer/src/screens/enquiries/EnquiryDialogView.tsx`, `src/renderer/src/screens/enquiries/enquiriesKit.tsx`, `src/renderer/src/screens/enquiries/useEnquiryDialog.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.185 Search the open enquiries with the client picker’s own state
+- [x] P11.185 Search the open enquiries with the client picker’s own state — b0a1352
   - Why: A second box of the same kind would drift from the first.
   - Files: `src/renderer/src/screens/clients/kit/useClientKitFields.ts`, `src/renderer/src/screens/clients/kit/ClientKitFieldsView.tsx`, `src/renderer/src/screens/enquiries/useEnquiryPicker.ts` (new)
   - Depends on: P11.184
@@ -21270,8 +21276,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/renderer`
   - Branch: `feat/review-list`
   - Commit: `feat(intake): search the open enquiries with the client picker's own state`
+  - Note: `b0a1352`. `src/renderer/src/screens/clients/kit/ClientKitFieldsView.tsx`, `src/renderer/src/screens/clients/kit/useClientKitFields.ts`, `src/renderer/src/screens/enquiries/useEnquiryPicker.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.186 Find an open enquiry with the client picker’s box
+- [x] P11.186 Find an open enquiry with the client picker’s box — 9094651
   - Why: The task before; a drawing file calls no channel (P3.3), so the two are apart.
   - Files: `src/renderer/src/screens/enquiries/EnquiryPicker.tsx` (new)
   - Depends on: P11.185
@@ -21279,8 +21286,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/renderer`
   - Branch: `feat/review-list`
   - Commit: `feat(intake): find an open enquiry with the client picker's box`
+  - Note: `9094651`. `src/renderer/src/screens/enquiries/EnquiryPicker.tsx`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.187 Draw making a new enquiry from a message
+- [x] P11.187 Draw making a new enquiry from a message — 27522d6
   - Why: US-MSG-03; 08 §6: one click makes the enquiry and its folder.
   - Files: `src/renderer/src/screens/messages/useNewEnquiryDialog.ts` (new), `src/renderer/src/screens/messages/NewEnquiryDialog.tsx` (new)
   - Depends on: P11.186
@@ -21288,8 +21296,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm run typecheck`; two tasks on tests it
   - Branch: `feat/review-list`
   - Commit: `feat(messages): draw making a new enquiry from a message`
+  - Note: `27522d6`. `src/renderer/src/screens/messages/NewEnquiryDialog.tsx`, `src/renderer/src/screens/messages/useNewEnquiryDialog.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.188 Draw attaching a message to a client or an enquiry
+- [x] P11.188 Draw attaching a message to a client or an enquiry — 2493e7a
   - Why: US-MSG-02.
   - Files: `src/renderer/src/screens/messages/useAttachDialog.ts` (new), `src/renderer/src/screens/messages/AttachDialogView.tsx` (new), `src/renderer/src/screens/messages/AttachDialog.tsx` (new)
   - Depends on: P11.187
@@ -21297,8 +21306,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm run typecheck`; the next task tests it
   - Branch: `feat/review-list`
   - Commit: `feat(messages): draw attaching a message to a client or an enquiry`
+  - Note: `2493e7a`. `src/renderer/src/screens/messages/AttachDialog.tsx`, `src/renderer/src/screens/messages/AttachDialogView.tsx`, `src/renderer/src/screens/messages/useAttachDialog.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.189 Open both dialogs from a message, and test them
+- [x] P11.189 Open both dialogs from a message, and test them — 5731db8
   - Why: US-MSG-02, US-MSG-03.
   - Files: `src/renderer/src/screens/messages/useHeldMessage.ts`, `src/renderer/src/screens/messages/HeldMessage.tsx`, `tests/renderer/messages/attach-and-new.test.tsx` (new)
   - Depends on: P11.188
@@ -21306,8 +21316,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/renderer`
   - Branch: `feat/review-list`
   - Commit: `feat(messages): open both dialogs from a message`
+  - Note: `5731db8`. `src/renderer/src/screens/messages/HeldMessage.tsx`, `src/renderer/src/screens/messages/useHeldMessage.ts`, `tests/renderer/messages/attach-and-new.test.tsx`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.190 Draw adding a message by hand
+- [x] P11.190 Draw adding a message by hand — c2a9bcd
   - Why: US-MSG-05: until block 11D reads a mailbox, this is how the list is filled; afterwards it is for a message that came another way.
   - Files: `src/renderer/src/screens/messages/useAddMessageDialog.ts` (new), `src/renderer/src/screens/messages/AddMessageDialogView.tsx` (new), `src/renderer/src/screens/messages/AddMessageDialog.tsx` (new)
   - Depends on: P11.189
@@ -21315,8 +21326,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm run typecheck`; the next task tests it
   - Branch: `feat/review-list`
   - Commit: `feat(messages): draw adding a message by hand`
+  - Note: `c2a9bcd`. `src/renderer/src/screens/messages/AddMessageDialog.tsx`, `src/renderer/src/screens/messages/AddMessageDialogView.tsx`, `src/renderer/src/screens/messages/useAddMessageDialog.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.191 Open it from the list, and test it
+- [x] P11.191 Open it from the list, and test it — 7e80ce3
   - Why: US-MSG-05.
   - Files: `src/renderer/src/screens/messages/useReviewTab.ts`, `src/renderer/src/screens/messages/ReviewTab.tsx`, `tests/renderer/messages/add-message.test.tsx` (new)
   - Depends on: P11.190
@@ -21324,8 +21336,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/renderer`
   - Branch: `feat/review-list`
   - Commit: `feat(messages): add a message from the review list`
+  - Note: `7e80ce3`. `src/renderer/src/screens/messages/ReviewTab.tsx`, `src/renderer/src/screens/messages/useReviewTab.ts`, `tests/renderer/messages/add-message.test.tsx`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.192 Draw Settings → Enquiries and messages
+- [x] P11.192 Draw Settings → Enquiries and messages — 18115c9
   - Why: 08 §6: the periods are settings; a block can be undone.
   - Files: `src/renderer/src/screens/settings/useEnquiriesSection.ts` (new), `src/renderer/src/screens/settings/EnquiriesSectionView.tsx` (new), `src/renderer/src/screens/settings/EnquiriesSection.tsx` (new)
   - Depends on: P11.191
@@ -21333,8 +21346,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm run typecheck`; the next task tests it
   - Branch: `feat/review-list`
   - Commit: `feat(intake): draw Settings → Enquiries and messages`
+  - Note: `18115c9`. `src/renderer/src/screens/settings/EnquiriesSection.tsx`, `src/renderer/src/screens/settings/EnquiriesSectionView.tsx`, `src/renderer/src/screens/settings/useEnquiriesSection.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.193 List that section, and hold it by role
+- [x] P11.193 List that section, and hold it by role — 9ee1ed8
   - Why: Split from the task before under plan rule 2.
   - Files: `src/renderer/src/screens/settings/sections.ts`, `tests/renderer/messages/settings-section.test.tsx` (new)
   - Depends on: P11.192
@@ -21342,8 +21356,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/renderer`
   - Branch: `feat/review-list`
   - Commit: `feat(intake): list Settings → Enquiries and messages`
+  - Note: `9ee1ed8`. `src/renderer/src/screens/settings/sections.ts`, `tests/renderer/messages/settings-section.test.tsx`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.194 Draw the files kept with an enquiry
+- [x] P11.194 Draw the files kept with an enquiry — 611d4ff
   - Why: US-ENQ-05: a file that was not to lie in the folder must still be found.
   - Files: `src/renderer/src/screens/messages/useKeptFiles.ts` (new), `src/renderer/src/screens/messages/KeptFilesView.tsx` (new), `src/renderer/src/screens/messages/KeptFiles.tsx` (new)
   - Depends on: P11.193
@@ -21351,8 +21366,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm run typecheck`; the next task tests it
   - Branch: `feat/review-list`
   - Commit: `feat(messages): draw the files kept with an enquiry`
+  - Note: `611d4ff`. `src/renderer/src/screens/messages/useKeptFiles.ts`, `KeptFilesView.tsx` and `KeptFiles.tsx` there. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.195 Show them on the enquiry’s own screen
+- [x] P11.195 Show them on the enquiry’s own screen — 179deb1
   - Why: The task before.
   - Files: `src/renderer/src/screens/enquiries/EnquiryScreen.tsx`, `tests/renderer/messages/kept-files.test.tsx` (new)
   - Depends on: P11.194
@@ -21360,8 +21376,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/renderer`
   - Branch: `feat/review-list`
   - Commit: `feat(messages): show the files kept with an enquiry`
+  - Note: `179deb1`. `src/renderer/src/screens/enquiries/EnquiryScreen.tsx`, `tests/renderer/messages/kept-files.test.tsx`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.196 Look at the review list in the smoke test
+- [x] P11.196 Look at the review list in the smoke test — 56c5e14
   - Why: `CLAUDE.md` (*Verification gates, exactly*).
   - Files: `e2e/smoke.mjs`, `src/renderer/src/screens/comms/CommunicationsScreen.tsx`
   - Depends on: P11.195
@@ -21369,6 +21386,7 @@ What every task of the block keeps to:
   - Verify: `npx electron-vite build`; `npm run smoke` with both switches on
   - Branch: `feat/review-list`
   - Commit: `test(messages): look at the review list in the smoke test`
+  - Note: `56c5e14`. `e2e/smoke.mjs`, `src/renderer/src/screens/comms/CommunicationsScreen.tsx`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
 - [ ] P11.197 Drive a message from the review list to a client in the built app
   - Why: `CLAUDE.md` (*Verification gates, exactly*). The enquiry’s own way is driven already.
