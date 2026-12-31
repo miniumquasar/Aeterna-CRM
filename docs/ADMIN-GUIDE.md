@@ -129,6 +129,28 @@ Renewals, transfers and questions: info@bitopi.co.uk or 07555 221010.
 
 Email opens in each person's mail app to start with. To send from the practice's own address, set up a provider: SMTP, or Microsoft 365 (the sign-in opens in the browser). Nothing is sent without a person pressing Send, and every email sent is kept with the client's communications.
 
+## 6a. Mailboxes — Settings → Mailboxes (partners add and change them; managers see them and check them)
+
+*Being finished behind a switch and not yet offered in the released app; this section describes it as it will work.*
+
+The app can read the practice's mailboxes and put clients' emails on their records. Nothing is read until a partner adds one. What it does with an email is in [USER-GUIDE.md](USER-GUIDE.md) §8d.
+
+**What you need** from whoever provides the mailbox: the name of the incoming (IMAP) server, the user name (usually the whole address), and a password. Gmail, iCloud, Yahoo and many others want an *app password* here, made in the account's security settings, and not the account's own. Microsoft 365 no longer accepts a password for this, so its mailboxes can't be read yet.
+
+**Adding one.** **Add a mailbox**, fill in the boxes and press **Try it**: the app signs in and says what is there, and saves nothing. Choose how far back to read: from today, or from 7, 30 or 90 days ago. Then **Add it**. Up to ten.
+
+**What it reads.** The Inbox and the Sent folder, two minutes after somebody signs in and every hour from then, on the PC that has the practice's data open. While nobody is signed in the mail waits on the server, since the app closes the practice's data after the last person signs out, and the next check catches up. It never moves, marks or deletes anything on the server.
+
+**When it can't.** The list says why: a password that was refused, a server that didn't answer. It also stops while this PC can't reach the client folders, because the files would have nowhere to go; nothing is lost.
+
+**The password** is kept encrypted, is never shown again and is only sent to that server. Change the server or the user name, and it is asked for again.
+
+**Tell the practice's people** before you add a mailbox they also use for themselves. Emails between a client's address and that mailbox go on the client's record, where everyone who can see the client can read them.
+
+**Pausing and stopping.** **Pause it** stops reading for a while, and it goes on later from where it was. **Stop reading it** forgets the password. What came from it stays on the records.
+
+**Sending files.** In Settings → Email, the SMTP server can send clients' files with an email. A manager sets the most they may come to with one email (1 to 50 MB; many mailboxes refuse more than about 25). Microsoft 365 and Resend can't send files from the app yet.
+
 ## 7. The Companies House key — Settings → Companies House (managers)
 
 Companies House look-ups (searching the register, a company's profile, officers, people with significant control, filing history) and the check of every live client company (at start and every four hours while the app is open, with its own watch screen: [COMPANIES-HOUSE.md](COMPANIES-HOUSE.md)) use the firm's own, free API key. The app sends only company numbers and search terms to Companies House, and nothing else leaves the computer.
