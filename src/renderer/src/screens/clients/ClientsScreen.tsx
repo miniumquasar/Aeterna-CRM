@@ -11,9 +11,11 @@
  *
  * While a Phase 11 switch is on (02_AppFlow §11.4) the screen has tabs under
  * its title: Clients; Enquiries, with `enquiries` ({ tab: 'enquiries' },
- * screens/enquiries/EnquiriesTab); and Files, with `clientFolders` ({ tab:
- * 'files' }, the list of every client's files, screens/files/FilesTab).
- * Anything else asked for is the client list. With both off there are no tabs.
+ * screens/enquiries/EnquiriesTab); Onboarding, with `onboarding` ({ tab:
+ * 'onboarding' }, screens/onboarding/OnboardingTab); and Files, with
+ * `clientFolders` ({ tab: 'files' }, the list of every client's files,
+ * screens/files/FilesTab). Anything else asked for is the client list. With
+ * all of them off there are no tabs.
  *
  * The container (03_UI_Spec §7.1, OD-2 strict): useClientsScreen() holds the
  * queries, the changes, the list's state, the link, the shortcuts and which
@@ -21,7 +23,7 @@
  * slot gets Quick add or Paste a list while one is open.
  */
 import { lazy, Suspense, type ReactNode } from 'react'
-import { Files, Inbox, Users } from 'lucide-react'
+import { ClipboardCheck, Files, Inbox, Users } from 'lucide-react'
 import { Loading, Tabs } from '@renderer/components/ui'
 import { currentSwitches } from '@renderer/lib/switches'
 import type { ScreenProps } from '@renderer/navigation/routes'
@@ -32,11 +34,13 @@ import { QuickAddDialog } from './QuickAddDialog'
 import { useClientsScreen } from './useClientsScreen'
 
 const EnquiriesTab = lazy(() => import('@renderer/screens/enquiries/EnquiriesTab'))
+const OnboardingTab = lazy(() => import('@renderer/screens/onboarding/OnboardingTab'))
 const FilesTab = lazy(() => import('@renderer/screens/files/FilesTab'))
 
 /** The lists beside the client list, each with the switch it waits for. */
 const OTHERS = [
   { id: 'enquiries', label: 'Enquiries', icon: Inbox, behind: 'enquiries', List: EnquiriesTab },
+  { id: 'onboarding', label: 'Onboarding', icon: ClipboardCheck, behind: 'onboarding', List: OnboardingTab },
   { id: 'files', label: 'Files', icon: Files, behind: 'clientFolders', List: FilesTab }
 ] as const
 
