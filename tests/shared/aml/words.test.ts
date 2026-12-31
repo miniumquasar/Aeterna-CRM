@@ -107,12 +107,13 @@ describe('audit words', () => {
 
   it('have words of their own for everything the intake and the messages domains record', () => {
     const root = resolve(__dirname, '../../..')
-    const written = ['src/main/intake', 'src/main/messages'].flatMap((dir) => readdirSync(join(root, dir)).flatMap((name) => [...readFileSync(join(root, dir, name), 'utf8').matchAll(/action: '([^']+)'/g)].map((match) => match[1])))
+    const sources = ['src/main/intake', 'src/main/messages'].flatMap((dir) => readdirSync(join(root, dir), { recursive: true }).map(String).filter((name) => name.endsWith('.ts')).map((name) => join(root, dir, name)))
+    const written = sources.flatMap((path) => [...readFileSync(path, 'utf8').matchAll(/action: '([^']+)'/g)].map((match) => match[1]))
     const found = [...new Set(written)]
     expect(found.length).toBeGreaterThan(5)
     for (const action of found) {
       const [area = '', verb = ''] = action.split('.')
-      expect(['enquiries', 'intake', 'messages'], action).toContain(area)
+      expect(['enquiries', 'intake', 'mailboxes', 'messages'], action).toContain(area)
       // 'settings' reads the same from its key; every other has words of its own.
       if (verb !== 'settings') expect(actionWords(action).split(' · ')[1], `${action} is read from its key`).not.toBe(wordsFromKey(verb))
     }
