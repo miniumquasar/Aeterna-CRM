@@ -10,7 +10,7 @@
 import type { PersonRef } from './clients'
 import type { CivilDate } from '../domain/dates'
 import type { OnboardingState, StepAsked, StepDefinition, StepKind, StepState } from '../domain/onboarding'
-import type { ChannelTable } from '../ipc/spec'
+import type { ChannelSpec, ChannelTable } from '../ipc/spec'
 
 export interface OnboardingStepFile {
   id: number
@@ -105,7 +105,31 @@ export interface SetStepInput {
   reason?: string | null
 }
 
-/** The channels, which arrive with their handlers. */
-export interface OnboardingContract {}
+export interface OnboardingContract {
+  /** The clients being onboarded. */
+  'clientOnboarding.list': ChannelSpec<void, OnboardingRow[]>
+  /** A client's checklist: the open one, or the last there was. Null when there never was one. */
+  'clientOnboarding.get': ChannelSpec<{ clientId: number }, ClientOnboarding | null>
+  /** Settles a step by hand, or opens it again. Refused for one the app reads off the record, but for *received*. */
+  'clientOnboarding.setStep': ChannelSpec<SetStepInput, ClientOnboarding>
+  /** Puts files of the client's on a step, which is then received. */
+  'clientOnboarding.addFiles': ChannelSpec<{ id: number; fileIds: number[] }, ClientOnboarding>
+  'clientOnboarding.removeFile': ChannelSpec<{ id: number }, ClientOnboarding>
+  /** Makes the client Active. With steps left it takes a reason and a manager, or a partner while no AML check is on file. */
+  'clientOnboarding.finish': ChannelSpec<{ clientId: number; reason?: string | null }, ClientOnboarding>
+  /** Whom to ask again, those who have waited longest first. */
+  'clientOnboarding.chasers': ChannelSpec<void, OnboardingChaser[]>
+  /** Notes that the client was asked for these steps today. */
+  'clientOnboarding.asked': ChannelSpec<{ clientId: number; stepIds: number[] }, void>
+}
 
-export const clientOnboardingChannels = {} as const satisfies ChannelTable<OnboardingContract>
+export const clientOnboardingChannels = {
+  'clientOnboarding.list': { kind: 'read' },
+  'clientOnboarding.get': { kind: 'read' },
+  'clientOnboarding.setStep': { kind: 'write' },
+  'clientOnboarding.addFiles': { kind: 'write' },
+  'clientOnboarding.removeFile': { kind: 'write' },
+  'clientOnboarding.finish': { kind: 'write' },
+  'clientOnboarding.chasers': { kind: 'read' },
+  'clientOnboarding.asked': { kind: 'write' }
+} as const satisfies ChannelTable<OnboardingContract>
