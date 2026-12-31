@@ -4,7 +4,7 @@
  * enquiry may be already. Visual only (CLAUDE.md, State Separation): nothing
  * here calls anything. Owned by the intake domain.
  */
-import { ArrowUpRight } from 'lucide-react'
+import { ArrowUpRight, type LucideIcon } from 'lucide-react'
 import type { EnquiryDuplicates, EnquiryMatch, EnquiryMatchReason } from '@shared/contracts/intake'
 import type { CivilDate } from '@shared/domain/dates'
 import { ENQUIRY_STATUS_LABELS, ENQUIRY_STATUS_TONES, type EnquiryStatus } from '@shared/domain/intake'
@@ -35,8 +35,16 @@ export function duplicateWords(match: EnquiryMatch): string {
   return `${match.name}${match.code ? ` (${match.code})` : ''} is ${match.kind === 'client' ? 'a client' : 'an open enquiry'} with the same ${reasons}.`
 }
 
-/** Whom this may be already, a line each with the way there. It informs and never refuses; it is not there when there is nobody. */
-export function DuplicateLines({ found, open }: { found: EnquiryDuplicates | undefined; open: (match: EnquiryMatch) => void }): JSX.Element | null {
+/** The button beside each line: what it says, its icon, and what it says of whom to a screen reader. */
+export interface DuplicateAction {
+  label: string
+  icon: LucideIcon
+  of: (name: string) => string
+}
+const OPEN: DuplicateAction = { label: 'Open', icon: ArrowUpRight, of: (name) => `Open ${name}` }
+
+/** Whom this may be already, a line each with the way there (or another action). It informs and never refuses; it is not there when there is nobody. */
+export function DuplicateLines({ found, open, action = OPEN }: { found: EnquiryDuplicates | undefined; open: (match: EnquiryMatch) => void; action?: DuplicateAction }): JSX.Element | null {
   if (!found || (found.matches.length === 0 && found.hidden === 0)) return null
   return (
     <div className="-mt-2 flex flex-col gap-1 rounded-xl bg-warning-soft px-3 py-2" role="status" data-testid="enquiry-duplicates">
@@ -45,8 +53,8 @@ export function DuplicateLines({ found, open }: { found: EnquiryDuplicates | und
         {found.matches.map((match) => (
           <li key={`${match.kind}-${match.id}`} className="flex flex-wrap items-center gap-x-2 text-[13px] text-fg-muted">
             <span className="min-w-0">{duplicateWords(match)}</span>
-            <GlassButton size="sm" variant="ghost" icon={ArrowUpRight} aria-label={`Open ${match.name}`} onClick={() => open(match)}>
-              Open
+            <GlassButton size="sm" variant="ghost" icon={action.icon} aria-label={action.of(match.name)} onClick={() => open(match)}>
+              {action.label}
             </GlassButton>
           </li>
         ))}
