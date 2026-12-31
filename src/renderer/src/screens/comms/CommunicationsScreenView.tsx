@@ -5,12 +5,13 @@
  * needing a look first), with a way to start with any client, beside the
  * chosen client's conversation; or, with no client chosen, the follow-ups due
  * today and the invitation to choose one. For those it is for, the Review
- * list is a tab too, with how many messages wait (block 11C). Visual only (CLAUDE.md, State
+ * list is a tab too, with how many messages wait (block 11C), and so are the
+ * group reminders (block 11E). Visual only (CLAUDE.md, State
  * Separation; 03_UI_Spec §7.1): everything it shows and does comes from
  * useCommunicationsScreen(). Owned by the comms domain.
  */
 import { Suspense, lazy } from 'react'
-import { CalendarClock, FileText, MailQuestion, MessagesSquare, Search } from 'lucide-react'
+import { CalendarClock, FileText, MailQuestion, MessagesSquare, Search, Send } from 'lucide-react'
 import { CONVERSATION_FILTERS, CONVERSATION_FILTER_LABELS } from '@shared/domain/comms'
 import { EmptyState, GlassBadge, GlassCard, GlassPanel, Loading, LoadProblem, PageHeader, SearchInput, Segmented, Tabs, type TabItem } from '@renderer/components/ui'
 import { formatCount, formatDate, plural } from '@renderer/lib/format'
@@ -22,14 +23,20 @@ import type { CommunicationsScreenState } from './useCommunicationsScreen'
 
 const TemplatesTab = lazy(() => import('./TemplatesTab'))
 const ReviewTab = lazy(() => import('@renderer/screens/messages/ReviewTab'))
+const GroupTab = lazy(() => import('@renderer/screens/messages/GroupTab'))
 
 const TABS = [
   { id: 'conversations', label: 'Conversations', icon: MessagesSquare },
   { id: 'templates', label: 'Templates', icon: FileText }
 ] as const
 
-/** The review list's tab stands between them: conversations not yet anyone's. */
-const withReview = (waiting: number | undefined): readonly TabItem[] => [TABS[0], { id: 'review', label: 'Review list', icon: MailQuestion, ...(waiting ? { badge: formatCount(waiting) } : {}) }, TABS[1]]
+/** Between them stand the review list, conversations not yet anyone's, and the group reminders, where there are any. */
+const tabsFor = ({ reviews, waiting, sendsToGroups }: CommunicationsScreenState): readonly TabItem[] => [
+  TABS[0],
+  ...(reviews ? [{ id: 'review', label: 'Review list', icon: MailQuestion, ...(waiting ? { badge: formatCount(waiting) } : {}) }] : []),
+  ...(sendsToGroups ? [{ id: 'group', label: 'Group reminders', icon: Send }] : []),
+  TABS[1]
+]
 
 const FILTER_OPTIONS = CONVERSATION_FILTERS.map((f) => ({ value: f, label: CONVERSATION_FILTER_LABELS[f] }))
 
@@ -37,9 +44,9 @@ export function CommunicationsScreenView(s: CommunicationsScreenState): JSX.Elem
   return (
     <>
       <PageHeader title="Communications" subtitle="Every client conversation in one place: emails, WhatsApp messages, calls, meetings and notes, with follow-ups" icon={MessagesSquare} />
-      <Tabs label="Communications" tabs={s.reviews ? withReview(s.waiting) : TABS} value={s.tab} onChange={s.chooseTab}>
+      <Tabs label="Communications" tabs={tabsFor(s)} value={s.tab} onChange={s.chooseTab}>
         {s.tab !== 'conversations' ? (
-          <Suspense fallback={<Loading />}>{s.tab === 'review' ? <ReviewTab /> : <TemplatesTab />}</Suspense>
+          <Suspense fallback={<Loading />}>{s.tab === 'review' ? <ReviewTab /> : s.tab === 'group' ? <GroupTab /> : <TemplatesTab />}</Suspense>
         ) : (
           <Conversations {...s} />
         )}
