@@ -121,6 +121,9 @@ export interface OnboardingContract {
   'clientOnboarding.chasers': ChannelSpec<void, OnboardingChaser[]>
   /** Notes that the client was asked for these steps today. */
   'clientOnboarding.asked': ChannelSpec<{ clientId: number; stepIds: number[] }, void>
+  'clientOnboarding.settings': ChannelSpec<void, OnboardingSettings>
+  /** Changes the practice's list, for checklists that start from now on, and how often clients are asked. */
+  'clientOnboarding.saveSettings': ChannelSpec<OnboardingSettings, OnboardingSettings>
 }
 
 export const clientOnboardingChannels = {
@@ -131,5 +134,7 @@ export const clientOnboardingChannels = {
   'clientOnboarding.removeFile': { kind: 'write' },
   'clientOnboarding.finish': { kind: 'write' },
   'clientOnboarding.chasers': { kind: 'read' },
-  'clientOnboarding.asked': { kind: 'write' }
+  'clientOnboarding.asked': { kind: 'write' },
+  'clientOnboarding.settings': { kind: 'read' },
+  'clientOnboarding.saveSettings': { kind: 'write' }
 } as const satisfies ChannelTable<OnboardingContract>

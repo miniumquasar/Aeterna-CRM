@@ -17,6 +17,7 @@ import { filesSwitches, requireOnboarding } from '../files/switch'
 import { addStepFiles, noteAsked, removeStepFile, setStep } from '../intake/onboarding/act'
 import { catchUp, finishOnboarding, onboardingListener } from '../intake/onboarding/course'
 import { clientOnboarding, listChasers, listOnboarding, tellStalled } from '../intake/onboarding/list'
+import { readOnboardingSettings, saveOnboardingSettings } from '../intake/onboarding/settings'
 import { intervalJob, registerJob, type JobContext } from '../jobs'
 import { isReadOnly } from '../licence/gate'
 import { registerClientChangeListener } from '../records/clients/hooks'
@@ -93,4 +94,6 @@ export function registerClientOnboardingHandlers(): void {
     const actor = caller(ctx)
     changed(ctx, actor, noteAsked(ctx.db, actor, req, ctx.now()))
   })
+  handle('clientOnboarding.settings', (_req, ctx) => readOnboardingSettings(ctx.db, caller(ctx)))
+  handle('clientOnboarding.saveSettings', (req, ctx) => saveOnboardingSettings(ctx.db, caller(ctx), req, ctx.now()))
 }
