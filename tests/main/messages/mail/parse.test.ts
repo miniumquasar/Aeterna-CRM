@@ -3,7 +3,8 @@ import MailComposer from 'nodemailer/lib/mail-composer'
 import type Mail from 'nodemailer/lib/mailer'
 import { describe, expect, it } from 'vitest'
 import { MESSAGE_LIMITS } from '@shared/domain/messages'
-import { CUT, idsIn, parseEmail } from '@main/messages/mail/parse'
+import { CUT, parseEmail } from '@main/messages/mail/parse'
+import { idsIn } from '@main/messages/mail/words'
 
 /** An email as a mail program writes one. */
 const made = (mail: Mail.Options): Promise<Buffer> =>

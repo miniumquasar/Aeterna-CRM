@@ -13,6 +13,7 @@ import PostalMime, { type Address, type Attachment } from 'postal-mime'
 import { MESSAGE_LIMITS } from '@shared/domain/messages'
 import { isEmailAddress } from '../../email/message'
 import { htmlToText } from './html-text'
+import { idsIn, NOT_TEXT, oneLine } from './words'
 
 export interface Correspondent {
   name: string | null
@@ -52,15 +53,6 @@ export const CUT = '\n\n(The rest is in the email itself.)'
 /** As much of an email's HTML as is looked through for its text. */
 const MOST_HTML = 2_000_000
 
-// eslint-disable-next-line no-control-regex -- what a text can't hold is what is looked for
-const NOT_TEXT = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u200b\u2028-\u202e\u2060\u2066-\u2069\ufeff]/g
-
-/** One line of plain text, or null: no new line, nothing invisible, nothing that turns the reading order round. */
-const oneLine = (text: string | null | undefined, max: number): string | null => {
-  const clean = Array.from((text ?? '').replace(/\s+/g, ' ').replace(NOT_TEXT, '').trim()).slice(0, max).join('').trim()
-  return clean === '' ? null : clean
-}
-
 const flat = (addresses: readonly Address[] | undefined): Correspondent[] =>
   (addresses ?? []).flatMap((a) => (a.group ? flat(a.group) : [a])).flatMap((a) => {
     const address = String(('address' in a ? a.address : '') ?? '').trim().toLowerCase()
@@ -69,9 +61,6 @@ const flat = (addresses: readonly Address[] | undefined): Correspondent[] =>
 
 /** What an email with no id of its own is known by. */
 export const idOfBytes = (raw: Buffer): string => `sha256:${createHash('sha256').update(raw).digest('hex')}`
-
-/** The ids in a header, without their angle brackets. */
-export const idsIn = (header: string | undefined): string[] => [...(header ?? '').matchAll(/<([^<>\s]{1,500})>/g)].map((m) => m[1])
 
 /** How a kind of file is named that came without a name of its own. */
 const UNNAMED: Readonly<Record<string, string>> = {
