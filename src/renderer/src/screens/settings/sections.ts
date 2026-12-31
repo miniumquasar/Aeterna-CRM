@@ -13,15 +13,16 @@
  *   hmrc                      integrations HmrcSection.tsx
  *   import                    import       ImportSection.tsx
  *   clientFolders             files        ClientFoldersSection.tsx (only while the clientFolders switch is on)
+ *   enquiries                 intake       EnquiriesSection.tsx (only while the enquiries switch is on)
  *
  * sectionsFor(switches) gives the list for a set of Phase 11 switches
- * (block 11B, 08 §5): today's thirteen, with Client folders after Backups
- * while `clientFolders` is on. SETTINGS_SECTIONS is that list for the
- * switches the page goes by (lib/switches.ts), so it is today's list while
- * the switch is off.
+ * (08 §5 and §6): today's thirteen, with Client folders and Enquiries and
+ * messages after Backups while their switches are on. SETTINGS_SECTIONS is
+ * that list for the switches the page goes by (lib/switches.ts), so it is
+ * today's list while they are off.
  */
 import { lazy, type ComponentType, type LazyExoticComponent } from 'react'
-import { BadgePoundSterling, Bell, Building, DatabaseBackup, FileSpreadsheet, FolderTree, KeyRound, Landmark, LockKeyhole, Mail, Palette, Sparkles, UserRound, Users, type LucideIcon } from 'lucide-react'
+import { BadgePoundSterling, Bell, Building, DatabaseBackup, FileSpreadsheet, FolderTree, KeyRound, Landmark, LockKeyhole, Mail, MailQuestion, Palette, Sparkles, UserRound, Users, type LucideIcon } from 'lucide-react'
 import type { Role } from '@shared/domain/roles'
 import type { FilesAndMessagesSwitches } from '@shared/files-and-messages'
 import { currentSwitches } from '@renderer/lib/switches'
@@ -41,6 +42,7 @@ export type SettingsSectionId =
   | 'assistant'
   | 'import'
   | 'clientFolders'
+  | 'enquiries'
 
 export interface SettingsSection {
   id: SettingsSectionId
@@ -78,11 +80,22 @@ const CLIENT_FOLDERS: SettingsSection = {
   component: lazy(() => import('./ClientFoldersSection'))
 }
 
+/** Settings → Enquiries and messages: listed after those, for managers and partners, only while enquiries are switched on. */
+const ENQUIRIES: SettingsSection = {
+  id: 'enquiries',
+  title: 'Enquiries and messages',
+  description: 'How long they are kept, and blocked senders',
+  icon: MailQuestion,
+  minRole: 'manager',
+  component: lazy(() => import('./EnquiriesSection'))
+}
+
 /** The sections for these switches, in order. */
 export function sectionsFor(switches: FilesAndMessagesSwitches): readonly SettingsSection[] {
-  if (!switches.clientFolders) return SECTIONS
+  const more = [...(switches.clientFolders ? [CLIENT_FOLDERS] : []), ...(switches.enquiries ? [ENQUIRIES] : [])]
+  if (more.length === 0) return SECTIONS
   const after = SECTIONS.findIndex((s) => s.id === 'backups') + 1
-  return [...SECTIONS.slice(0, after), CLIENT_FOLDERS, ...SECTIONS.slice(after)]
+  return [...SECTIONS.slice(0, after), ...more, ...SECTIONS.slice(after)]
 }
 
 export const SETTINGS_SECTIONS: readonly SettingsSection[] = sectionsFor(currentSwitches())
