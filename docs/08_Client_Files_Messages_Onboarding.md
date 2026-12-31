@@ -374,6 +374,18 @@ The starting checklist. The 2, 3 and 4-day figures come from the separate platfo
 
 **The gate (OD-155).** Moving a client from Onboarding to Active is refused while a required step is neither Verified nor Not needed. A manager or partner can override the refusal with a reason; with no AML check on file, only a partner can. The override is written to the audit log and shown on the client's file. The gate is built through the clients domain's change hook (`src/main/records/clients/hooks.ts`), whose listeners run inside the status change and can refuse it, so the clients code itself does not change.
 
+### 9.1 What block 11G's design settled (31 Dec 2026, P11.295)
+
+- **What the app settles can't be settled by hand.** The table's first, third, sixth and eighth steps are read off the record; a person can say that a letter or an authorisation isn't needed, and that is Onboarding gaps' own mark.
+- **Days count from a step's turn**, not from the start: the 21 days of an authorisation begin when the letter is signed.
+- **Whom a step waits for** decides who is reminded: the client is; a previous accountant and HMRC aren't, and their steps can still stall.
+- **One reminder for all a client owes**, and the days between two count for each step from when it was last asked for.
+- **What came from the client** and is on no step is shown at the top of their checklist, to be put on one.
+- **The practice's list is one setting** that a partner changes, and holds for checklists that start from then on.
+- **It ends** when the client becomes Active or is no longer a client; a client put back to Onboarding starts a new one.
+- **It needs none of the other switches.** Without client folders, no files go on a step.
+- **A new client's folder** is made with the first file added by hand, as with the first email filed (P11.313).
+
 ## 10. Proposals and letters (stage 7, block 11H)
 
 - A proposal is drawn from a fee table. The engagement letter is produced from the practice's own wording, pasted once into Settings, as a PDF, through the app's existing PDF route. The app ships headings and merge fields only, no legal wording. A professional clearance letter goes to the previous accountant.
@@ -393,7 +405,7 @@ Nine stages, client folders and tags first (OD-156). Each stage is useful by its
 | 11D | 3. Email in and out | Mailboxes by IMAP, the hourly check, matching and filing, sending with attachments | 110 to 130; *(31 Dec 2026, P11.202)* 54 filed, P11.204 to P11.257 | After stage 2 |
 | 11E | 4. Group reminders by email | Filtered groups, the preview, paced sending, bounces | 35 to 45; *(31 Dec 2026, P11.256)* 39 filed, P11.258 to P11.296 | After stage 3 |
 | 11F | 5. WhatsApp link | The trial, then linking, reading, filing and sending, and group reminders by WhatsApp | 90 to 115 | After the trial passes |
-| 11G | 6. Onboarding | The checklist, Chasers due, stalled steps, the gate with its override | 60 to 80 | After stage 2 |
+| 11G | 6. Onboarding | The checklist, Chasers due, stalled steps, the gate with its override | 60 to 80; *(31 Dec 2026, P11.295)* 37 filed, P11.297 to P11.333 | After stage 2 |
 | 11H | 7. Proposals and letters | The fee table, the proposal, the engagement letter, the clearance letter | 50 to 60 | After stage 6 |
 | 11I | 8. Microsoft 365 mailboxes | Reading through Microsoft's own sign-in, feeding the same hourly check and review list | 30 to 40 | After stage 3 |
 

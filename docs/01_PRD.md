@@ -189,6 +189,16 @@ Password re-entry (`auth.reauth`, valid `REAUTH_MINUTES = 5`, `src/shared/contra
 | Read a client's emails with their files; answer one; send files | Own | All | All | `comms.timeline`, `files.open`, `email.send` |
 | Set how much files may come to with one email | — | Yes | Yes | `email.saveSettings` |
 
+**Onboarding (Target, block 11G; proposed by P11.295, OD-155).** Each row names the channel that will enforce it.
+
+| Capability | Staff | Manager | Partner | Enforced at (target) |
+|---|---|---|---|---|
+| See a checklist, settle its steps, put files on them, ask the client again | Own | All | All | `clientOnboarding.list`, `.get`, `.setStep`, `.addFiles`, `.removeFile`, `.chasers`, `.asked` |
+| Make a client Active when every required step is settled | Own | All | All | `clientOnboarding.finish`, and every other way of changing a status, by the clients' change hook |
+| Make one Active before that, with a reason | — | Yes, with an AML check on file | Yes | `clientOnboarding.finish` |
+| See the practice's list of steps | — | Yes | Yes | `clientOnboarding.settings` |
+| Change it, and the days between two reminders | — | — | Yes | `clientOnboarding.saveSettings` |
+
 **Group reminders (block 11E, OD-152, OD-153; current behind `groupReminders`).** Each row names the channel that enforces it.
 
 | Capability | Staff | Manager | Partner | Enforced at |
@@ -676,6 +686,31 @@ Acceptance criteria (each current behind the switch):
 - **It needs a way of sending from the app:** SMTP, Microsoft 365 or Resend. The mail app on the computer can't send one to each client, and the screen says so.
 - **An email that came back** says so on the client's conversation and in the group reminder, when the practice's mailbox is read (§4.19) and the mail server reported it (P11.273).
 - **What stays out.** Newsletters and marketing (OD-153), files with a group reminder, a day or an hour to send it on, and any count of who opened it.
+
+### 4.21 intake — onboarding a client (Target, block 11G)
+
+Filed by P11.295 on 31 Dec 2026 from the owner's decision OD-155 (`08_Client_Files_Messages_Onboarding.md` §9). **Target** throughout: it stays behind the `onboarding` switch until P11.333. With §4.17 it closes GAP-32.
+
+| ID | Story |
+|---|---|
+| US-ONB-01 | As anyone, I want a client who is being onboarded to have a checklist, so that I see what is done, what is open and what waits for what. |
+| US-ONB-02 | As a partner, I want that checklist to be our own: its steps, their order, whom each waits for and how long it usually takes. |
+| US-ONB-03 | As anyone, I want to mark a step received, verified or not needed, with why, and to have the app settle by itself what our records already say. |
+| US-ONB-04 | As a partner, I want nobody to become an active client before the required steps are settled, unless a manager or a partner says so with a reason that is kept. |
+| US-ONB-05 | As anyone, I want to put the files a client sends on the step they are for. |
+| US-ONB-06 | As anyone, I want to see whom to ask again, with the reminder written, and send it myself. |
+| US-ONB-07 | As a manager, I want to see everyone being onboarded, and be told when a step has stalled. |
+
+Acceptance criteria (each **Target**):
+- **The checklist** starts when a client's status becomes Onboarding, by whichever way, with a copy of the practice's steps as they are then (P11.306). Clients already in Onboarding get one when the switch goes on (P11.309).
+- **A step** is Outstanding, Received, Verified or Not needed, the last with a reason. Its days count from when its turn came, not from when the checklist started.
+- **What the app settles itself:** the engagement letter, by its date on the record; AML, by due diligence on file; the agent authorisation, by one that is active; and the record's details, by Onboarding gaps. Nobody can verify one of these by hand, and when the record changes back, so does the step.
+- **The gate.** A client can't be made Active from any screen while a required step is neither Verified nor Not needed; the refusal names the first three that are left and says where to settle them. A manager or a partner can with a reason; with no AML check on file, only a partner. The reason and what was left are on the checklist and in the audit log.
+- **Files.** Any of the client's files can be put on a step, which is then Received and still has to be looked at. What they sent by email or WhatsApp since onboarding started, or since they first got in touch as an enquiry, and is on no step is offered first.
+- **Asking again.** A client who owes something is due two days after its turn came, and two days after each reminder (1 to 60, a setting), with everything they owe in one reminder. A person sends it, by email or WhatsApp, or says that they asked some other way (P11.322).
+- **Stalled:** open for more than one and a half times its usual days. Whoever looks after the client is told once, or the managers where nobody does.
+- **It ends** when the client becomes Active, or is no longer a client; and it stays on their file.
+- **What stays out.** Anything sent by itself, anything verified by itself from a file, a portal where the client uploads, and an electronic signature (OD-158).
 
 ---
 

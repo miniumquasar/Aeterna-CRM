@@ -1038,6 +1038,20 @@ Block 11E (08 §7.5; `02_AppFlow.md` §11.5, §13.15). As §7.7, a hook holds th
 
 Wording: *group reminder*, never *campaign*, *blast* or *mailing*; it is *sent*, *paused* and *stopped*; an email *came back*, never *bounced*.
 
+### 7.10 Onboarding (target)
+
+Block 11G (08 §9; `02_AppFlow.md` §11.4, §11.5, §11.17, §12.5, §13.16). As §7.7, a hook holds the calls and a view draws them.
+
+| Piece | Built from | Notes |
+|---|---|---|
+| The checklist | A `GlassCard` with a progress bar and its figure in words, then an ordered list of `GlassPanel`s, one to a step | A step is an `article` with its name as heading. Its state is a badge with its word: Outstanding `warning`, Received `info`, Verified `success`, Not needed and Waiting `neutral`, Stalled `danger` |
+| What can be done with a step | Buttons in a row, as actions: *Mark as verified*, never *Verified* alone, which is a state | The main process says which there are, so a button is never there to be refused |
+| Those being onboarded | `Segmented` over a `GlassTable` | |
+| Whom to ask again | One `GlassCard` a client | **Email them** is the main button; the message dialog is the one there is |
+| The practice's list | An ordered list with **up**, **down** and **change** beside each step | |
+
+Wording: a client is *being onboarded*; steps are *settled*, never *completed* or *ticked off*; the client *owes*, and is *asked again*.
+
 ---
 
 ## 8. Accessibility

@@ -750,6 +750,15 @@ As built of the channel (P11.57, P11.58; `src/main/ipc/files.ts` with the rules 
 | Transitions | Row → `enquiry { enquiryId }` | current |
 | Loading / Empty / Error | Table `loading`; "No enquiries yet" with **Add an enquiry**; "No open enquiries" with **Show all**; "No enquiries match" with **Clear the search and filters**; `LoadProblem` "The enquiries couldn't be loaded" | current |
 
+**Block 11G (target; behind `onboarding`; P11.319, P11.320).** The strip gains *Onboarding* before *Files*, chosen by `tab: 'onboarding'`.
+
+| Aspect (the Onboarding tab) | Detail | Status |
+|---|---|---|
+| Channels | `clientOnboarding.list` (staff: their own); event `clientOnboarding.changed` | target |
+| Actions | *Everyone*, *Stalled*, *To look at*, *Ready*, each with its number; column sort | target |
+| Transitions | Row → `clientFile { clientId, tab: 'onboarding' }` | target |
+| Loading / Empty / Error | Table `loading`; "Nobody is being onboarded" with how somebody comes to be; "None of them" for a view; `LoadProblem` "The clients being onboarded couldn't be loaded" | target |
+
 ### 11.5 `communications` — Communications
 
 | Aspect | Detail | Status |
@@ -778,6 +787,15 @@ As built of the channel (P11.57, P11.58; `src/main/ipc/files.ts` with the rules 
 | Actions | **New group reminder**; open one of the list; **Pause**, **Go on**, **Try the 3 not sent again**, **Stop…** (which asks first); *What it says*; *Everyone*, *Went wrong*, *Left out* | current |
 | Transitions | A client's row → `communications { clientId }`; **Open Settings → Email** while email can't be sent from the app | current |
 | Loading / Empty / Error | "Loading the group reminders…"; "No group reminders yet" with what one is; `LoadProblem` "The group reminders couldn't be loaded" or "The group reminder couldn't be loaded" | current |
+
+**Block 11G (target; behind `onboarding`; P11.322, P11.323).** The strip gains *Chasers due* after *Review list*, with how many clients, chosen by `tab: 'chasers'`.
+
+| Aspect (the Chasers due tab) | Detail | Status |
+|---|---|---|
+| Channels | `clientOnboarding.chasers`, `.asked`; the message dialog's (`templates.merge` with `onboarding_items`, `email.send`, `whatsapp.open`); event `clientOnboarding.changed` | target |
+| Actions | **Email them**, **WhatsApp**: the *Onboarding reminder* filled in, for a person to send; once it has gone the client is noted as asked. **I have asked them**: a call or a visit | target |
+| Transitions | **Their checklist** → `clientFile { clientId, tab: 'onboarding' }` | target |
+| Loading / Empty / Error | "Loading whom to ask again…"; "Nobody to ask again today" with when somebody comes up; `LoadProblem` "Whom to ask again couldn't be loaded" | target |
 
 ### 11.6 `deadlines` — Deadlines
 
@@ -999,6 +1017,18 @@ Built so far of the Files tab's channels (behind `clientFolders`; the tab above 
 The `deadlines` tab's target additions (07 §30.5, §36.3, §36.5–§36.7; C15.12, C15.16, C15.24, C15.30, C15.30a): the open card in two groups, *Due within 12 months* and *Later: periods under way*, each with a count; **Add a deadline** (§13.8); **Stop deadlines…** (managers, §13.9) and the banner "Deadlines stopped from {date}" (or, for a winding-down client without a date, "Add the date it stopped (Stop deadlines…)"); "{n} open deadlines are hidden because {client} is a former client"; the **Accounting periods** card with **Change the accounting period…** (managers, §13.10); the Historic periods card (P5.12). None of these is in the code yet.
 
 `recordId` on the tab (a data issue's way to its record, P5.35; `issueTarget` gives it for an import finding it traces to its CRM row): the `references` tab draws the further reference with that id with the focus tint and bar (`aria-current`) and brings it into view (`GlassTable` `highlightKey`, P5.35a); the `deadlines` tab opens the dialog of the client's deadline with that id (open, historic, or filed and not needed) once the deadlines have come, and closing it takes `recordId` out of the route, replaced, so Back doesn't reopen it; a deadline opened from a row opens as before (P5.35aa). A `recordId` naming none of the tab's records, one on another client's file, and every tab that can't open a record, ignores it.
+
+The `onboarding` tab (target, block 11G; behind `onboarding`; P11.315 to P11.318), after *Overview*:
+
+| Aspect | Detail | Status |
+|---|---|---|
+| Channels | `clientOnboarding.get`, `.setStep`, `.addFiles`, `.removeFile`, `.finish`; `files.list`, `files.open`; event `clientOnboarding.changed` | target |
+| At the top | When it started and ended, where it stands (*Under way*, *Finished*, *Ended early*, *Ended*), how many steps are settled; **Make them active**, **Make them active now…** (§13.16), or who may | target |
+| *Came from the client* | Files by email or WhatsApp since it started that are on no step, each with a list of steps to put it on | target |
+| Each step | Its state (*Waiting* until its turn comes; *Stalled*), since when and how long it usually takes, whom it waits for, when they were asked, what the record still lacks; its files; **Mark as verified**, **Mark as received**, **Put files on it…**, **Not needed…**, **Open it again**, and the way to where the app reads it from, each only where it can be done | target |
+| Empty / Error | "No onboarding checklist" with when one starts; `LoadProblem` "The onboarding checklist couldn't be loaded" | target |
+
+The checklist is read afresh each time the tab is shown: most of what settles a step is done on other screens.
 
 ### 11.17a The client file's HMRC tab
 
@@ -1224,6 +1254,10 @@ P11.239 to P11.250; after *Email*, for managers and partners, behind `mailboxes`
 | States | None yet (a partner has **Add a mailbox**, a manager is told a partner adds it); something in the way of all of them, above the list: this PC isn't connected to the client folders, or they can't be reached | current |
 
 In *Settings → Email*, for the SMTP server: *The most a client's files may come to with one email (MB)*, 1 to 50.
+
+### 12.5 Settings → Onboarding (target, block 11G)
+
+P11.324 to P11.326; after *Enquiries and messages*, for managers and partners, behind `onboarding`; partners change it. *The steps*: the practice's list in order, each moved up or down, or changed in its dialog (its name, what to ask for, whom it waits for, the days it usually takes, what it comes after, *Required*, *On the checklist*); **Add a step**; **Remove it**, which asks first, but not for the four the app settles itself. A change holds for checklists that start from then on. *Asking again*: the days between two reminders. Channels: `clientOnboarding.settings`, `.saveSettings`.
 
 ## 13. Dialogs that change stored data
 
@@ -1553,6 +1587,17 @@ P11.126 to P11.154 and P11.179 to P11.196. All are writes, refused while read-on
 | Refused | Something changed since the list was read: it says so and the list is read again. Email can't be sent from the app: Send stays off, with why | current |
 
 In a client's conversation, for a client the practice acts for: the switch *Takes group reminders* (P11.287). In *Settings → Email*: *Group reminders*, the seconds from one email to the next (P11.289).
+
+### 13.16 Onboarding: the dialogs (target, block 11G)
+
+| Dialog | What it asks | Status |
+|---|---|---|
+| *"Records" isn't needed* | Why. Kept on the step (`clientOnboarding.setStep`); for the engagement letter and the authorisation it is Onboarding gaps' own mark, so the two screens agree | target |
+| *Make them active now?* | Why, under the required steps that are left. Kept on the checklist and in the audit log (`clientOnboarding.finish`) | target |
+| *Put files on "Records"* | The client's files, the newest first, with a search and ticks (`files.list`, `clientOnboarding.addFiles`) | target |
+| *Add a step*, *Change a step* | §12.5 | target |
+
+A status changed to Active anywhere else (the client's Edit dialog, the client list's bulk change) is refused with the same words under *Status* while a required step is left. An import is held by nothing: a client takes the status the workbook has, and a checklist that is under way ends.
 
 ## 14. Notifications and the bell
 

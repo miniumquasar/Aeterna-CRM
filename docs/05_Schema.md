@@ -193,6 +193,8 @@ Migrations are the only source of the schema (`src/main/db/migrate.ts:1`). Core'
 
 **Phase 11, block 11E.** *Current since P11.263:* the *messages* range gains `1503_group_messages`: `group_messages`, `group_message_clients`, `group_opt_outs` and `communication_returns` (§6.7.17 to §6.7.20). No table before it changes.
 
+**Target (Phase 11, block 11G).** The *intake* range gains `1402_onboarding` (P11.301): `client_onboardings`, `client_onboarding_steps` and `client_onboarding_files` (§6.7.21 to §6.7.23). *comms* gains `0803_onboarding_template` (P11.303), one more built-in template. No table before them changes.
+
 `schema_migrations` is not created by a migration: `ensureMigrationTable()` (`migrate.ts:58`) creates it on first use.
 
 ### 4.2 How `migrate()` applies and records them
@@ -3188,6 +3190,104 @@ Columns:
 | `created_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant |
 
 Indexes: none beyond the UNIQUE one.
+
+#### 6.7.21 `client_onboardings` — Onboarding checklists (target, P11.301)
+
+| | |
+|---|---|
+| Purpose | The course of a client’s onboarding (OD-155; 08 §9). |
+| Grain | One row per checklist; one open for a client at a time. |
+| Created by | `1402_onboarding`, with its own pair of instant triggers (OD-9) |
+| Owning domain | intake |
+| STRICT | yes |
+| Primary key | `id` (INTEGER PRIMARY KEY, the rowid) |
+| Client link (dictionary) | `client_id` |
+| Data explorer | everyone who sees the client |
+
+Columns:
+
+| Column | Type | Not null | Default | Rules (CHECK, UNIQUE, references) | Notes |
+|---|---|---|---|---|---|
+| `id` | INTEGER | yes (rowid) |  | **PK** (rowid alias) |  |
+| `client_id` | INTEGER | yes |  | → `clients.id` ON DELETE CASCADE; once while `open` |  |
+| `state` | TEXT | yes | `'open'` | one of `open`, `complete`, `overridden`, `ended` |  |
+| `started_on` | TEXT | yes |  | a date | UK date |
+| `ended_at` | TEXT |  |  | there exactly once it is not `open` | instant |
+| `override_reason` | TEXT |  |  | there exactly while `overridden` | Why the client was made active early. |
+| `steps_left` | TEXT |  |  | JSON; there exactly while `overridden` | The names of the required steps that were left. |
+| `created_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant |
+| `updated_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant |
+| `created_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL |  |
+| `updated_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL |  |
+
+Indexes: `client_onboardings_open` (UNIQUE on `client_id`, partial, where `open`), `client_onboardings_client`, `client_onboardings_created_by` and `client_onboardings_updated_by` (partial, where not NULL).
+
+#### 6.7.22 `client_onboarding_steps` — Steps of an onboarding checklist (target, P11.301)
+
+| | |
+|---|---|
+| Purpose | A step of one checklist, as the practice’s list had it when the checklist started, and how it stands. |
+| Grain | One row per step of each. |
+| Created by | `1402_onboarding`, with its own pair of instant triggers (OD-9) |
+| Owning domain | intake |
+| STRICT | yes |
+| Primary key | `id` (INTEGER PRIMARY KEY, the rowid) |
+| Client link (dictionary) | through `onboarding_id` → `client_onboardings.client_id` |
+| Data explorer | everyone who sees the client |
+
+Columns:
+
+| Column | Type | Not null | Default | Rules (CHECK, UNIQUE, references) | Notes |
+|---|---|---|---|---|---|
+| `id` | INTEGER | yes (rowid) |  | **PK** (rowid alias) |  |
+| `onboarding_id` | INTEGER | yes |  | → `client_onboardings.id` ON DELETE CASCADE |  |
+| `position` | INTEGER | yes |  | 0 or more |  |
+| `key` | TEXT | yes |  | not empty; once in each checklist | What the practice’s list knows it by. |
+| `label` | TEXT | yes |  | not blank |  |
+| `about` | TEXT |  |  |  | What to ask for, or how to check it. |
+| `kind` | TEXT | yes |  | one of `hand`, `engagement_letter`, `aml`, `authorisation`, `record` | What settles it. |
+| `asked` | TEXT | yes |  | one of `client`, `other`, `practice` | Whom it waits for. |
+| `required` | INTEGER | yes | 1 | 0 or 1 |  |
+| `expected_days` | INTEGER | yes |  | 1 to 365 |  |
+| `waits_for` | TEXT |  |  |  | The key of the step before it. |
+| `state` | TEXT | yes | `'outstanding'` | one of `outstanding`, `received`, `verified`, `not_needed` |  |
+| `open_since` | TEXT |  |  | a date | UK date; NULL while it waits for another |
+| `reason` | TEXT |  |  | only while `not_needed` |  |
+| `settled_at` | TEXT |  |  | there exactly while `verified` or `not_needed` | instant |
+| `settled_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL | NULL when the app read it off the record. |
+| `last_asked_on` | TEXT |  |  | a date | UK date |
+| `times_asked` | INTEGER | yes | 0 | 0 or more |  |
+| `stalled_told_at` | TEXT |  |  |  | instant |
+| `created_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant |
+| `updated_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant |
+
+Indexes: `client_onboarding_steps_once` (UNIQUE on `onboarding_id`, `key`), `client_onboarding_steps_settled_by` (partial, where not NULL).
+
+#### 6.7.23 `client_onboarding_files` — Files on onboarding steps (target, P11.301)
+
+| | |
+|---|---|
+| Purpose | The client’s files that were put on a step. |
+| Grain | One row per file on each step. |
+| Created by | `1402_onboarding`, with its own pair of instant triggers (OD-9) |
+| Owning domain | intake |
+| STRICT | yes |
+| Primary key | `id` (INTEGER PRIMARY KEY, the rowid) |
+| Client link (dictionary) | through `step_id` → `client_onboarding_steps.onboarding_id` |
+| Data explorer | everyone who sees the client |
+
+Columns:
+
+| Column | Type | Not null | Default | Rules (CHECK, UNIQUE, references) | Notes |
+|---|---|---|---|---|---|
+| `id` | INTEGER | yes (rowid) |  | **PK** (rowid alias) |  |
+| `step_id` | INTEGER | yes |  | → `client_onboarding_steps.id` ON DELETE CASCADE |  |
+| `client_file_id` | INTEGER |  |  | → `client_files.id` ON DELETE SET NULL; once on each step |  |
+| `file_name` | TEXT | yes |  | not blank | What it was called, for when its record is gone. |
+| `created_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant |
+| `created_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL |  |
+
+Indexes: `client_onboarding_files_once` (UNIQUE on `step_id`, `client_file_id`, partial, where not NULL), `client_onboarding_files_step` (`step_id`), `client_onboarding_files_client_file` and `client_onboarding_files_created_by` (partial, where not NULL).
 
 ### 6.8 References and access
 
