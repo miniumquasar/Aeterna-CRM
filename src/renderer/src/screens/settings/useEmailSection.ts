@@ -8,8 +8,9 @@
  *
  * useEmailForm(saved) holds the form, which the container keys by that key:
  *  - the draft (how emails go out, the name and reply address, the SMTP
- *    server, the Microsoft 365 IDs, the Resend address) and the SMTP password
- *    and Resend API key typed, never shown again once saved;
+ *    server, the Microsoft 365 IDs, the Resend address, how much a client's
+ *    files may come to with one email) and the SMTP password and Resend API
+ *    key typed, never shown again once saved;
  *  - `email.saveSettings` for Save, with its toast;
  *  - `email.microsoftSignIn` after the IDs are saved (keeping the way in
  *    use), then the way switched to Microsoft 365; `email.microsoftSignOut`;
@@ -52,6 +53,8 @@ export interface EmailDraft {
   smtp: { host: string; port: string; security: SmtpSecurity; username: string; from: string }
   m365: { tenant: string; clientId: string }
   resend: { from: string }
+  /** Null while the app sends no files with an email. */
+  filesMb: string | null
 }
 
 /** One way emails can go out, as its card shows it ('SMTP server · in use'). */
@@ -111,6 +114,8 @@ export interface EmailFormState {
   /** A key is saved and none is typed. */
   resendKeyKept: boolean
   setResendFrom: (address: string) => void
+  /** What a client's files may come to with one email, in MB; keeps the digits only. */
+  setFilesMb: (mb: string) => void
   /** Refusals tied to a box, by field ('smtp.host', 'to', …). */
   errors: Record<string, string>
   /** A refusal tied to no box. */
@@ -134,7 +139,8 @@ const draftOf = (s: EmailSettings): EmailDraft => ({
   replyTo: s.replyTo ?? '',
   smtp: { host: s.smtp.host, port: String(s.smtp.port), security: s.smtp.security, username: s.smtp.username, from: s.smtp.from },
   m365: { tenant: s.microsoft365.tenant, clientId: s.microsoft365.clientId },
-  resend: { from: s.resend.from }
+  resend: { from: s.resend.from },
+  filesMb: s.filesMb === undefined ? null : String(s.filesMb)
 })
 
 export function useEmailForm(saved: EmailSettings): EmailFormState {
@@ -158,7 +164,8 @@ export function useEmailForm(saved: EmailSettings): EmailFormState {
     replyTo: form.replyTo || null,
     smtp: { host: form.smtp.host, port: Number(form.smtp.port) || 0, security: form.smtp.security, username: form.smtp.username, from: form.smtp.from, ...(smtpPassword ? { password: smtpPassword } : {}) },
     microsoft365: { tenant: form.m365.tenant, clientId: form.m365.clientId },
-    resend: { from: form.resend.from, ...(resendKey ? { apiKey: resendKey } : {}) }
+    resend: { from: form.resend.from, ...(resendKey ? { apiKey: resendKey } : {}) },
+    ...(form.filesMb === null ? {} : { filesMb: Number(form.filesMb) || 0 })
   })
   const fail = (err: unknown): void => {
     const f = refusedField(err)
@@ -246,6 +253,7 @@ export function useEmailForm(saved: EmailSettings): EmailFormState {
     setResendKey,
     resendKeyKept: saved.resend.hasKey && !resendKey,
     setResendFrom: (from) => set('resend', { from }),
+    setFilesMb: (mb) => set('filesMb', mb.replace(/\D/g, '')),
     errors,
     problem,
     save: doSave,
