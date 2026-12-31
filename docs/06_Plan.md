@@ -300,7 +300,7 @@ Only the code spans are the order; the words around them say what each group is.
   - **6A.** The rest of Phase 3, then Phase 4 (with P1.3b to P1.3g, the secret scan widened and `.gitignore` with it, straight after P4.1), ending in the release candidate: `P3.53–P3.59, P3.62, P3.62a, P3.63, P3.63a, P3.64, P3.64a, P3.66–P3.71a, P3.74–P3.81a, P3.86, P3.86a, P3.82–P3.85a, P3.87–P3.91a, P3.93, P3.93a, P3.95–P3.108a, P3.110, P3.110a, P3.111, P3.111c, P3.112, P3.112a, P3.114, P3.114a, P3.115, P3.115a, P3.115b, P3.117–P3.122b, P3.124, P3.124a, P3.124b, P3.125, P3.125a, P3.127, P3.127a, P3.128, P3.128a, P3.128b, P3.130–P3.140a, P3.142–P3.152a, P3.154, P3.154a, P3.156–P3.170va, P3.172, P3.172aa–P3.172dp, P3.173, P3.173a, P3.173b, P3.173c, P3.173d, P3.173e, P3.174, P4.1, P1.3b, P1.3c, P1.3d, P1.3e, P1.3f, P1.3g, P4.1a, P4.2, P4.2a, P4.17, P4.17a, P4.3–P4.16e, P4.18–P4.25d, P4.27, P4.27a, P4.27b, P4.27c, P4.27d, P4.27e, P4.27f, P4.27g, P4.27h, P4.27i, P4.27j, P4.27ja, P4.26, P4.28–P4.43, P4.32a, P4.31, P4.32`. Then S6.1.
   - **6B.** The evidence pack, which follows 6A's accessibility statement, then HMRC's approval and the pilot: `P8.93, P8.97, P8.100`. S6.2 to S6.4 come between HMRC's approval and the pilot, and S6.5 closes the stage.
 - **Stage 7.** `P8.99, P8.1b`, then S7.1 to S7.3.
-- **Stage 11. Phase 11 (OD-146), taken now.** The owner's approval of 25 Dec 2026. Block 11A first: the records; then the unzipper override, what else the audits report and the plan tools on one branch, merged with the first *Full check* since pass 346; then the Close of the fix branch that has waited on that check since 11 Dec 2026; then block 11B's design: `P11.1, P11.2, P11.2a, P11.2b, P11.2c, P11.3, P11.4, P11.5, P11.6`. Then block 11B, client folders and tags (filed by that design on 25 Dec 2026), branch by branch in the order of its table, each branch merged before the next is cut: `P11.7, P11.8, P11.8a, P11.8aa, P11.8ab, P11.8b, P11.8ba, P11.8bb, P11.8c, P11.8d, P11.9, P11.9a, P11.9b, P11.10, P11.11, P11.12, P11.13, P11.14, P11.14a, P11.15, P11.15a, P11.14b, P11.15b, P11.16, P11.16a, P11.16b, P11.17, P11.17a, P11.18, P11.18a, P11.18b, P11.19, P11.19a, P11.20, P11.21, P11.22, P11.23, P11.24, P11.24a, P11.24b, P11.24c, P11.25, P11.26, P11.27, P11.28, P11.28a, P11.28b, P11.28ba, P11.28c, P11.29, P11.29a, P11.29b, P11.29c, P11.30, P11.30a, P11.31, P11.31a, P11.31b, P11.32, P11.33, P11.34, P11.34a, P11.34b, P11.34c, P11.35, P11.36, P11.36a, P11.37, P11.38, P11.38a, P11.38b, P11.39, P11.39a, P11.40, P11.40a, P11.41, P11.41a, P11.42, P11.42a, P11.43, P11.43a, P11.43c, P11.43b, P11.44, P11.44a, P11.44b, P11.45, P11.45a, P11.46, P11.46a, P11.46b, P11.47, P11.47a, P11.47b, P11.48, P11.48a, P11.49, P11.49a, P11.49b, P11.50, P11.50a, P11.50b, P11.51, P11.51a, P11.51b, P11.51c, P11.51d, P11.52, P11.52a, P11.53, P11.53a, P11.53b, P11.53c, P11.53d, P11.54, P11.54a, P11.54b, P11.55, P11.55a, P11.56, P11.56a, P11.57, P11.57a, P11.58, P11.58a, P11.58b, P11.59, P11.59a, P11.59c, P11.59b, P11.59d, P11.60, P11.60a, P11.61, P11.61d, P11.61a, P11.61e, P11.61f, P11.61b, P11.61c, P11.62, P11.62a, P11.63c, P11.63d, P11.63, P11.63a, P11.63b, P11.63e, P11.64, P11.64a, P11.64b, P11.64c, P11.65, P11.65c, P11.65d, P11.65e, P11.65f, P11.65a, P11.65l, P11.65g, P11.65h, P11.65i, P11.65b, P11.65j, P11.65k, P11.66b, P11.66, P11.66a, P11.67, P11.68, P11.69, P11.70, P11.70a, P11.70b, P11.70c, P11.70d, P11.70e, P11.70f, P11.71, P11.71a, P11.71b, P11.72`. Then block 11C, enquiries and the review list (filed by P11.72 on 30 Dec 2026), the same way: `P11.73, P11.74, P11.75, P11.76, P11.77, P11.78, P11.79, P11.80, P11.81, P11.82, P11.83, P11.84, P11.85, P11.86, P11.87, P11.88, P11.89, P11.89a, P11.89b, P11.90, P11.91, P11.92, P11.93, P11.94, P11.95, P11.96, P11.97, P11.98, P11.99, P11.100, P11.101, P11.102, P11.102a, P11.103, P11.104, P11.105, P11.106, P11.107, P11.108, P11.109, P11.110, P11.111, P11.112, P11.113, P11.114, P11.115, P11.116, P11.117, P11.118, P11.119, P11.120, P11.121, P11.122, P11.123, P11.124, P11.125, P11.125a, P11.126, P11.127, P11.128, P11.129, P11.130, P11.131, P11.132, P11.133, P11.134, P11.135, P11.136, P11.137, P11.138, P11.139, P11.140, P11.141, P11.142, P11.143, P11.144, P11.145, P11.146, P11.147, P11.148, P11.149, P11.150, P11.151, P11.152, P11.153, P11.154, P11.155, P11.156, P11.157, P11.158, P11.159, P11.160, P11.161, P11.162, P11.163, P11.164, P11.165, P11.166, P11.167, P11.168, P11.169, P11.170, P11.171, P11.172, P11.173, P11.174, P11.175, P11.176, P11.177, P11.178, P11.178a, P11.178b, P11.178c, P11.179, P11.180, P11.181, P11.182, P11.183, P11.184, P11.185, P11.186, P11.187, P11.188, P11.189, P11.190, P11.191, P11.192, P11.193, P11.194, P11.195, P11.196, P11.197, P11.197a, P11.198, P11.199, P11.200, P11.201, P11.202, P11.203`. The switch goes on with the last branch but one, after the owner's Installer pass on real PCs (A26); the design of block 11C can be done while that pass is awaited. Each later block's rows join this bullet when its design task files them.
+- **Stage 11. Phase 11 (OD-146), taken now.** The owner's approval of 25 Dec 2026. Block 11A first: the records; then the unzipper override, what else the audits report and the plan tools on one branch, merged with the first *Full check* since pass 346; then the Close of the fix branch that has waited on that check since 11 Dec 2026; then block 11B's design: `P11.1, P11.2, P11.2a, P11.2b, P11.2c, P11.3, P11.4, P11.5, P11.6`. Then block 11B, client folders and tags (filed by that design on 25 Dec 2026), branch by branch in the order of its table, each branch merged before the next is cut: `P11.7, P11.8, P11.8a, P11.8aa, P11.8ab, P11.8b, P11.8ba, P11.8bb, P11.8c, P11.8d, P11.9, P11.9a, P11.9b, P11.10, P11.11, P11.12, P11.13, P11.14, P11.14a, P11.15, P11.15a, P11.14b, P11.15b, P11.16, P11.16a, P11.16b, P11.17, P11.17a, P11.18, P11.18a, P11.18b, P11.19, P11.19a, P11.20, P11.21, P11.22, P11.23, P11.24, P11.24a, P11.24b, P11.24c, P11.25, P11.26, P11.27, P11.28, P11.28a, P11.28b, P11.28ba, P11.28c, P11.29, P11.29a, P11.29b, P11.29c, P11.30, P11.30a, P11.31, P11.31a, P11.31b, P11.32, P11.33, P11.34, P11.34a, P11.34b, P11.34c, P11.35, P11.36, P11.36a, P11.37, P11.38, P11.38a, P11.38b, P11.39, P11.39a, P11.40, P11.40a, P11.41, P11.41a, P11.42, P11.42a, P11.43, P11.43a, P11.43c, P11.43b, P11.44, P11.44a, P11.44b, P11.45, P11.45a, P11.46, P11.46a, P11.46b, P11.47, P11.47a, P11.47b, P11.48, P11.48a, P11.49, P11.49a, P11.49b, P11.50, P11.50a, P11.50b, P11.51, P11.51a, P11.51b, P11.51c, P11.51d, P11.52, P11.52a, P11.53, P11.53a, P11.53b, P11.53c, P11.53d, P11.54, P11.54a, P11.54b, P11.55, P11.55a, P11.56, P11.56a, P11.57, P11.57a, P11.58, P11.58a, P11.58b, P11.59, P11.59a, P11.59c, P11.59b, P11.59d, P11.60, P11.60a, P11.61, P11.61d, P11.61a, P11.61e, P11.61f, P11.61b, P11.61c, P11.62, P11.62a, P11.63c, P11.63d, P11.63, P11.63a, P11.63b, P11.63e, P11.64, P11.64a, P11.64b, P11.64c, P11.65, P11.65c, P11.65d, P11.65e, P11.65f, P11.65a, P11.65l, P11.65g, P11.65h, P11.65i, P11.65b, P11.65j, P11.65k, P11.66b, P11.66, P11.66a, P11.67, P11.68, P11.69, P11.70, P11.70a, P11.70b, P11.70c, P11.70d, P11.70e, P11.70f, P11.71, P11.71a, P11.71b, P11.72`. Then block 11C, enquiries and the review list (filed by P11.72 on 30 Dec 2026), the same way: `P11.73, P11.74, P11.75, P11.76, P11.77, P11.78, P11.79, P11.80, P11.81, P11.82, P11.83, P11.84, P11.85, P11.86, P11.87, P11.88, P11.89, P11.89a, P11.89b, P11.90, P11.91, P11.92, P11.93, P11.94, P11.95, P11.96, P11.97, P11.98, P11.99, P11.100, P11.101, P11.102, P11.102a, P11.103, P11.104, P11.105, P11.106, P11.107, P11.108, P11.109, P11.110, P11.111, P11.112, P11.113, P11.114, P11.115, P11.116, P11.117, P11.118, P11.119, P11.120, P11.121, P11.122, P11.123, P11.124, P11.125, P11.125a, P11.126, P11.127, P11.128, P11.129, P11.130, P11.131, P11.132, P11.133, P11.134, P11.135, P11.136, P11.137, P11.138, P11.139, P11.140, P11.141, P11.142, P11.143, P11.144, P11.145, P11.146, P11.147, P11.148, P11.149, P11.150, P11.151, P11.152, P11.153, P11.154, P11.155, P11.156, P11.157, P11.158, P11.159, P11.160, P11.161, P11.162, P11.163, P11.164, P11.165, P11.166, P11.167, P11.168, P11.169, P11.170, P11.171, P11.172, P11.173, P11.174, P11.175, P11.176, P11.177, P11.178, P11.178a, P11.178b, P11.178c, P11.179, P11.180, P11.181, P11.182, P11.183, P11.184, P11.185, P11.186, P11.187, P11.188, P11.189, P11.190, P11.191, P11.192, P11.193, P11.194, P11.195, P11.196, P11.197, P11.197a, P11.198, P11.199, P11.200, P11.201, P11.202, P11.203`. Then block 11D, email in and out (filed by P11.202 on 31 Dec 2026), the same way: `P11.204, P11.205, P11.206, P11.207, P11.208, P11.209, P11.210, P11.211, P11.212, P11.213, P11.214, P11.215, P11.216, P11.217, P11.218, P11.219, P11.220, P11.221, P11.222, P11.223, P11.224, P11.225, P11.226, P11.227, P11.228, P11.229, P11.230, P11.231, P11.232, P11.233, P11.234, P11.235, P11.236, P11.237, P11.238, P11.239, P11.240, P11.241, P11.242, P11.243, P11.244, P11.245, P11.246, P11.247, P11.248, P11.249, P11.250, P11.251, P11.252, P11.253, P11.254, P11.255, P11.256, P11.257`. The switch goes on with the last branch but one, after the owner's Installer pass on real PCs (A26); the design of block 11C can be done while that pass is awaited. Each later block's rows join this bullet when its design task files them.
 
 ### Owner actions and stage steps
 
@@ -339,6 +339,7 @@ Only the code spans are the order; the words around them say what each group is.
 - [x] **A25** (25 Dec 2026, OD-157) Give the build session push access to Aeterna-CRM-MAC when the first stage is ready to carry there, and say who finishes that repository's close before it (its P9.77of and its *Full check*; 08 §12.3). *(28 Dec 2026)* Done. The owner asked the session: "now complete the mac build run all tests locally and a mac installer"; the session was given push access to Aeterna-CRM-MAC that day and finished its close there: `fix/mac-close-prep` and the unzipper override (P11.2 to P11.4, by patch) merged with its pass 369, and its P9.77of with the tasks that were still open merged with its pass 370. Stage 1 is carried (S11.1) once it is finished here.
 - [ ] **A26** (25 Dec 2026, P11.6; OD-147) The Installer pass for stage 1, client folders and tags, on a real Windows PC and on his Mac, before P11.71 merges: `RELEASING.md` §3c's list, which P11.68 writes (File Explorer and Finder opening a folder and a file from the app; a file renamed or moved outside the app keeping its tags; the same on a network share; a change showing without *Scan now* on a local disk; drag in and paste; seal and unseal; a backup and *Put the client folders back* on a second PC). The build sessions run on Linux and cannot show these (08 §12.4). Made-up clients and files only, unless he chooses his own.
 - [ ] **A27** (30 Dec 2026, P11.72; OD-154) The Installer pass for stage 2, enquiries and the review list, on a real Windows PC and on his Mac, before P11.203 merges: `RELEASING.md` §3d's list, which P11.199 writes.
+- [ ] **A28** (31 Dec 2026, P11.202; OD-150) The Installer pass for stage 3, email in and out, on a real Windows PC and on his Mac with the mailbox of A22, before P11.257 merges: `RELEASING.md` §3e's list, which P11.253 writes.
 - [x] **S2.1** Release Stage 2 (rule 5). *Closed (22 Nov 2026) by OD-119 (a): no practice data yet; no release before S4.5.*
 - [x] **S2.2** Take the health check before the re-import: A9's counts again, on a fresh copy, deleted afterwards as A9's is. The in-app panel arrives with P7.18b in Stage 4. *Closed (22 Nov 2026) by OD-118 (a): no practice data yet; S4.7 takes its place.*
 - [x] **S2.3** A partner re-imports the workbook (Settings → Import → *Import again, or load the passwords*), after a backup (Settings → Backups → **Back up now**). Before pressing Import, read the preview's warning "*N rows imported before were deleted here since and will be added again*" (07 §24). If N is not 0, stop and tell the developer: either wait for Part A's omission tools (P5.6–P5.9), or import and delete those rows again at once, and the pass says which. Then press Compliance → Onboarding gaps → **Recheck all clients** (07 §29.2). That button settles the onboarding marks; the deadline rules have already rerun at the import's commit for the clients it touched, and the background check reruns them for every client a minute after the app starts. *Closed (22 Nov 2026) by OD-118 (a): no practice data yet; one import, after S4.5 (OD-117 (a)).*
@@ -21466,6 +21467,520 @@ What every task of the block keeps to:
   - Verify: the full `npm test`; `npx electron-vite build`; `npm run smoke -- --flows`; the **Installer pass** (A27)
   - Branch: `feat/intake-switch`
   - Commit: `feat(intake): switch enquiries and the review list on`
+  - Documents in the same commit: `01_PRD.md`, `02_AppFlow.md`, `HANDOVER.md`, `08_Client_Files_Messages_Onboarding.md` §11
+
+### 11D. Email in and out (stage 3; OD-150, OD-151)
+
+Stage 3 of 08 §11, filed by P11.202 on 31 Dec 2026. 08 §7.1 to §7.4 are the plan, and what this design settled stands after them. `01_PRD.md` §4.19, `02_AppFlow.md` §12.4 and §13.14, `03_UI_Spec.md` §7.8, `04_TRD.md` §9.22 and `05_Schema.md` §6.7.14 to §6.7.16 hold its stories, screens, rules and tables, all marked *target* until P11.254 reads each against the code. 54 tasks on 8 branches, taken in this order, each cut from the integration branch once the one before it has merged:
+
+| Branch | Tasks | What it brings |
+|---|---|---|
+| `feat/mailboxes` | P11.204 to P11.212 (9) | A mailbox and how it is read: its words, its tables, the two packages, the server’s row in the egress register, reading by IMAP, what an email says, and setting one up |
+| `feat/email-in` | P11.213 to P11.224 (12) | What becomes of an email: the app may file by itself; held whole; matched by address; filed, waiting or left; and the check over every mailbox |
+| `feat/mail-channels` | P11.225 to P11.230 (6) | The switch, off; the channels; and the check that runs by itself |
+| `feat/email-out` | P11.231 to P11.238 (8) | An email with a client’s files, one that answers theirs, and a copy of what was sent |
+| `feat/mail-screens` | P11.239 to P11.250 (12) | Settings → Mailboxes; what reading mail adds to the review list; a conversation’s files, Reply, and files with an email |
+| `feat/mail-on` | P11.251 to P11.255 (5) | The flow in the built app, the guides, the checks for real PCs, the specifications brought in line, the review |
+| `docs/phase-11e-design` | P11.256 (1) | Block 11E’s design and rows (documents only) |
+| `feat/mail-switch` | P11.257 (1) | The switch, on a branch of its own that waits for the owner’s trial and Installer pass |
+
+What every task of the block keeps to:
+
+- **Behind the switch.** `mailboxes` is off until P11.257, and does nothing unless `enquiries` is on too. With it off, every channel of the block answers `unavailable`, no job of the block runs, no screen shows anything new and sending is as it was. A copy run from source turns it on with `AETERNA_MAILBOXES=1`, beside the other two.
+- **Nothing on a mail server is changed**, and nothing goes online until a partner adds a mailbox.
+- **Never a guess:** an address decides, or a person does.
+- **Nothing personal in the app's log or the audit log** of an email: no address, name, subject or file's name (`04_TRD.md` §9.22).
+- **A file goes only to the client it belongs to**, named by its record.
+- **Made-up data only**, on the addresses kept for examples (`.example`, `example.com`); the tests' mail servers run on the computer that runs the tests.
+
+- [ ] P11.204 Say what a mailbox is, for both processes
+  - Why: OD-150; 08 §7.1; US-MAIL-01.
+  - Files: `src/shared/domain/mailboxes.ts` (new), `src/shared/domain/messages.ts`, `tests/shared/aml/words.test.ts`
+  - Depends on: P11.202, P11.201
+  - Acceptance: The two ways of connecting, never without TLS, each with its usual port; the two folders that are read; how far back a new mailbox is read (from today, or 7, 30 or 90 days); the limits, ten mailboxes among them; why a message waits (nobody, several, the folder, too large, unreadable); and what a file of a message is, one that came with it or the email itself.
+  - Verify: `npm run gate`; `npm test -- tests/shared/messages`
+  - Branch: `feat/mailboxes`
+  - Commit: `feat(messages): say what a mailbox is, for both processes`
+
+- [ ] P11.205 Write the migration for mailboxes and for files with messages
+  - Why: `CLAUDE.md` (*Schema changes only through migrations*); OD-76: one unit with the row that follows.
+  - Files: `src/main/db/migrations/1500_messages/1502_mailboxes.ts` (new)
+  - Depends on: P11.204
+  - Acceptance: Three tables: `mailboxes`, `mailbox_folders` and `communication_files`. Four columns: a held message’s mailbox, the email it answers, and why it waits; and on a message’s file, whether it is the email itself. An index for looking an email up by its Message-ID. A mailbox’s password can only be a sealed value. A message outlives its mailbox. Nothing applies it yet.
+  - Verify: `npm run gate`; `npm test -- tests/main/migrate.test.ts`
+  - Branch: `feat/mailboxes`
+  - Commit: `feat(messages): add the tables for mailboxes and for files with messages`
+
+- [ ] P11.206 Apply it, and describe the three mailbox tables
+  - Why: OD-76: the second half of the pair; the branch does not merge with only the first done.
+  - Files: `src/main/db/migrations/1500_messages/index.ts`, `src/shared/contracts/import-dictionary.ts`, `tests/main/schema-enums.test.ts`; `src/main/db/schema.generated.ts` is regenerated
+  - Depends on: P11.205
+  - Acceptance: The dictionary names every new column in words; the mailboxes are for managers and partners in the data explorer, their password shown as sealed. The enums test holds the new lists to the domain’s.
+  - Verify: `npm run gate`; `npm test -- tests/main/schema.test.ts tests/main/schema-enums.test.ts tests/main/import/explorer.test.ts tests/docs/schema-doc.test.ts tests/main/schema-generated.test.ts`
+  - Branch: `feat/mailboxes`
+  - Commit: `feat(messages): apply the mailbox tables, and describe them`
+  - Documents in the same commit: `05_Schema.md` (§4, §5.2, §6.7.14 to §6.7.16), `04_TRD.md` §7
+
+- [ ] P11.207 Say what a mailbox gives to whoever reads one, and add the two packages
+  - Why: 08 §3: `imapflow` (MIT) and `postal-mime` (MIT-0). An interface apart from the library lets the rules be tested without a server, and lets stage 8 read a Microsoft 365 mailbox by the same rules.
+  - Files: `package.json`, `package-lock.json`, `src/main/messages/mail/reader.ts` (new)
+  - Depends on: P11.206
+  - Acceptance: An account, an open folder with its numbering and its newest message, a session that lists what is newer and reads one message or its heading alone, and an error that says whether trying again later can help. Exact versions; the dependency audit shows nothing new, and neither package has an install script.
+  - Verify: `npm run gate`; `npm test -- tests/repo`; `node scripts/audit-gate.mjs`
+  - Branch: `feat/mailboxes`
+  - Commit: `feat(messages): say what a mailbox gives, and add the packages that read one`
+  - Documents in the same commit: `04_TRD.md` §2.2 (the two packages)
+
+- [ ] P11.208 Register the mailbox’s server before anything calls it
+  - Why: 08 §7.1; `04_TRD.md` §10.1: no destination is called before it is in the register.
+  - Files: `src/main/app/egress.ts`, `tests/main/egress.test.ts`
+  - Depends on: P11.207
+  - Acceptance: The register has the firm’s IMAP server, by host and port, as it has its SMTP server: what is sent (the user name, the password and what the protocol asks), when, and that it takes the PC’s proxy.
+  - Verify: `npm run gate`; `npm test -- tests/main/egress.test.ts`
+  - Branch: `feat/mailboxes`
+  - Commit: `feat(messages): register the mail server that is read`
+  - Documents in the same commit: `04_TRD.md` §10.1
+
+- [ ] P11.209 Read a mailbox by IMAP
+  - Why: 08 §7.2; US-MAIL-02.
+  - Files: `src/main/messages/mail/imap.ts` (new), `tests/main/messages/mail/imap.test.ts` (new), `tests/main/messages/mail/imap-server.ts` (new)
+  - Depends on: P11.208
+  - Acceptance: Signs in over TLS, or over STARTTLS and never without it, by the PC’s proxy where it names one. A folder is opened with EXAMINE, which the server itself holds read-only, and a message is fetched with PEEK: a stand-in server writes down every command, and none changes anything. The Sent folder is the one the server says is, or one of a usual name. What goes wrong is said in words, with no address, password or text of a message in them; a certificate that isn’t trusted ends it before the password is sent.
+  - Verify: `npm run gate`; `npm test -- tests/main/messages/mail/imap.test.ts`
+  - Branch: `feat/mailboxes`
+  - Commit: `feat(messages): read a mailbox by IMAP`
+
+- [ ] P11.210 Turn an email’s HTML into text
+  - Why: `04_TRD.md` §9.21: no HTML is drawn, no link followed, no picture fetched. Many emails come with nothing but HTML.
+  - Files: `src/main/messages/mail/html-text.ts` (new), `tests/main/messages/mail/html-text.test.ts` (new)
+  - Depends on: P11.209
+  - Acceptance: One pass from start to end, whatever is in it: paragraphs, lists, tables and links as text; scripts, styles and what is hidden left out. An email of 5 MB made to be slow isn’t.
+  - Verify: `npm run gate`; `npm test -- tests/main/messages/mail/html-text.test.ts`
+  - Branch: `feat/mailboxes`
+  - Commit: `feat(messages): turn an email's HTML into text`
+
+- [ ] P11.211 Read what an email says
+  - Why: 08 §7.3; everything in an email was written by whoever sent it.
+  - Files: `src/main/messages/mail/parse.ts` (new), `tests/main/messages/mail/parse.test.ts` (new)
+  - Depends on: P11.210
+  - Acceptance: Its id, or one made of its bytes; what it answers; who it is from, who an answer goes to, and who it went to; the subject, the text and the day; its files, a picture shown in the text only when nothing else says it is one; and whether it went to a list. A date, an address or a name that isn’t one is none.
+  - Verify: `npm run gate`; `npm test -- tests/main/messages/mail/parse.test.ts`
+  - Branch: `feat/mailboxes`
+  - Commit: `feat(messages): read what an email says`
+
+- [ ] P11.212 Set a mailbox up, try it and stop reading it
+  - Why: 08 §7.1; US-MAIL-01. The contract starts with its shapes; its channels come with their handlers.
+  - Files: `src/main/messages/mail/mailboxes.ts` (new), `src/shared/contracts/mailboxes.ts` (new), `tests/main/messages/mail/mailboxes.test.ts` (new)
+  - Depends on: P11.211
+  - Acceptance: Partners set mailboxes up; managers see them. The password is sealed with the field keys, is never given back, and has to be typed again when the server or the user name changes, so that nobody can have it sent somewhere else. The same mailbox can’t be added twice. The audit log is told that a password was changed and never what it is. Stopping forgets the password and how far it was read; what came from it stays.
+  - Verify: `npm run gate`; `npm test -- tests/main/messages/mail/mailboxes.test.ts`
+  - Branch: `feat/mailboxes`
+  - Commit: `feat(messages): set a mailbox up, try it and stop reading it`
+
+- [ ] P11.213 Let the app itself act where nobody is signed in to do it
+  - Why: 08 §7.3: an email that is plainly one client’s is filed with nobody asking. Until now each rule took a person.
+  - Files: `src/main/access/policy.ts`, `src/main/intake/access.ts`, `tests/main/policy.test.ts`
+  - Depends on: P11.212
+  - Acceptance: Three rules take the app itself beside a person: seeing a client, seeing all of them, and seeing an enquiry. What the app does is written as done by nobody. Every other rule still takes a person and nothing else, which the type says.
+  - Verify: `npm run gate`; `npm test -- tests/main/policy.test.ts tests/main/access`
+  - Branch: `feat/email-in`
+  - Commit: `refactor(access): let the app itself act where the rules say it may`
+
+- [ ] P11.214 Let the app itself put a file in a client’s folder
+  - Why: The task before.
+  - Files: `src/main/files/add.ts`, `src/main/files/listing.ts`, `tests/main/files/listing.test.ts`
+  - Depends on: P11.213
+  - Acceptance: Adding a file takes the app itself. A file with the same content in the client’s folder can be asked for, so that what the practice sent them isn’t kept twice.
+  - Verify: `npm run gate`; `npm test -- tests/main/files`
+  - Branch: `feat/email-in`
+  - Commit: `refactor(files): let the app itself put a file in a client's folder`
+
+- [ ] P11.215 Let the app itself write in a client’s conversation
+  - Why: The task before.
+  - Files: `src/main/records/comms/common.ts`, `src/main/records/comms/communications.ts`, `src/main/records/comms/documents.ts`
+  - Depends on: P11.214
+  - Acceptance: A message can be filed in a conversation as received or as sent, with its Message-ID. One that has a Message-ID is a record of an email: its words can’t be changed, though its follow-up can.
+  - Verify: `npm run gate`; `npm test -- tests/main/comms`
+  - Branch: `feat/email-in`
+  - Commit: `refactor(comms): let the app itself write in a client's conversation`
+
+- [ ] P11.216 Find who has an address
+  - Why: 08 §7.3.
+  - Files: `src/main/intake/duplicates.ts`, `tests/main/intake/duplicates.test.ts`
+  - Depends on: P11.215
+  - Acceptance: The clients with it, on their record or a contact’s, and the open enquiries with it, compared as addresses are; a client who has left is among them, a lost enquiry isn’t.
+  - Verify: `npm run gate`; `npm test -- tests/main/intake/duplicates.test.ts`
+  - Branch: `feat/email-in`
+  - Commit: `feat(intake): find who has an address`
+
+- [ ] P11.217 Encrypt what was never a file on this PC
+  - Why: An email comes from the server as bytes. Writing it plain to the disk to encrypt it from there would leave it lying open.
+  - Files: `src/main/backup/crypto.ts`, `src/main/records/comms/at-rest.ts`
+  - Depends on: P11.216
+  - Acceptance: The encrypted store takes bytes as it takes a file, in the same format and read back the same way.
+  - Verify: `npm run gate`; `npm test -- tests/main/comms tests/main/backup`
+  - Branch: `feat/email-in`
+  - Commit: `feat(comms): encrypt what was never a file on this PC`
+
+- [ ] P11.218 Hold files that come as bytes
+  - Why: The task before.
+  - Files: `src/main/messages/held-files.ts`, `tests/main/messages/held-files.test.ts`
+  - Depends on: P11.217
+  - Acceptance: A held file can be given as its name and its bytes, by the same rules: a program or a script is named and not kept.
+  - Verify: `npm run gate`; `npm test -- tests/main/messages/held-files.test.ts`
+  - Branch: `feat/email-in`
+  - Commit: `feat(messages): hold files that come as bytes`
+
+- [ ] P11.219 Hold an email whole
+  - Why: 08 §7.3.
+  - Files: `src/main/messages/messages.ts`, `src/shared/contracts/messages.ts`
+  - Depends on: P11.218
+  - Acceptance: Which mailbox it came from, whether it came or was sent, what it answers, why it waits, and the email itself beside its files. The contract’s new fields are there only when there is something to say, so what was drawn before is unchanged.
+  - Verify: `npm run gate`; `npm test -- tests/main/messages`
+  - Branch: `feat/email-in`
+  - Commit: `feat(messages): hold an email whole`
+
+- [ ] P11.220 File an email with its files and itself
+  - Why: 08 §7.3; US-MAIL-03.
+  - Files: `src/main/messages/filing.ts`, `src/main/messages/file-to-client.ts`, `src/main/messages/file-to-enquiry.ts`
+  - Depends on: P11.219
+  - Acceptance: By the same steps for a person and for the app: what came goes in *Incoming*, the email itself and what the practice sent in *Correspondence*. For a person an email that can’t be put there is said and holds nothing up; for the app it does, and the message waits. A file the practice sent that the client’s folder has already isn’t put there twice.
+  - Verify: `npm run gate`; `npm test -- tests/main/messages`
+  - Branch: `feat/email-in`
+  - Commit: `feat(messages): file an email with its files and itself`
+
+- [ ] P11.221 Know the practice’s own addresses
+  - Why: 08 §7.3: what the practice’s people send each other is nobody’s enquiry.
+  - Files: `src/main/messages/mail/own.ts` (new), `src/main/email/service.ts`, `tests/main/messages/mail/own.test.ts` (new)
+  - Depends on: P11.220
+  - Acceptance: The mailboxes’, the people’s, and what the app sends as.
+  - Verify: `npm run gate`; `npm test -- tests/main/messages/mail/own.test.ts`
+  - Branch: `feat/email-in`
+  - Commit: `feat(messages): know the practice's own addresses`
+
+- [ ] P11.222 Decide what becomes of an email
+  - Why: 08 §7.3; OD-151; US-MAIL-03, US-MAIL-04. The rules are `04_TRD.md` §9.22’s.
+  - Files: `src/main/messages/mail/take.ts` (new), `tests/main/messages/mail/take.test.ts` (new), `tests/main/messages/mail/kit.ts` (new)
+  - Depends on: P11.221
+  - Acceptance: Held first, encrypted, and only then filed, so that it is never nowhere. Exactly one client or open enquiry with the address: theirs. Several: theirs whose email it answers, or it waits. Nobody: it waits. Left on the server and not held: the practice’s own, a blocked sender’s, a newsletter from somebody nobody knows, and what was sent to nobody the practice knows. A website’s form that sends as the practice goes by who an answer goes to. Known already: nothing. Too large, or not readable: it waits, and says so.
+  - Verify: `npm run gate`; `npm test -- tests/main/messages/mail/take.test.ts`
+  - Branch: `feat/email-in`
+  - Commit: `feat(messages): decide what becomes of an email`
+
+- [ ] P11.223 Check every mailbox for what is new
+  - Why: 08 §7.2; US-MAIL-02.
+  - Files: `src/main/messages/mail/check.ts` (new), `tests/main/messages/mail/check.test.ts` (new), `tests/main/messages/mail/kit.ts`
+  - Depends on: P11.222
+  - Acceptance: What was sent before what came, so that an answer finds its email. How far a folder has been read is remembered after each message; one that is numbered anew is read again from its first day and nothing comes twice. One mailbox that can’t be read holds up no other, and says why. A mailbox changed or stopped meanwhile is left where it is. An email over 60 MB is read by its heading alone.
+  - Verify: `npm run gate`; `npm test -- tests/main/messages/mail/check.test.ts`
+  - Branch: `feat/email-in`
+  - Commit: `feat(messages): check every mailbox for what is new`
+
+- [ ] P11.224 Make a new client’s folder for the first thing filed there
+  - Why: Found by running the built app: a client added since the last scan has no folder yet, so their first email waited on the review list for no reason a person could see.
+  - Files: `src/main/files/folders.ts`, `src/main/messages/file-to-client.ts`, `tests/main/messages/mail/take.test.ts`
+  - Depends on: P11.223
+  - Acceptance: A folder that was never made is made, by the pass the next scan would make. One that was made and has gone isn’t made again: a person says where it went.
+  - Verify: `npm run gate`; `npm test -- tests/main/files tests/main/messages`
+  - Branch: `feat/email-in`
+  - Commit: `fix(messages): make a new client's folder for the first thing filed there`
+
+- [ ] P11.225 Add the `mailboxes` switch, off
+  - Why: OD-146 (2): each stage merges behind a switch that is off.
+  - Files: `src/shared/files-and-messages.ts`, `src/main/files/switch.ts`, `tests/shared/files/switches.test.ts`
+  - Depends on: P11.224
+  - Acceptance: `mailboxes`, off, with `AETERNA_MAILBOXES=1` for a copy run from source. A mailbox is read only while the review list is on too, since that is where an email nobody can place waits; the switch turns on neither of the others.
+  - Verify: `npm run gate`; `npm test -- tests/shared/files tests/main/files/switch.test.ts`
+  - Branch: `feat/mail-channels`
+  - Commit: `feat(messages): add the mailboxes switch, off`
+
+- [ ] P11.226 Read the mailboxes switch in the page and under Node
+  - Why: As the enquiries switch.
+  - Files: `src/renderer/src/lib/switches.ts`, `tests/main/files/switch.test.ts`
+  - Depends on: P11.225
+  - Acceptance: The page is told it; Node reads its variable; an installed copy ignores it and says so once.
+  - Verify: `npm run gate`; `npm test -- tests/main/files/switch.test.ts tests/renderer/files/switches.test.ts`
+  - Branch: `feat/mail-channels`
+  - Commit: `feat(messages): read the mailboxes switch in the page`
+
+- [ ] P11.227 Start the mailboxes’ handlers
+  - Why: Each channel arrives with its handler and its class.
+  - Files: `src/main/ipc/mailboxes.ts` (new), `src/main/ipc/register-all.ts`, `src/shared/ipc/contract.ts`
+  - Depends on: P11.226
+  - Acceptance: The handlers file and the contract, wired in with no channel.
+  - Verify: `npm run gate`; `npm test -- tests/contract.test.ts`
+  - Branch: `feat/mail-channels`
+  - Commit: `feat(messages): start the mailboxes' handlers`
+
+- [ ] P11.228 Say when the mail’s state has changed, and share what filing needs
+  - Why: US-MAIL-02.
+  - Files: `src/shared/ipc/events.ts`, `src/main/ipc/messages.ts`
+  - Depends on: P11.227
+  - Acceptance: The event the screens listen for, and what filing needs of this PC, for the check to use as a person’s attaching does.
+  - Verify: `npm run gate`; `npm test -- tests/main/messages`
+  - Branch: `feat/mail-channels`
+  - Commit: `feat(messages): say when the mail's state has changed`
+
+- [ ] P11.229 Add the mailboxes’ channels and the hourly check
+  - Why: 08 §7.1, §7.2.
+  - Files: `src/shared/contracts/mailboxes.ts`, `src/main/ipc/mailboxes.ts`, `tests/main/access-matrix.test.ts`
+  - Depends on: P11.228
+  - Acceptance: Six channels: partners try, save and stop; managers see, ask where the mail stands and check now. The check runs two minutes after start-up and then hourly, one at a time, ten minutes at most, and stops between two emails when the app closes, another PC takes the data over or the licence lapses. Nothing is read while the client folders’ place can’t be reached: the mail waits on the server, and it is said.
+  - Verify: `npm run gate`; `npm test -- tests/main/access-matrix.test.ts tests/contract.test.ts tests/main/access`
+  - Branch: `feat/mail-channels`
+  - Commit: `feat(messages): add the mailboxes' channels and the hourly check`
+
+- [ ] P11.230 Hold the channels and the check
+  - Why: Split from the task before under plan rule 2.
+  - Files: `tests/main/messages/mail/channels.test.ts` (new)
+  - Depends on: P11.229
+  - Acceptance: Who may do what; that every channel answers `unavailable` while either switch is off, and no job runs; one check at a time; nothing read while read-only or while the place is out of reach; and that no address, name, subject or password reaches the log or the audit log.
+  - Verify: `npm run gate`; `npm test -- tests/main/messages/mail/channels.test.ts`
+  - Branch: `feat/mail-channels`
+  - Commit: `test(messages): hold the mailboxes' channels and the check`
+
+- [ ] P11.231 Let an email have files, and an email it answers
+  - Why: 08 §7.4.
+  - Files: `src/main/email/files.ts` (new), `src/main/email/message.ts`
+  - Depends on: P11.230
+  - Acceptance: `files.ts` is where the files domain hands its side over, so that comms still knows nothing of it. Nothing hands it over yet.
+  - Verify: `npm run gate`; `npm test -- tests/main/comms`
+  - Branch: `feat/email-out`
+  - Commit: `feat(comms): let an email have files, and an email it answers`
+
+- [ ] P11.232 Write an email whole before it is sent
+  - Why: 08 §7.4: the copy kept is the email itself, not an account of it.
+  - Files: `src/main/email/compose.ts` (new), `src/main/app/egress.ts`
+  - Depends on: P11.231
+  - Acceptance: Its headers, its text and its files in the bytes the server is given, with a Message-ID of the app’s own on the practice’s domain. The library that writes it can read no path and no address, and opens no connection; the egress register names the module beside the one that sends.
+  - Verify: `npm run gate`; `npm test -- tests/main/comms`
+  - Branch: `feat/email-out`
+  - Commit: `feat(comms): write an email whole before it is sent`
+
+- [ ] P11.233 Send those bytes by SMTP
+  - Why: The task before.
+  - Files: `src/main/email/transports.ts`, `src/shared/domain/comms.ts`
+  - Depends on: P11.232
+  - Acceptance: By SMTP what goes out is what was written. The limits: 20 files, and 20 MB together to start with, 1 to 50.
+  - Verify: `npm run gate`; `npm test -- tests/main/comms`
+  - Branch: `feat/email-out`
+  - Commit: `feat(comms): send an email as it was written`
+
+- [ ] P11.234 Record the files that go with a message
+  - Why: 08 §7.4; US-MAIL-05.
+  - Files: `src/shared/contracts/comms.ts`, `src/main/records/comms/communications.ts`, `src/main/messages/file-to-client.ts`
+  - Depends on: P11.233
+  - Acceptance: A conversation’s item names what came or went with it. A file deleted since is still named. Nothing is there for an item with none.
+  - Verify: `npm run gate`; `npm test -- tests/main/comms tests/main/messages`
+  - Branch: `feat/email-out`
+  - Commit: `feat(comms): record the files that go with a message`
+
+- [ ] P11.235 Send a client’s files with an email, and answer one of theirs
+  - Why: 08 §7.4; US-MAIL-05, US-MAIL-06.
+  - Files: `src/main/email/service.ts`
+  - Depends on: P11.234
+  - Acceptance: By SMTP they go with it; for the mail app they are shown for a person to drag in; Microsoft 365 and Resend take none, and it is said before anything goes. An answer has the headers that say so, and only to an email of the same client’s. A copy of what was sent is kept; one that can’t be is said, and the email stays sent. The limit is a setting. While the files domain has handed nothing over, everything is as it was.
+  - Verify: `npm run gate`; `npm test -- tests/main/comms`
+  - Branch: `feat/email-out`
+  - Commit: `feat(comms): send a client's files with an email, and answer one of theirs`
+
+- [ ] P11.236 Give the email service the client’s files
+  - Why: The task before; `04_TRD.md` §9.19.
+  - Files: `src/main/files/for-email.ts` (new), `src/main/ipc/files.ts`, `src/main/records/comms/documents.ts`
+  - Depends on: P11.235
+  - Acceptance: Named by their records, and only the client’s the email is for: a file of another client’s never goes. A sealed one goes from the encrypted store and never lies plain on this PC’s disk on the way. Handed over at start-up only while client folders are on and mailboxes are read.
+  - Verify: `npm run gate`; `npm test -- tests/main/comms tests/main/files`
+  - Branch: `feat/email-out`
+  - Commit: `feat(files): give the email service the client's files`
+
+- [ ] P11.237 Hold what goes out, and what is kept
+  - Why: Split from the tasks before under plan rule 2.
+  - Files: `tests/main/messages/mail/send.test.ts` (new)
+  - Depends on: P11.236
+  - Acceptance: Against a mail server on this computer: the files arrive as they were; a copy is in *Correspondence*, the same bytes; the email is known when the Sent folder is read; an answer names what it answers; another client’s file, one that has gone and too much are each refused before anything goes; staff send to their own clients alone.
+  - Verify: `npm run gate`; `npm test -- tests/main/messages/mail/send.test.ts`
+  - Branch: `feat/email-out`
+  - Commit: `test(comms): hold what goes out with an email, and what is kept`
+
+- [ ] P11.238 Keep the first email sent to a new client
+  - Why: As the fix for what comes in.
+  - Files: `src/main/files/for-email.ts`, `tests/main/messages/mail/send.test.ts`
+  - Depends on: P11.237
+  - Acceptance: A client added since the last scan has their folder made for the copy.
+  - Verify: `npm run gate`; `npm test -- tests/main/messages/mail/send.test.ts`
+  - Branch: `feat/email-out`
+  - Commit: `fix(comms): keep the first email sent to a new client`
+
+- [ ] P11.239 Draw adding and changing a mailbox
+  - Why: US-MAIL-01; `02_AppFlow.md` §12.4.
+  - Files: `src/renderer/src/screens/settings/MailboxDialogView.tsx` (new), `src/renderer/src/screens/settings/useMailboxDialog.ts` (new), `src/renderer/src/screens/messages/useCheckMail.ts` (new)
+  - Depends on: P11.238
+  - Acceptance: The address, the server and its port, which follows the connection chosen; the user name, which follows the address until it is typed; the password, never shown again; how far back; whether what is sent is read. **Try it** says what was found. Checking the mail from any screen says what it brought in the same words.
+  - Verify: `npm run gate`; `npm test -- tests/renderer/presenter-ratchet.test.ts`; `npm run smoke`
+  - Branch: `feat/mail-screens`
+  - Commit: `feat(messages): draw adding and changing a mailbox`
+
+- [ ] P11.240 Draw the mailboxes that are read
+  - Why: The task before.
+  - Files: `src/renderer/src/screens/settings/MailboxesSectionView.tsx` (new), `src/renderer/src/screens/settings/useMailboxesSection.ts` (new), `src/renderer/src/screens/settings/MailboxDialog.tsx` (new)
+  - Depends on: P11.239
+  - Acceptance: Each with what is read, whether it was read to the end, when, and what stood in the way; **Check now**; what stands in the way of all of them, above the list.
+  - Verify: `npm run gate`; `npm test -- tests/renderer/presenter-ratchet.test.ts`; `npm run smoke`
+  - Branch: `feat/mail-screens`
+  - Commit: `feat(messages): draw the mailboxes that are read`
+
+- [ ] P11.241 List Mailboxes in Settings
+  - Why: US-MAIL-01.
+  - Files: `src/renderer/src/screens/settings/MailboxesSection.tsx` (new), `src/renderer/src/screens/settings/sections.ts`, `tests/renderer/messages/mailboxes-section.test.tsx` (new)
+  - Depends on: P11.240
+  - Acceptance: After *Email*, for managers and partners, and only while mailboxes are read. The test covers a partner’s and a manager’s way through it.
+  - Verify: `npm run gate`; `npm test -- tests/renderer/messages`; `npm run smoke`
+  - Branch: `feat/mail-screens`
+  - Commit: `feat(messages): list Mailboxes in Settings`
+
+- [ ] P11.242 Offer the client whose email is answered first
+  - Why: US-MAIL-04.
+  - Files: `src/shared/contracts/messages.ts`, `src/main/messages/match.ts`, `tests/main/messages/mail/take.test.ts`
+  - Depends on: P11.241
+  - Acceptance: A message that waits and answers an email of a client’s is offered to that client first, with that as the reason.
+  - Verify: `npm run gate`; `npm test -- tests/main/messages`
+  - Branch: `feat/mail-screens`
+  - Commit: `feat(messages): offer the client whose email is answered first`
+
+- [ ] P11.243 Say why a message waits, and what it answers
+  - Why: US-MAIL-04.
+  - Files: `src/renderer/src/screens/messages/messagesKit.tsx`, `src/renderer/src/screens/messages/HeldMessageView.tsx`, `src/renderer/src/screens/messages/useAttachDialog.ts`
+  - Depends on: P11.242
+  - Acceptance: One sentence for each reason; what it answers, by its subject, its day and the client; an email the practice sent says whom it went to; and after attaching, that the email itself couldn’t be put in the folder.
+  - Verify: `npm run gate`; `npm test -- tests/renderer/messages`; `npm run smoke`
+  - Branch: `feat/mail-screens`
+  - Commit: `feat(messages): say why a message waits, and what it answers`
+
+- [ ] P11.244 Say when the mail was checked, on the review list
+  - Why: US-MAIL-02.
+  - Files: `src/renderer/src/screens/messages/useReviewTab.ts`, `src/renderer/src/screens/messages/ReviewTabView.tsx`, `tests/renderer/messages/mail-on-review.test.tsx` (new)
+  - Depends on: P11.243
+  - Acceptance: A line under the list, with **Check now**, and what stands in the way when something does; not there while no mailbox is set up.
+  - Verify: `npm run gate`; `npm test -- tests/renderer/messages`; `npm run smoke`
+  - Branch: `feat/mail-screens`
+  - Commit: `feat(messages): say when the mail was checked, on the review list`
+
+- [ ] P11.245 Set how much a client’s files may come to with one email
+  - Why: 08 §7.4.
+  - Files: `src/renderer/src/screens/settings/useEmailSection.ts`, `src/renderer/src/screens/settings/EmailSectionView.tsx`
+  - Depends on: P11.244
+  - Acceptance: In *Settings → Email*, for the SMTP server, which is the way files go. Not there, and nothing about it sent, while the app sends none.
+  - Verify: `npm run gate`; `npm test -- tests/renderer/comms`; `npm run smoke`
+  - Branch: `feat/mail-screens`
+  - Commit: `feat(comms): set how much files may come to with one email`
+
+- [ ] P11.246 Show a message’s files in a conversation
+  - Why: US-MAIL-03.
+  - Files: `src/renderer/src/screens/comms/useTimeline.ts`, `src/renderer/src/screens/comms/TimelineView.tsx`
+  - Depends on: P11.245
+  - Acceptance: Each file that came or went, and the email itself, opened from there; one the client no longer has is only named.
+  - Verify: `npm run gate`; `npm test -- tests/renderer/comms`; `npm run smoke`
+  - Branch: `feat/mail-screens`
+  - Commit: `feat(comms): show a message's files in a conversation`
+
+- [ ] P11.247 Choose a client’s files for an email
+  - Why: US-MAIL-05.
+  - Files: `src/renderer/src/screens/comms/useAttachedFiles.ts` (new), `src/renderer/src/screens/comms/AttachedFilesView.tsx` (new), `src/renderer/src/screens/comms/reply.ts` (new)
+  - Depends on: P11.246
+  - Acceptance: Found by name or folder, the newest first; what they come to, and that it is too much; how they go, said beside them, a sealed one’s ordinary copy included. `reply.ts` is what an answer starts from: whom it goes to, its subject, and the email it answers, quoted.
+  - Verify: `npm run gate`; `npm test -- tests/renderer/presenter-ratchet.test.ts`
+  - Branch: `feat/mail-screens`
+  - Commit: `feat(comms): choose a client's files for an email`
+
+- [ ] P11.248 Send those files, and answer an email
+  - Why: The task before; US-MAIL-05, US-MAIL-06.
+  - Files: `src/renderer/src/screens/comms/useComposeDialog.ts`, `tests/repo/size-ratchet.test.ts`
+  - Depends on: P11.247
+  - Acceptance: An answer starts from the email; what is quoted isn’t something left to fill in, and isn’t a message by itself. What came of sending says whether files are to be dragged in, and whether the copy was kept.
+  - Verify: `npm run gate`; `npm test -- tests/renderer/comms tests/repo`
+  - Branch: `feat/mail-screens`
+  - Commit: `feat(comms): send files with an email, and answer one`
+
+- [ ] P11.249 Draw the files in the email dialog
+  - Why: The task before.
+  - Files: `src/renderer/src/screens/comms/ComposeDialog.tsx`, `src/renderer/src/screens/comms/ComposeDialogView.tsx`
+  - Depends on: P11.248
+  - Acceptance: Under the message, for an email alone.
+  - Verify: `npm run gate`; `npm test -- tests/renderer/comms`; `npm run smoke`
+  - Branch: `feat/mail-screens`
+  - Commit: `feat(comms): draw the files in the email dialog`
+
+- [ ] P11.250 Answer an email from the conversation
+  - Why: US-MAIL-06.
+  - Files: `src/renderer/src/screens/comms/useClientConversation.ts`, `src/renderer/src/screens/comms/ClientConversationView.tsx`, `tests/renderer/comms/email-files.test.tsx` (new)
+  - Depends on: P11.249
+  - Acceptance: **Reply** on each email a client sent, while mailboxes are read. The conversation shows by itself an email that comes while it is open. The test covers the files, the answer and the limit.
+  - Verify: `npm run gate`; `npm test -- tests/renderer/comms`; `npm run smoke`
+  - Branch: `feat/mail-screens`
+  - Commit: `feat(comms): answer an email from the conversation`
+
+- [ ] P11.251 Drive a mailbox from Settings to an answer in the built app
+  - Why: `CLAUDE.md` (*Verification gates, exactly*).
+  - Files: `e2e/flows/mailbox.mjs` (new), `tsconfig.scripts.json`
+  - Depends on: P11.250
+  - Acceptance: Against two mail servers on this computer, over TLS with a certificate made for the run that only this copy of the app trusts: a wrong password is refused in words, the mailbox is added and checked; a client’s email is on their record with its file in *Incoming* and itself in *Correspondence*, as is what was sent from another program; a stranger’s waits, with why, and is made an enquiry; a newsletter is left; the client’s is answered with a file; and a second check brings nothing twice. No command changed anything on the server.
+  - Verify: `npx electron-vite build`; `npm run smoke -- --flows`
+  - Branch: `feat/mail-on`
+  - Commit: `test(messages): drive a mailbox in the built app`
+
+- [ ] P11.252 Write mailboxes, and files with emails, into the guides
+  - Why: `01_PRD.md` §4.19.
+  - Files: `docs/USER-GUIDE.md`, `docs/ADMIN-GUIDE.md`, `docs/legal/PRIVACY-NOTICE.md` — documentation only
+  - Depends on: P11.251
+  - Acceptance: Setting one up, with where the common providers keep an app password; what is read, what is left and what waits; that nothing on the server changes and that a mailbox on a PC that is off isn’t read; answering, and sending files; what a partner should tell the practice’s people about emails of their own sent from a shared mailbox.
+  - Verify: `node scripts/secret-scan.mjs --all`
+  - Branch: `feat/mail-on`
+  - Commit: `docs(messages): write mailboxes and files with emails into the guides`
+
+- [ ] P11.253 List the block’s checks for a real mailbox, a real Windows PC and a real Mac
+  - Why: 08 §12.4.
+  - Files: `docs/RELEASING.md` — documentation only
+  - Depends on: P11.252
+  - Acceptance: §3e: a mailbox of the practice’s own provider, tried, checked and paused; an email with files in and out; a network that ends mid-check; the PC asleep for hours; the marks a file from an email has in Word and in Preview; the mail app’s window with files to drag, in Outlook and in Apple Mail.
+  - Verify: `node scripts/secret-scan.mjs --all`
+  - Branch: `feat/mail-on`
+  - Commit: `docs(messages): list the block's checks for a real mailbox and real PCs`
+
+- [ ] P11.254 Bring the specifications in line with email as built
+  - Why: `CLAUDE.md`; 08 §12.1.
+  - Files: `docs/01_PRD.md`, `docs/02_AppFlow.md`, `docs/03_UI_Spec.md`, `docs/04_TRD.md`, `docs/05_Schema.md`, `docs/DOMAINS.md`, `docs/08_Client_Files_Messages_Onboarding.md` — documentation only
+  - Depends on: P11.253
+  - Acceptance: Every *target* entry of this design read against the code and made *current*, or corrected; 08 §7 gains what was learnt.
+  - Verify: `npm test -- tests/docs`
+  - Branch: `feat/mail-on`
+  - Commit: `docs(messages): bring the specifications in line with email as built`
+
+- [ ] P11.255 Review email in and out before it is switched on
+  - Why: As P11.70 for stage 1.
+  - Files: `docs/PASSES.md`, `docs/06_Plan.md` — documentation only
+  - Depends on: P11.254
+  - Acceptance: A clean-slate review, recorded as a *Review* pass: the code against 08 §7 and `01` to `05`; that nothing on a server can be changed; that no password, address, name or subject reaches a log; that a file goes to nobody but the client it belongs to; the two packages’ audit; the switch off changes nothing. Each deviation is filed as a lettered task and closed first.
+  - Verify: `git diff --stat <last-pass-commit> HEAD -- . ':!docs/PASSES.md'` before recording
+  - Branch: `feat/mail-on`
+  - Commit: `docs(passes): record the review of email in and out`
+
+- [ ] P11.256 Design block 11E, group reminders by email, and file its rows
+  - Why: OD-152, OD-153; 08 §7.5, §11: each block is filed by its own design task.
+  - Files: `docs/01_PRD.md`, `docs/02_AppFlow.md`, `docs/03_UI_Spec.md`, `docs/04_TRD.md`, `docs/05_Schema.md`, `docs/DOMAINS.md`, `docs/06_Plan.md`, `docs/HANDOVER.md` — documentation only
+  - Depends on: P11.254
+  - Acceptance: The filter, the preview with who is left out and why, the batch and its pace, pausing and cancelling, and the non-delivery reports the check brings back, each marked *target*; then the block’s rows here, in order, on its branches.
+  - Verify: `python3 tools/plan-runner/order.py`; `node scripts/secret-scan.mjs --all`
+  - Branch: `docs/phase-11e-design`
+  - Commit: `docs(plan): design block 11E, group reminders by email`
+
+- [ ] P11.257 Switch mailboxes on
+  - Why: OD-146 (2); 08 §12.1 step 4.
+  - Files: `src/shared/files-and-messages.ts` (`mailboxes: true`), `e2e/smoke.mjs`, `tests/shared/files/switches.test.ts`
+  - Depends on: P11.255, P11.203, A22, A28
+  - Acceptance: After stage 2’s switch has merged, the owner has tried a mailbox of his own (A22) and run `RELEASING.md` §3e on real PCs (A28): the switch is on, the smoke test visits Settings → Mailboxes, and every test passes with it on. Until a partner adds a mailbox nothing is read and nothing goes online.
+  - Verify: the full `npm test`; `npx electron-vite build`; `npm run smoke -- --flows`; the **Installer pass** (A28)
+  - Branch: `feat/mail-switch`
+  - Commit: `feat(messages): switch mailboxes on`
   - Documents in the same commit: `01_PRD.md`, `02_AppFlow.md`, `HANDOVER.md`, `08_Client_Files_Messages_Onboarding.md` §11
 
 ## Parked until Phases 1 and 2 are complete

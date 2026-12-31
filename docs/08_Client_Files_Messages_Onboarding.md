@@ -248,6 +248,22 @@ What building enquiries and the review list settled, where the sections above ha
 - Attachments need the SMTP method. With the default method, Open in mail app, the app opens the draft and shows the files in Finder or File Explorer to drag in, because a mail link can't carry attachments.
 - Every sent email is logged on the client, as today, and its copy is saved as an `.eml` file.
 
+#### What the design of stage 3 settled (P11.202, 31 Dec 2026)
+
+Where §7.1 to §7.4 left it open; `04_TRD.md` §9.22 has the detail.
+
+- **Partners** set mailboxes up; managers see them and check them. The password is typed again when the server or the user name changes.
+- **An open enquiry's emails are filed as a client's are**, on its timeline and in its folder. A lost one's aren't: they wait.
+- **What is left on the server and not kept:** what the practice's own people send each other, a blocked sender's, a newsletter from somebody nobody knows, and what was sent to somebody nobody knows. §7.3 had only the first match or the review list.
+- **A website's form** that sends as the practice goes by who its answer would go to.
+- **Several with one address:** the email is the client's whose email it answers, when it answers one; otherwise it waits.
+- **The email itself goes in *Correspondence* and its files in *Incoming***; what the practice sent goes in *Correspondence* with its files, and a file the client's folder has already isn't put there twice.
+- **Without client folders** the files go in the encrypted store and there is no `.eml`.
+- **Nothing is read while the client folders can't be reached** from the PC that has the data open: it waits on the server.
+- **An email over 60 MB** is held by its heading alone. The app's 200 MB for a file stays for files added by hand.
+- **Files go by the SMTP server only**, 20 at most; Microsoft 365 and Resend refuse them for now, and it is said in the dialog. Sealed files may be sent, and the dialog says they arrive as ordinary copies.
+- **One switch**, `mailboxes`, which needs the review list's.
+
 ### 7.5 Group reminders by email (stage 4)
 
 - A person filters the client list by service, client type, status or manager, picks a template and sees a preview: who gets the message, and who is skipped and why (no address, or marked No group messages).
@@ -345,7 +361,7 @@ Nine stages, client folders and tags first (OD-156). Each stage is useful by its
 | 11A | 0. Clear the way | The decisions recorded; the unzipper override with its *Full check*; what else the audits report; the plan tools count Phase 11; the waiting fix branch `fix/key-and-temp-store` merged; this plan's product documents and block 11B's rows | 6 filed (P11.1 to P11.6) | On approval |
 | 11B | 1. Client folders and tags | The client-folders location, a folder per client, the index and its scans, tags, the Files tab and Files screen, open and show in Finder or File Explorer, the sealed store, backups that include the folders | 90 to 110; *(25 Dec 2026, P11.6)* 91 filed, P11.7 to P11.72 | After stage 0 |
 | 11C | 2. Enquiries and the review list | The Enquiries list with its folders, conversion to a client, and the review list, filled by hand until stage 3 feeds it | 60 to 75; *(30 Dec 2026, P11.72)* 131 filed, P11.73 to P11.203 | After stage 1 |
-| 11D | 3. Email in and out | Mailboxes by IMAP, the hourly check, matching and filing, sending with attachments | 110 to 130 | After stage 2 |
+| 11D | 3. Email in and out | Mailboxes by IMAP, the hourly check, matching and filing, sending with attachments | 110 to 130; *(31 Dec 2026, P11.202)* 54 filed, P11.204 to P11.257 | After stage 2 |
 | 11E | 4. Group reminders by email | Filtered groups, the preview, paced sending, bounces | 35 to 45 | After stage 3 |
 | 11F | 5. WhatsApp link | The trial, then linking, reading, filing and sending, and group reminders by WhatsApp | 90 to 115 | After the trial passes |
 | 11G | 6. Onboarding | The checklist, Chasers due, stalled steps, the gate with its override | 60 to 80 | After stage 2 |
