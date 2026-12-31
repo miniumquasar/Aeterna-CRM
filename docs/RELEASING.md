@@ -273,6 +273,33 @@ The owner's *Installer* pass for email (A28 in `06_Plan.md`; 08 §12.4), on a re
 
 Record it as §3c says. Then change or delete the app password with the provider.
 
+## 3f. Stage 4 on real PCs, with a real mail service: group reminders
+
+The owner's *Installer* pass for group reminders (A29 in `06_Plan.md`; 08 §12.4), on a real Windows PC and on his Mac, before their switch goes on. Use a build from the branch that turns the switch on, the mailbox and the SMTP settings of §3e, and made-up clients only, whose addresses are mailboxes of your own. **Never try it on real clients:** each email really goes.
+
+### The checklist
+
+1. **Through the mail app it can't.** With Settings → Email on **Mail app**, open Communications → Group reminders.
+   *Pass if:* it says that none can be sent and why, and the button opens Settings → Email. Then choose the SMTP server.
+2. **Three clients.** Two with mailboxes of your own, one with an address that doesn't exist at a real provider, and a fourth client with no address. Write one with {client_name} in the subject.
+   *Pass if:* the list shows three who get it and one who can't, with why, and what each gets has their own name in it.
+3. **Sending.** Send it.
+   *Pass if:* the two arrive, 20 seconds or so apart, each to its own client alone and with nobody else's name or address anywhere in it.
+4. **The address that doesn't exist.** Wait for the mail server's answer (some take an hour), and press **Check now** in Settings → Mailboxes.
+   *Pass if:* it says *Came back*, or *Not sent* if the server refused it at once, in the group reminder and in that client's conversation. If neither ever shows, keep the email the server sent back and say which provider it is.
+5. **Trying again.** If it was *Not sent*: put the address right and try it again.
+   *Pass if:* it arrives at the new address, and nobody else gets a second one.
+6. **Closing the app half-way.** Set the pace to 60 seconds, start one to three clients, and close the app after the first has gone. Open it again.
+   *Pass if:* it is paused and says why, a notification says so too, nothing goes until you press **Go on**, and then only to those who hadn't had it. Do the same once more, signing out instead of closing the app: it is paused in the same way.
+7. **Asleep, and no network.** Start one, let the computer sleep for five minutes, wake it. Start another and turn Wi-Fi off.
+   *Pass if:* the first goes on after waking and sends nobody two. The second pauses after three that couldn't be sent, and says so.
+8. **The provider's own limit.** Ask your provider, or look up, how many emails an account may send in a day and in a minute. Send one to as many mailboxes of your own as you have, at the usual pace.
+   *Pass if:* none is refused for being too fast. Write the provider and its limit in the record.
+9. **Somebody who takes none.** Turn off **Takes group reminders** for one client and look at the list of a new one.
+   *Pass if:* they are under *Can't*.
+
+Record it as §3c says.
+
 ## 4. Publishing
 
 1. Download the run's artifact, and put the installer on the download page with its SHA-256 from `SHA256SUMS.txt` and the release notes (what's new, from step 1). Keep the SBOM with the release's records, and give it to a firm that asks what the app is made of. The installer itself puts the third-party notices, `THIRD-PARTY-NOTICES.txt`, in the folder the app is installed in, beside Electron's `LICENSE.electron.txt` and Chromium's `LICENSES.chromium.html`, so a firm can read every package's licence there, with the code the database module compiles in (About and help says where, and holds the typefaces' licences); the download holds no separate copy. `SHA256SUMS.txt` doesn't list it: that file holds one line per installer, the file a firm checks before it installs, and the SBOM isn't installed.
