@@ -7,8 +7,9 @@
  *
  * The container (03_UI_Spec §7.1, OD-2 strict): useReviewTab() holds the
  * query and the list's state; ReviewTabView draws what it returns, with the
- * message that is open beside the list.
+ * message that is open beside the list, and Add a message while it is open.
  */
+import { AddMessageDialog } from './AddMessageDialog'
 import { HeldMessage } from './HeldMessage'
 import { ReviewTabView } from './ReviewTabView'
 import { useReviewTab } from './useReviewTab'
@@ -16,5 +17,11 @@ import { useReviewTab } from './useReviewTab'
 export default function ReviewTab(): JSX.Element {
   const t = useReviewTab()
   const { openId } = t
-  return <ReviewTabView {...t} message={openId !== null && <HeldMessage key={openId} id={openId} dealtWith={(what) => t.dealtWith(openId, what)} />} />
+  return (
+    <ReviewTabView
+      {...t}
+      message={openId !== null && <HeldMessage key={openId} id={openId} dealtWith={(what) => t.dealtWith(openId, what)} />}
+      dialog={t.adding && <AddMessageDialog added={t.added} onClose={t.closeAdding} />}
+    />
+  )
 }

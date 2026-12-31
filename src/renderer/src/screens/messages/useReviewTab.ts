@@ -65,6 +65,8 @@ export interface ReviewTabState {
   adding: boolean
   add: () => void
   closeAdding: () => void
+  /** A message was added by hand: opens it, on the list of both channels. */
+  added: (id: number) => void
 }
 
 /** The message to open once one is gone: the first after it that isn't gone too, or the nearest before it. */
@@ -112,6 +114,7 @@ export function useReviewTab(): ReviewTabState {
     dealtWith: (id, what) => set({ openId: nextToOpen(rows, id, what) }),
     adding,
     add: () => setAdding(true),
-    closeAdding: () => setAdding(false)
+    closeAdding: () => setAdding(false),
+    added: (id) => set({ channel: null, page: 1, openId: id })
   }
 }
