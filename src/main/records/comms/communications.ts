@@ -14,6 +14,7 @@ import type {
   CommStatus,
   CommsSummary,
   Communication,
+  CommunicationFile,
   ConversationFilter,
   ConversationList,
   ConversationRow,
@@ -112,6 +113,22 @@ function toCommunication(r: CommRow, actor: Actor, today: CivilDate): Communicat
   }
 }
 
+/** What came or went with each of these, by its number. */
+function filesWith(db: Db, ids: readonly number[]): Map<number, CommunicationFile[]> {
+  const found = new Map<number, CommunicationFile[]>()
+  const rows = db
+    .prepare('SELECT communication_id, client_file_id, file_name, size_bytes, part FROM communication_files WHERE communication_id IN (SELECT value FROM json_each(?)) ORDER BY id')
+    .all(JSON.stringify(ids)) as Array<{ communication_id: number; client_file_id: number | null; file_name: string; size_bytes: number; part: CommunicationFile['part'] }>
+  for (const r of rows) found.set(r.communication_id, [...(found.get(r.communication_id) ?? []), { fileId: r.client_file_id, name: r.file_name, sizeBytes: r.size_bytes, part: r.part }])
+  return found
+}
+
+/** Records what came or went with a message. Run inside the change that writes the message, or says what became of it. */
+export function recordFilesWith(db: Db, id: number, files: ReadonlyArray<Omit<CommunicationFile, 'part'> & { part?: CommunicationFile['part'] }>, now: Date): void {
+  const add = db.prepare('INSERT INTO communication_files (communication_id, client_file_id, file_name, size_bytes, part, created_at) VALUES (?, ?, ?, ?, ?, ?)')
+  for (const file of files) add.run(id, file.fileId, file.name, file.sizeBytes, file.part ?? 'file', now.toISOString())
+}
+
 function rowOf(db: Db, id: number): CommRow {
   const row = db.prepare(`${SELECT} WHERE x.id = ?`).get(id) as CommRow | undefined
   if (!row) throw notFound('That item is no longer in the conversation.')
@@ -121,7 +138,8 @@ function rowOf(db: Db, id: number): CommRow {
 export function getCommunication(db: Db, actor: Actor, id: number, now: Date): Communication {
   const row = rowOf(db, id)
   assertClientAccess(db, actor, row.client_id)
-  return toCommunication(row, actor, todayInLondon(now))
+  const files = filesWith(db, [id]).get(id)
+  return { ...toCommunication(row, actor, todayInLondon(now)), ...(files ? { files } : {}) }
 }
 
 /** What an item is, for an audit summary: 'a call with', 'an email to', 'a note about'. */
@@ -221,7 +239,8 @@ export function clientTimeline(db: Db, actor: Actor, clientId: number, now: Date
   const client = clientFor(db, actor, clientId)
   const today = todayInLondon(now)
   const rows = db.prepare(`${SELECT} WHERE x.client_id = ? ORDER BY x.happened_at DESC, x.id DESC LIMIT ?`).all(clientId, TIMELINE_LIMIT) as CommRow[]
-  const items = rows.map((r) => toCommunication(r, actor, today))
+  const files = filesWith(db, rows.map((r) => r.id))
+  const items = rows.map((r) => ({ ...toCommunication(r, actor, today), ...(files.has(r.id) ? { files: files.get(r.id) } : {}) }))
   const followUps = items.filter((i) => i.followUpState === 'due' || i.followUpState === 'overdue').sort((a, b) => (a.followUpOn! < b.followUpOn! ? -1 : a.followUpOn! > b.followUpOn! ? 1 : a.id - b.id))
   const contacts = db
     .prepare('SELECT id, name, role, email, phone, mobile, is_primary FROM client_contacts WHERE client_id = ? ORDER BY is_primary DESC, name COLLATE NOCASE, id')

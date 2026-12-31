@@ -15,6 +15,7 @@
  * is not held up by the email itself, which they weren't asked about: when it
  * can't be put in the folder the answer says so.
  */
+import type { CommunicationFile } from '@shared/contracts/comms'
 import type { FiledToClient, FileToClientInput } from '@shared/contracts/messages'
 import { COMMS_LIMITS, type CommDirection, type DocumentCategory } from '@shared/domain/comms'
 import type { MessageChannel } from '@shared/domain/messages'
@@ -27,7 +28,7 @@ import { makeFirstFolder } from '../files/folders'
 import { sameFileOf } from '../files/listing'
 import { conflict, UserFacingError } from '../ipc/errors'
 import { record, requiredId } from '../ipc/input'
-import { fileMessage } from '../records/comms/communications'
+import { fileMessage, recordFilesWith } from '../records/comms/communications'
 import type { StoredCopy } from '../records/comms/documents'
 import { choicesFor, copyIntoStore, CORRESPONDENCE, emailChoice, placeFor, sourceOf, stillWaits, subFolderFor, writeOut, type Choice, type FilingDeps } from './filing'
 import { removeHeld } from './held-files'
@@ -108,6 +109,8 @@ export async function fileToClient(db: Db, actor: Doer, req: FileToClientInput |
         },
         now
       )
+      const came = db.prepare('SELECT client_file_id AS fileId, file_name AS name, size_bytes AS sizeBytes, part FROM message_files WHERE message_id = ? ORDER BY part DESC, id').all(id) as CommunicationFile[]
+      recordFilesWith(db, communicationId, came, now)
       db.prepare(
         "UPDATE messages SET state = 'filed', client_id = @clientId, communication_id = @communicationId, subject = NULL, body = NULL, delete_on = NULL, waits_for = NULL, decided_at = @at, decided_by = @by, updated_at = @at WHERE id = @id"
       ).run({ id, clientId, communicationId, at, by })
