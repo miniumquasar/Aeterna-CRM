@@ -189,9 +189,10 @@ export async function smtpRoute(host: string, port: number, resolveProxy: Resolv
 /**
  * Sends one email by SMTP, the way the PC's proxy settings say
  * (`smtpRoute`): directly, or through the proxy's tunnel, with STARTTLS or
- * TLS end to end with the mail server either way.
+ * TLS end to end with the mail server either way. `written` is the email in
+ * its own bytes (compose.ts), which then go as they are.
  */
-export async function sendBySmtp(config: SmtpConfig, from: Sender, replyTo: string | null, email: OutgoingEmail, resolveProxy: ResolveProxy = osProxy): Promise<{ messageId: string | null }> {
+export async function sendBySmtp(config: SmtpConfig, from: Sender, replyTo: string | null, email: OutgoingEmail, resolveProxy: ResolveProxy = osProxy, written: Buffer | null = null): Promise<{ messageId: string | null }> {
   const tunnelled = await smtpRoute(config.host, config.port, resolveProxy)
   // nodemailer runs SMTP over the tunnel it is handed, STARTTLS or TLS included.
   const overTunnel = tunnelled ? { getSocket: (_options: unknown, callback: (err: Error | null, socketOptions: { connection: Socket }) => void): void => callback(null, { connection: tunnelled }) } : {}
@@ -203,7 +204,8 @@ export async function sendBySmtp(config: SmtpConfig, from: Sender, replyTo: stri
     auth: config.username ? { user: config.username, pass: config.password } : undefined,
     connectionTimeout: 15_000,
     greetingTimeout: 15_000,
-    socketTimeout: 30_000,
+    // A server may take its time over an email with files in it.
+    socketTimeout: written ? 120_000 : 30_000,
     // Never attach a file from a path or a URL, whatever a message says.
     disableFileAccess: true,
     disableUrlAccess: true,
@@ -211,14 +213,18 @@ export async function sendBySmtp(config: SmtpConfig, from: Sender, replyTo: stri
     ...overTunnel
   })
   try {
-    const info = await transporter.sendMail({
-      from: { name: from.name, address: from.address },
-      to: email.to,
-      cc: email.cc.length ? email.cc : undefined,
-      replyTo: replyTo ?? undefined,
-      subject: email.subject,
-      text: email.body
-    })
+    const info = await transporter.sendMail(
+      written
+        ? { envelope: { from: from.address, to: [...email.to, ...email.cc] }, raw: written }
+        : {
+            from: { name: from.name, address: from.address },
+            to: email.to,
+            cc: email.cc.length ? email.cc : undefined,
+            replyTo: replyTo ?? undefined,
+            subject: email.subject,
+            text: email.body
+          }
+    )
     return { messageId: info.messageId ?? null }
   } catch (err) {
     throw new SendError(explainSmtpError(err), { cause: err })

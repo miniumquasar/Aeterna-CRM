@@ -322,6 +322,11 @@ export const EMAIL_METHOD_LABELS: Record<EmailMethod, string> = {
   resend: 'Resend'
 }
 
+/** What an email's files may come to together, in MB (08 §7.4): at first, and the least and the most it can be set to. Many mail services take no more than 25. */
+export const EMAIL_FILES_MB = { start: 20, least: 1, most: 50 } as const
+/** The most files one email takes. */
+export const MOST_EMAIL_FILES = 20
+
 export const EMAIL_METHOD_DESCRIPTIONS: Record<EmailMethod, string> = {
   mail_app: 'Messages open in Outlook, Apple Mail or whichever mail app this computer uses, ready to check and send from there. Nothing to set up.',
   smtp: 'Sent from AETERNA CRM through your mail provider’s server. Gmail, iCloud, Yahoo and most others need an app password, not the account password.',
