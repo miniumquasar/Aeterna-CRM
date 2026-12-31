@@ -21096,7 +21096,7 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/main/messages`
   - Branch: `feat/held-messages`
   - Commit: `feat(messages): list and open what is kept with an enquiry`
-  - Note: `c795fc7`. `src/main/messages/kept.ts`, `src/shared/contracts/messages.ts`, `tests/main/messages/kept.test.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
+  - Note: `c795fc7`. `src/main/messages/kept.ts`, `src/shared/contracts/messages.ts`, `tests/main/messages/kept.test.ts`. Checks: typecheck, lint, the related tests, `tests/repo`. *(31 Dec 2026)* The commit's change is this task's, but its subject and body are P11.194's: the session's list of drafts held two under one short name.
 
 - [x] P11.171 Serve the review list — 19df77f
   - Why: `02_AppFlow.md` §11.5.
