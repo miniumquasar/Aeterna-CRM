@@ -303,7 +303,7 @@ ${SIGN_OFF}`
 }
 
 /** Every built-in template's original wording: the ones 0801 seeds, then the ones later migrations add. */
-export const BUILT_IN_TEMPLATES: readonly TemplateSeed[] = [...DEFAULT_TEMPLATES, HMRC_AUTHORISATION_TEMPLATE]
+export const BUILT_IN_TEMPLATES: readonly TemplateSeed[] = [...DEFAULT_TEMPLATES, HMRC_AUTHORISATION_TEMPLATE, ONBOARDING_REMINDER_TEMPLATE]
 
 export function defaultTemplate(key: string): TemplateSeed | null {
   return BUILT_IN_TEMPLATES.find((t) => t.key === key) ?? null
