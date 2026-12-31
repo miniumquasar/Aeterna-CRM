@@ -11,6 +11,7 @@
  */
 import { Check, Mail, Paperclip, Pencil, Reply, RotateCcw, Trash2 } from 'lucide-react'
 import type { CommunicationFile } from '@shared/contracts/comms'
+import { NO_REASON_GIVEN } from '@shared/domain/comms'
 import { formatBytes } from '@renderer/components/system/format'
 import { GlassButton, GlassPanel, Reference } from '@renderer/components/ui'
 import { WriteButton } from '@renderer/components/licence/WriteButton'
@@ -53,6 +54,11 @@ export function TimelineView({ items, showClient = false, onOpenClient, onEdit, 
                 {item.recipients && (
                   <p className="mt-0.5 truncate text-xs text-fg-muted">
                     To <Reference className="text-fg-muted">{item.recipients}</Reference>
+                  </p>
+                )}
+                {item.cameBack && (
+                  <p className="mt-1 text-xs text-danger" role="status">
+                    It didn’t reach {item.cameBack.address ?? 'them'}. {item.cameBack.reason ? `The mail server said: ${item.cameBack.reason}` : NO_REASON_GIVEN}
                   </p>
                 )}
                 {item.error && (
