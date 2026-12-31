@@ -1202,6 +1202,20 @@ As built (P11.16), the section: each state is a badge beside the heading and a s
 
 P11.192; for managers and partners, behind `enquiries`. *How long things are kept*: a lost enquiry (30 to 365 days) and a held message (7 to 365), 90 each to start with; partners change them, and before a shorter period is saved the app says how many it erases and asks. *Senders*: those blocked, each with **Unblock** and how many of theirs were not kept, and those remembered for a client, each with **Forget**. Channels: `intake.settings`, `intake.saveSettings`, `messages.senders`, `messages.forgetSender`.
 
+### 12.4 Settings → Mailboxes (target, block 11D)
+
+P11.239 to P11.250; after *Email*, for managers and partners, behind `mailboxes`.
+
+| Aspect | Detail | Status |
+|---|---|---|
+| Channels | `mailboxes.list`, `.status`, `.check`; for partners `.try`, `.save`, `.remove`; event `mailboxes.changed` | target |
+| The list | Each mailbox's name and address, what is read, its state (*Read*, *Not read yet*, *Paused*, or *Problem* with why under it) and when it was last read to the end | target |
+| **Add a mailbox**, or a row (partners) | The address, what it is called, the server, the security and the port, the user name, the password (kept, never shown), how far back (a new one only), *Read what is sent from it too*, *Pause it*; **Try it**, which signs in and says what is there; **Stop reading it**, which asks first | target |
+| **Check now** | What it brought is said once: "2 emails went on a record and 1 email waits on the review list." | target |
+| States | None yet (a partner has **Add a mailbox**, a manager is told a partner adds it); something in the way of all of them, above the list: this PC isn't connected to the client folders, or they can't be reached | target |
+
+In *Settings → Email*, for the SMTP server: *The most a client's files may come to with one email (MB)*, 1 to 50.
+
 ## 13. Dialogs that change stored data
 
 Every dialog uses `GlassModal` / `Dialog` (focus trap, Escape, labelled; `components/ui`). Destructive steps confirm with `useConfirm()`. Save buttons are `WriteButton`s (§7.1).
@@ -1510,6 +1524,14 @@ P11.126 to P11.154 and P11.179 to P11.196. All are writes, refused while read-on
 | **Block the sender…** | "This message and 2 others of theirs that wait are deleted, with their files. Later ones are not kept: only how many came is counted. You can unblock them in Settings." → `messages.block` | current |
 | **Dismiss…** | "The message and its files are deleted. This can't be undone." ("The message is deleted." where it has none) → `messages.dismiss` | current |
 | **Add a message** | How it came, the address or the number and a name, when, the subject of an email, the text, files → `messages.add`; it is opened at once | current |
+
+### 13.14 Email in and out: what the conversation and the review list gain (target, block 11D)
+
+| Where | What | Status |
+|---|---|---|
+| A client's conversation | Under an email, the files that came or went with it, and *The email itself*, each opened from there (`files.open`); one the client no longer has is named and says so. **Reply** on an email the client sent. An email that comes while the conversation is open shows by itself (`messages.changed`) | target |
+| The email dialog | **Attach the client's files**: a box that finds them by name or folder, the newest first, up to 20; what they come to, and a refusal when that is too much; a sealed file is said to go as an ordinary copy; with the mail app, that a window will show them to drag in; with Microsoft 365 or Resend, that files can't go. An answer starts with whom it goes to, "Re:" and what it answers, quoted | target |
+| The review list | Under the list, when the mail was checked and **Check now**, or what stands in the way. On a message, why it waits ("Nobody the practice knows has this address.", "More than one client or enquiry has this address, so you say whose it is.", and so on) and what it answers; that client is offered first | target |
 
 ## 14. Notifications and the bell
 

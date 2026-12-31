@@ -180,6 +180,15 @@ Password re-entry (`auth.reauth`, valid `REAUTH_MINUTES = 5`, `src/shared/contra
 | See the review list; make an enquiry from a message, attach it, block, dismiss, add one | — | Yes | Yes | `messages.*` |
 | See the two periods / change them | — / — | Yes / — | Yes / Yes | `intake.settings` / `intake.saveSettings` |
 
+**Email in and out (Target, block 11D; proposed by P11.202, OD-150, OD-151).** Each row names the channel that will enforce it.
+
+| Capability | Staff | Manager | Partner | Enforced at (target) |
+|---|---|---|---|---|
+| Add a mailbox, change it, try it, stop reading it | — | — | Yes | `mailboxes.save`, `.try`, `.remove` |
+| See the mailboxes and where the mail stands; check now | — | Yes | Yes | `mailboxes.list`, `.status`, `.check` |
+| Read a client's emails with their files; answer one; send files | Own | All | All | `comms.timeline`, `files.open`, `email.send` |
+| Set how much files may come to with one email | — | Yes | Yes | `email.saveSettings` |
+
 **Client files (block 11B, OD-147; current behind `clientFolders`).** Each row names the channel that enforces it.
 
 | Capability | Staff | Manager | Partner | Enforced at |
@@ -610,6 +619,30 @@ Acceptance criteria (each current behind the switch):
 - **Nothing left behind.** Dismissing deletes the text, the sender and the files at once; a blocked sender's later messages are not stored. The audit log names no sender.
 - **Who.** Managers and partners.
 - **What stays out.** Nothing is sent, and nothing is read from a mailbox or a phone, before blocks 11D and 11F. No package is added and nothing leaves the PC.
+
+### 4.19 messages — email in and out (Target, block 11D)
+
+Filed by P11.202 on 31 Dec 2026 from the owner's decisions OD-150 and OD-151 (`08_Client_Files_Messages_Onboarding.md` §7). **Target** throughout: it stays behind the `mailboxes` switch until P11.257, and with the switch on nothing is read until a partner adds a mailbox.
+
+| ID | Story |
+|---|---|
+| US-MAIL-01 | As a partner, I want the app to read the practice's mailbox by IMAP, and to try the settings before I save them. |
+| US-MAIL-02 | As a manager, I want the mail checked every hour, or when I ask, and to see when it last was and what stands in the way. |
+| US-MAIL-03 | As anyone, I want an email from my client, and what we sent them, on their record with its files, without anyone filing it. |
+| US-MAIL-04 | As a manager, I want an email nobody can place to wait on the review list and to say why. |
+| US-MAIL-05 | As anyone, I want to send my client's files with an email. |
+| US-MAIL-06 | As anyone, I want to answer a client's email from their record. |
+
+Acceptance criteria (each **Target**):
+- **Read, never changed.** The Inbox and the Sent folder are read; nothing on the server is moved, marked or deleted (P11.209). A new mailbox is read from the day it is added, or from 7, 30 or 90 days before.
+- **When.** Two minutes after somebody signs in, every hour after that, and by **Check now**. Only on the PC that has the data open, and only while somebody is signed in, since the data is closed after the last sign-out (07 §53): the mail waits on the server (P11.229).
+- **Whose it is goes by the address alone.** Exactly one client or open enquiry has it: the email is theirs at once, its files in *Incoming*, the email itself in *Correspondence*, dated as it was sent. More than one: it is theirs whose email it answers, or it waits. Nobody: it waits. The app never guesses (P11.222).
+- **Left on the server, and not kept:** what the practice's own people send each other, what a blocked sender sends, newsletters from people nobody knows, and what was sent to people who aren't clients.
+- **Never twice, never lost.** An email read again, or sent from the app and found in the Sent folder, isn't filed again; the app can stop at any moment and the next check goes on from there (P11.223).
+- **Sending files.** By the SMTP server, up to 20 files and 20 MB together to start with (1 to 50, *Settings → Email*). With the mail app the files are shown to drag in; Microsoft 365 and Resend take none. Only the files of the client the email is for. A copy of what was sent is kept in *Correspondence* (P11.235, P11.236).
+- **An answer** goes to whoever wrote, quotes what it answers, and says so in the way every mail program understands. An email read from a mailbox can't be reworded; its follow-up can be set.
+- **Without client folders** the files go in the encrypted store and no copy of the email is kept: its words are in the conversation.
+- **What stays out.** No tracking, no signature or HTML editor, no rules, no folders other than those two, and no Microsoft 365 mailbox before block 11I, since Microsoft no longer takes a password.
 
 ---
 

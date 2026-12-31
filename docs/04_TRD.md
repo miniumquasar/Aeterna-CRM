@@ -1091,6 +1091,19 @@ OD-147 changes OD-13 from P11.71: everyday client files are plain files in a pla
 - **Never twice, never kept by mistake.** One outside id is held once for its channel. A dismissed or overdue message keeps only its channel, its outside id and the day, so that a mailbox read again doesn't bring it back. A blocked sender's message is counted and not stored.
 - **What a message is not trusted with.** Its text is shown as text: no HTML is rendered, no link is followed and no picture is fetched. Its sender's name is shown beside the address, since anyone can write any name.
 
+### 9.22 Email read from a mailbox, and files sent with one (target, block 11D)
+
+- **The server is never changed.** A folder is opened with `EXAMINE` and a message is fetched with `BODY.PEEK`, so nothing is moved, marked as read or deleted, and the code has no command that could (P11.209).
+- **The password** is sealed with the field keys (§9.3) in `mailboxes.password_enc`, is given back to no screen and to no log, and is only ever sent to the server it was typed for: a change of server or user name asks for it again (P11.212). Signing in is over TLS 1.2 or later, or not at all; a certificate that isn't trusted ends it before anything is sent.
+- **Everything in an email was written by whoever sent it**, its sender's name and address included. Its text is plain text, taken from its HTML where that is all there is, in one pass whatever is in it; nothing is drawn, fetched or followed. A file from one is marked as from the internet, and a program or a script isn't kept (§9.21). An address on a client's record is what files an email, so anyone who writes as that address has what they sent on that client's record: it says who it is from, as the mailbox does, and nothing the app does by itself rests on what an email says.
+- **Held first, then filed.** Every email is held encrypted, with its files and itself, before anything else is done, and is filed by the steps a person's attaching takes (`filing.ts`). Whatever stops the app on the way, it is on a record or on the review list. Its bytes are never written plain to this PC's disk except in the client's folder (P11.217).
+- **Done by nobody.** The app files as itself: the audit log says AETERNA CRM did it, and names no address, subject or file (P11.213). Only the rules this needs take the app beside a person, and the type says which.
+- **How far it has read** is remembered after each email, with the server's own numbering of the folder. One that is numbered anew is read again from the mailbox's first day, and what is known by its Message-ID is passed over. One email that can't be read is held as it is and holds up nothing after it.
+- **One check at a time**, ten minutes at most, stopped between two emails when the app closes, another PC takes the data over or the data becomes read-only. Nothing is read while the client folders have a place this PC can't reach (P11.229).
+- **An email over 60 MB** is read by its heading alone and waits.
+- **Sending.** The email is written whole before it goes, with a Message-ID of the app's own; the bytes the server is given are the bytes kept in *Correspondence* (P11.232). A file is named by its record and has to be the client's the email is for; a sealed one goes from the encrypted store (P11.236). comms knows nothing of files: the files domain hands its side over at start-up (`src/main/email/files.ts`).
+- **The log** has how many were read, filed, held and left, and the mailbox's number; never an address, a name, a subject or a file's name (P11.230).
+
 ---
 
 ## 10. Third-party integrations and network egress

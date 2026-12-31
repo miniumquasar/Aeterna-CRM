@@ -1013,6 +1013,19 @@ Block 11C (08 §6; `02_AppFlow.md` §11.4, §11.5, §11.27, §12.3, §13.13). Ev
 
 Wording: *attach* a message (never *assign* or *process*), *dismiss*, *block the sender*; "from someone the practice doesn't know yet", never *unknown contact*. A held message always says how long it is kept.
 
+### 7.8 Mailboxes, and files with emails (target)
+
+Block 11D (08 §7; `02_AppFlow.md` §12.4, §13.14). As §7.7, a hook holds the calls and a view draws them.
+
+| Piece | Built from | Notes |
+|---|---|---|
+| The mailboxes | `GlassTable`, `EmptyState`, `GlassBadge`; the comms kit's form dialog | A state is a badge with its word: Read `success`, Not read yet `neutral`, Paused `neutral`, Problem `danger`, with why in words under it |
+| A file of a message | A ghost `GlassButton` with a paperclip, or an envelope for the email itself | The name cut short with an ellipsis, whole in its title. One that can't be opened is text, not a dead button |
+| The client's files in the email dialog | `SearchInput`, `Checkbox` rows with the folder, the size and the day | Drawn in the dialog, not as a second one over it |
+| The mail's line on the review list | Small text with a ghost button | A problem is a `warning` line, never a message that pops up every hour |
+
+Wording: a mailbox is *read* and *checked*, never *synced*; an email *goes on a record* or *waits on the review list*.
+
 ---
 
 ## 8. Accessibility

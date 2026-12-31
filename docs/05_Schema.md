@@ -189,6 +189,8 @@ Migrations are the only source of the schema (`src/main/db/migrate.ts:1`). Core'
 
 **Phase 11, block 11C (`DOMAINS.md`, *intake* and *messages*).** Two more domains take the ranges above it, in the order their tables refer to each other. *Current since P11.85:* *intake*, 1400–1499 in `1400_intake/`, with `1401_enquiries` (`enquiries`, `enquiry_entries`, §6.7.9 and §6.7.10). *Current since P11.88:* *messages*, 1500–1599 in `1500_messages/`, with `1501_messages` (`messages`, `message_files`, `message_senders`, §6.7.11 to §6.7.13). The `enquiries` switch is off, so no row is written to them yet. No table in use changes: `file_folders` has allowed the kind `enquiry` since `1301_client_files`.
 
+**Target (Phase 11, block 11D).** The *messages* range gains `1502_mailboxes` (P11.206): `mailboxes`, `mailbox_folders` and `communication_files` (§6.7.14 to §6.7.16). `messages` gains `mailbox_id` (→ `mailboxes.id` ON DELETE SET NULL), `answers_id` (→ `communications.id` ON DELETE SET NULL) and `waits_for` (NULL, or one of `unknown`, `several`, `folder`, `too_large`, `unreadable`), with an index for each reference; `message_files` gains `part` (`file`, or `email` for the email itself); and `communications` gains the index `communications_message` on `message_id`, where not NULL.
+
 `schema_migrations` is not created by a migration: `ensureMigrationTable()` (`migrate.ts:58`) creates it on first use.
 
 ### 4.2 How `migrate()` applies and records them
@@ -2967,6 +2969,99 @@ Columns:
 | `updated_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL |  |
 
 Indexes: `message_senders_key` (UNIQUE on `channel`, `sender_key`), `message_senders_client` (where not NULL), `message_senders_created_by` and `message_senders_updated_by` (partial, where not NULL).
+
+#### 6.7.14 `mailboxes` — The practice’s mailboxes (target, P11.206)
+
+| | |
+|---|---|
+| Purpose | A mailbox the app reads, and what it is signed in to with (OD-150; 08 §7.1). |
+| Grain | One row per mailbox; at most ten, held by the code. |
+| Created by | `1502_mailboxes`, with its own pair of instant triggers (OD-9) |
+| Owning domain | messages |
+| STRICT | yes |
+| Primary key | `id` (INTEGER PRIMARY KEY, the rowid) |
+| Client link (dictionary) | none |
+| Data explorer | managers and partners |
+
+Columns:
+
+| Column | Type | Not null | Default | Rules (CHECK, UNIQUE, references) | Notes |
+|---|---|---|---|---|---|
+| `id` | INTEGER | yes (rowid) |  | **PK** (rowid alias) |  |
+| `name` | TEXT | yes |  | not blank | What the practice calls it. |
+| `address` | TEXT | yes |  | not blank | The email address it is for: one of the practice’s own. |
+| `host` | TEXT | yes |  | not blank; with `username`, unique whatever its case |  |
+| `port` | INTEGER | yes |  | 1 to 65,535 |  |
+| `security` | TEXT | yes |  | one of `tls`, `starttls` | Never without. |
+| `username` | TEXT | yes |  | not blank |  |
+| `password_enc` | TEXT | yes |  | a sealed value | Sealed with the field keys; never given back. |
+| `reads_sent` | INTEGER | yes | `1` | 0 or 1 | Whether its Sent folder is read too. |
+| `read_from` | TEXT | yes |  | a date | Nothing sent before it is read. |
+| `paused` | INTEGER | yes | `0` | 0 or 1 |  |
+| `last_checked_at` | TEXT |  |  |  | instant |
+| `last_read_at` | TEXT |  |  |  | instant; when it was last read to the end |
+| `problem` | TEXT |  |  |  | What went wrong at the last check, in words; NULL when nothing did. |
+| `created_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant |
+| `updated_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant |
+| `created_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL |  |
+| `updated_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL |  |
+
+Indexes: `mailboxes_account` (UNIQUE on `lower(host)`, `lower(username)`), `mailboxes_created_by` and `mailboxes_updated_by` (partial, where not NULL).
+
+#### 6.7.15 `mailbox_folders` — How far a mailbox is read (target, P11.206)
+
+| | |
+|---|---|
+| Purpose | The Inbox and the Sent folder of a mailbox, and the last message read of each (08 §7.2). |
+| Grain | One row per folder that has been read. |
+| Created by | `1502_mailboxes`, with its own pair of instant triggers (OD-9) |
+| Owning domain | messages |
+| STRICT | yes |
+| Primary key | `id` (INTEGER PRIMARY KEY, the rowid) |
+| Client link (dictionary) | none |
+| Data explorer | managers and partners |
+
+Columns:
+
+| Column | Type | Not null | Default | Rules (CHECK, UNIQUE, references) | Notes |
+|---|---|---|---|---|---|
+| `id` | INTEGER | yes (rowid) |  | **PK** (rowid alias) |  |
+| `mailbox_id` | INTEGER | yes |  | → `mailboxes.id` ON DELETE CASCADE |  |
+| `role` | TEXT | yes |  | one of `inbox`, `sent`; one of each a mailbox |  |
+| `path` | TEXT | yes |  | not empty | Its name on the server. |
+| `uid_validity` | TEXT | yes |  | not empty | The server’s own numbering: another value, and the folder is read again from `read_from`. |
+| `last_uid` | INTEGER | yes | `0` | ≥ 0 | Read up to and with this number. |
+| `created_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant |
+| `updated_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant |
+
+Indexes: `mailbox_folders_role` (UNIQUE on `mailbox_id`, `role`).
+
+#### 6.7.16 `communication_files` — Files with messages (target, P11.206)
+
+| | |
+|---|---|
+| Purpose | What came or went with a message in a client’s conversation, and the email itself where it is kept (08 §7.3, §7.4). A file’s name stays when the file goes. |
+| Grain | One row per file of a message. |
+| Created by | `1502_mailboxes`, with its own pair of instant triggers (OD-9) |
+| Owning domain | comms |
+| STRICT | yes |
+| Primary key | `id` (INTEGER PRIMARY KEY, the rowid) |
+| Client link (dictionary) | through `communication_id` → `communications.client_id` |
+| Data explorer | everyone who sees the client |
+
+Columns:
+
+| Column | Type | Not null | Default | Rules (CHECK, UNIQUE, references) | Notes |
+|---|---|---|---|---|---|
+| `id` | INTEGER | yes (rowid) |  | **PK** (rowid alias) |  |
+| `communication_id` | INTEGER | yes |  | → `communications.id` ON DELETE CASCADE |  |
+| `client_file_id` | INTEGER |  |  | → `client_files.id` ON DELETE SET NULL | NULL once the app has no such file. |
+| `file_name` | TEXT | yes |  | not blank |  |
+| `size_bytes` | INTEGER | yes |  | ≥ 0 |  |
+| `part` | TEXT | yes | `'file'` | one of `file`, `email` |  |
+| `created_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant |
+
+Indexes: `communication_files_communication` (`communication_id`), `communication_files_client_file` (where not NULL).
 
 ### 6.8 References and access
 
