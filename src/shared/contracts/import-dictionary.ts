@@ -225,6 +225,29 @@ export const DICTIONARY_TABLES: readonly TableSpec[] = [
     labels: { communication_id: 'Message', client_file_id: 'Client file', file_name: 'File name', size_bytes: 'Size (bytes)', part: 'What it is' },
     description: 'What went out with each message that was sent from the app: the files attached, and the message itself as it was sent. No content.'
   },
+  {
+    table: 'communication_returns', label: 'Emails that came back', domain: 'communications', grain: 'email', browse: 'everyone', orderBy: 'returned_at',
+    client: { kind: 'via', column: 'communication_id', table: 'communications', key: 'id', clientColumn: 'client_id' },
+    labels: { communication_id: 'Message', returned_at: 'Came back', address: 'Didn’t reach', reason: 'Why' },
+    description: 'The emails a mail server said didn’t arrive, with its own words for why.'
+  },
+  {
+    table: 'group_messages', label: 'Group reminders', domain: 'communications', grain: 'group reminder', browse: 'managers', orderBy: 'started_at',
+    labels: { ...BY, name: 'Name', template_key: 'Template', chosen: 'The group chosen', paused_for: 'Why it is paused', started_at: 'Started', finished_at: 'Ended' },
+    description: 'Each message sent to a group of clients: its text with its merge fields, the group it was for, and where it stands.'
+  },
+  {
+    table: 'group_message_clients', label: 'Who a group reminder is for', domain: 'communications', grain: 'client of a group reminder', browse: 'managers', orderBy: 'group_message_id',
+    client: CLIENT,
+    labels: { group_message_id: 'Group reminder', address: 'Sent to', state: 'What became of it', left_out_for: 'Why they were left out', problem: 'Why it wasn’t sent', tried_at: 'Tried', communication_id: 'On the client’s record' },
+    description: 'Each client a group reminder was for: where it went and what became of it, or why they got none.'
+  },
+  {
+    table: 'group_opt_outs', label: 'Clients who take no group reminders', domain: 'communications', grain: 'client', browse: 'everyone', orderBy: 'created_at',
+    client: CLIENT,
+    labels: { ...BY },
+    description: 'The clients who are left out of every group reminder.'
+  },
 
   // ── References and access ────────────────────────────────────────────────
   { table: 'client_identifiers', label: 'Further references', domain: 'references_access', grain: 'reference', browse: 'everyone', client: CLIENT, orderBy: 'kind', labels: { ...BY, note_verdict: 'Check' }, description: 'CIS, EORI, TRS, CGT property account, SDLT, charity and every other reference beyond the client record, each checked by its own rule.' },

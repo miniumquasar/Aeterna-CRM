@@ -693,6 +693,25 @@ export const SCHEMA: readonly TableDescription[] = [
     ]
   },
   {
+    name: 'communication_returns',
+    strict: true,
+    withoutRowid: false,
+    columns: [
+      { name: 'id', type: 'INTEGER', notNull: false, default: null, primaryKey: 1 },
+      { name: 'communication_id', type: 'INTEGER', notNull: true, default: null, primaryKey: 0 },
+      { name: 'returned_at', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'address', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'reason', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'created_at', type: 'TEXT', notNull: true, default: "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", primaryKey: 0 }
+    ],
+    foreignKeys: [
+      { columns: ['communication_id'], table: 'communications', references: ['id'], onUpdate: 'NO ACTION', onDelete: 'CASCADE' }
+    ],
+    indexes: [
+      { name: 'sqlite_autoindex_communication_returns_1', unique: true, origin: 'unique', columns: ['communication_id'], partial: false, sql: null }
+    ]
+  },
+  {
     name: 'communications',
     strict: true,
     withoutRowid: false,
@@ -1160,6 +1179,90 @@ export const SCHEMA: readonly TableDescription[] = [
       { columns: ['updated_by'], table: 'users', references: ['id'], onUpdate: 'NO ACTION', onDelete: 'SET NULL' }
     ],
     indexes: []
+  },
+  {
+    name: 'group_message_clients',
+    strict: true,
+    withoutRowid: false,
+    columns: [
+      { name: 'id', type: 'INTEGER', notNull: false, default: null, primaryKey: 1 },
+      { name: 'group_message_id', type: 'INTEGER', notNull: true, default: null, primaryKey: 0 },
+      { name: 'client_id', type: 'INTEGER', notNull: true, default: null, primaryKey: 0 },
+      { name: 'address', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'subject', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'body', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'state', type: 'TEXT', notNull: true, default: "'waiting'", primaryKey: 0 },
+      { name: 'left_out_for', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'problem', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'tried_at', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'communication_id', type: 'INTEGER', notNull: false, default: null, primaryKey: 0 },
+      { name: 'created_at', type: 'TEXT', notNull: true, default: "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", primaryKey: 0 },
+      { name: 'updated_at', type: 'TEXT', notNull: true, default: "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", primaryKey: 0 }
+    ],
+    foreignKeys: [
+      { columns: ['group_message_id'], table: 'group_messages', references: ['id'], onUpdate: 'NO ACTION', onDelete: 'CASCADE' },
+      { columns: ['client_id'], table: 'clients', references: ['id'], onUpdate: 'NO ACTION', onDelete: 'CASCADE' },
+      { columns: ['communication_id'], table: 'communications', references: ['id'], onUpdate: 'NO ACTION', onDelete: 'SET NULL' }
+    ],
+    indexes: [
+      { name: 'group_message_clients_client', unique: false, origin: 'index', columns: ['client_id'], partial: false, sql: 'CREATE INDEX group_message_clients_client ON group_message_clients(client_id)' },
+      { name: 'group_message_clients_communication', unique: false, origin: 'index', columns: ['communication_id'], partial: true, sql: 'CREATE INDEX group_message_clients_communication ON group_message_clients(communication_id) WHERE communication_id IS NOT NULL' },
+      { name: 'group_message_clients_once', unique: true, origin: 'index', columns: ['group_message_id', 'client_id'], partial: false, sql: 'CREATE UNIQUE INDEX group_message_clients_once ON group_message_clients(group_message_id, client_id)' }
+    ]
+  },
+  {
+    name: 'group_messages',
+    strict: true,
+    withoutRowid: false,
+    columns: [
+      { name: 'id', type: 'INTEGER', notNull: false, default: null, primaryKey: 1 },
+      { name: 'channel', type: 'TEXT', notNull: true, default: "'email'", primaryKey: 0 },
+      { name: 'name', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'template_key', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'subject', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'body', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'chosen', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'state', type: 'TEXT', notNull: true, default: "'sending'", primaryKey: 0 },
+      { name: 'paused_for', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'started_at', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'finished_at', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'created_at', type: 'TEXT', notNull: true, default: "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", primaryKey: 0 },
+      { name: 'updated_at', type: 'TEXT', notNull: true, default: "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", primaryKey: 0 },
+      { name: 'created_by', type: 'INTEGER', notNull: false, default: null, primaryKey: 0 },
+      { name: 'updated_by', type: 'INTEGER', notNull: false, default: null, primaryKey: 0 }
+    ],
+    foreignKeys: [
+      { columns: ['created_by'], table: 'users', references: ['id'], onUpdate: 'NO ACTION', onDelete: 'SET NULL' },
+      { columns: ['updated_by'], table: 'users', references: ['id'], onUpdate: 'NO ACTION', onDelete: 'SET NULL' }
+    ],
+    indexes: [
+      { name: 'group_messages_created_by', unique: false, origin: 'index', columns: ['created_by'], partial: true, sql: 'CREATE INDEX group_messages_created_by ON group_messages(created_by) WHERE created_by IS NOT NULL' },
+      { name: 'group_messages_open', unique: false, origin: 'index', columns: ['started_at'], partial: true, sql: "CREATE INDEX group_messages_open ON group_messages(started_at) WHERE state IN ('sending', 'paused')" },
+      { name: 'group_messages_updated_by', unique: false, origin: 'index', columns: ['updated_by'], partial: true, sql: 'CREATE INDEX group_messages_updated_by ON group_messages(updated_by) WHERE updated_by IS NOT NULL' }
+    ]
+  },
+  {
+    name: 'group_opt_outs',
+    strict: true,
+    withoutRowid: false,
+    columns: [
+      { name: 'id', type: 'INTEGER', notNull: false, default: null, primaryKey: 1 },
+      { name: 'client_id', type: 'INTEGER', notNull: true, default: null, primaryKey: 0 },
+      { name: 'created_at', type: 'TEXT', notNull: true, default: "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", primaryKey: 0 },
+      { name: 'updated_at', type: 'TEXT', notNull: true, default: "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", primaryKey: 0 },
+      { name: 'created_by', type: 'INTEGER', notNull: false, default: null, primaryKey: 0 },
+      { name: 'updated_by', type: 'INTEGER', notNull: false, default: null, primaryKey: 0 }
+    ],
+    foreignKeys: [
+      { columns: ['client_id'], table: 'clients', references: ['id'], onUpdate: 'NO ACTION', onDelete: 'CASCADE' },
+      { columns: ['created_by'], table: 'users', references: ['id'], onUpdate: 'NO ACTION', onDelete: 'SET NULL' },
+      { columns: ['updated_by'], table: 'users', references: ['id'], onUpdate: 'NO ACTION', onDelete: 'SET NULL' }
+    ],
+    indexes: [
+      { name: 'group_opt_outs_created_by', unique: false, origin: 'index', columns: ['created_by'], partial: true, sql: 'CREATE INDEX group_opt_outs_created_by ON group_opt_outs(created_by) WHERE created_by IS NOT NULL' },
+      { name: 'group_opt_outs_updated_by', unique: false, origin: 'index', columns: ['updated_by'], partial: true, sql: 'CREATE INDEX group_opt_outs_updated_by ON group_opt_outs(updated_by) WHERE updated_by IS NOT NULL' },
+      { name: 'sqlite_autoindex_group_opt_outs_1', unique: true, origin: 'unique', columns: ['client_id'], partial: false, sql: null }
+    ]
   },
   {
     name: 'hmrc_api_log',
@@ -3218,6 +3321,16 @@ export interface CommunicationFilesRow {
   created_at: string
 }
 
+/** A row of `communication_returns`. */
+export interface CommunicationReturnsRow {
+  id: number
+  communication_id: number
+  returned_at: string
+  address: string | null
+  reason: string | null
+  created_at: string
+}
+
 /** A row of `communications`. */
 export interface CommunicationsRow {
   id: number
@@ -3494,6 +3607,52 @@ export interface FirmRow {
   paye_ref: string | null
   created_at: string
   updated_at: string
+  updated_by: number | null
+}
+
+/** A row of `group_message_clients`. */
+export interface GroupMessageClientsRow {
+  id: number
+  group_message_id: number
+  client_id: number
+  address: string | null
+  subject: string | null
+  body: string | null
+  state: string
+  left_out_for: string | null
+  problem: string | null
+  tried_at: string | null
+  communication_id: number | null
+  created_at: string
+  updated_at: string
+}
+
+/** A row of `group_messages`. */
+export interface GroupMessagesRow {
+  id: number
+  channel: string
+  name: string
+  template_key: string | null
+  subject: string | null
+  body: string
+  chosen: string
+  state: string
+  paused_for: string | null
+  started_at: string
+  finished_at: string | null
+  created_at: string
+  updated_at: string
+  created_by: number | null
+  updated_by: number | null
+}
+
+/** A row of `group_opt_outs`. */
+export interface GroupOptOutsRow {
+  id: number
+  client_id: number
+  created_at: string
+  updated_at: string
+  created_by: number | null
   updated_by: number | null
 }
 
@@ -4492,6 +4651,7 @@ export interface Tables {
   client_services: ClientServicesRow
   clients: ClientsRow
   communication_files: CommunicationFilesRow
+  communication_returns: CommunicationReturnsRow
   communications: CommunicationsRow
   credential_consents: CredentialConsentsRow
   credential_secrets: CredentialSecretsRow
@@ -4506,6 +4666,9 @@ export interface Tables {
   file_scans: FileScansRow
   file_tags: FileTagsRow
   firm: FirmRow
+  group_message_clients: GroupMessageClientsRow
+  group_messages: GroupMessagesRow
+  group_opt_outs: GroupOptOutsRow
   hmrc_api_log: HmrcApiLogRow
   hmrc_connections: HmrcConnectionsRow
   hmrc_invitations: HmrcInvitationsRow

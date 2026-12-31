@@ -6,5 +6,6 @@
 import type { Migration } from '../../migrate'
 import { migration1501Messages } from './1501_messages'
 import { migration1502Mailboxes } from './1502_mailboxes'
+import { migration1503GroupMessages } from './1503_group_messages'
 
-export const messagesMigrations: readonly Migration[] = [migration1501Messages, migration1502Mailboxes]
+export const messagesMigrations: readonly Migration[] = [migration1501Messages, migration1502Mailboxes, migration1503GroupMessages]

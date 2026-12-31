@@ -94,6 +94,7 @@ import { CLIENT_STATUSES } from '@shared/domain/client-status'
 import { CLIENT_FILE_SOURCES, CLIENT_FILE_STATES, FILE_FOLDER_KINDS, FILE_SCAN_CAUSES, FILE_TAG_COLOURS, FILE_TAG_KINDS } from '@shared/domain/files'
 import { DEADLINE_KINDS, HMRC_SUBMISSION_KINDS, ITSA_YEAR_STATUSES } from '@shared/domain/deadlines'
 import { ENQUIRY_ENTRY_KINDS, ENQUIRY_SOURCES, ENQUIRY_STATUSES, LOST_REASONS } from '@shared/domain/intake'
+import { GROUP_ITEM_STATES, GROUP_STATES, LEFT_OUT_FOR, PAUSED_FOR } from '@shared/domain/group-messages'
 import { MAIL_FOLDERS, MAIL_SECURITIES } from '@shared/domain/mailboxes'
 import { MESSAGE_CHANNELS, MESSAGE_FILE_STATES, MESSAGE_PARTS, MESSAGE_SOURCES, MESSAGE_STATES, MESSAGE_WAITS, SENDER_RULES } from '@shared/domain/messages'
 import { AUTHORISATION_METHODS, AUTHORISATION_STATUSES, CONSENT_METHODS, LOGIN_KINDS, SECRET_FIELDS } from '@shared/domain/reference-types'
@@ -183,6 +184,11 @@ const SHARED: Record<string, readonly string[]> = {
   'itsa_obligations.environment': HMRC_ENVIRONMENT_NAMES,
   'itsa_status.environment': HMRC_ENVIRONMENT_NAMES,
   'itsa_status.status': ITSA_YEAR_STATUSES,
+  'group_message_clients.left_out_for': LEFT_OUT_FOR,
+  'group_message_clients.state': GROUP_ITEM_STATES,
+  'group_messages.channel': MESSAGE_CHANNELS,
+  'group_messages.paused_for': PAUSED_FOR,
+  'group_messages.state': GROUP_STATES,
   'mailbox_folders.role': MAIL_FOLDERS,
   'mailboxes.security': MAIL_SECURITIES,
   'message_files.category': DOCUMENT_CATEGORIES,
