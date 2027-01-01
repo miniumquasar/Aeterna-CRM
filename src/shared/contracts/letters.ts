@@ -11,7 +11,7 @@
  */
 import type { CivilDate } from '../domain/dates'
 import type { FeeItem, LetterKind, LetterLine, LetterState, LetterWording } from '../domain/letters'
-import type { ChannelTable } from '../ipc/spec'
+import type { ChannelSpec, ChannelTable } from '../ipc/spec'
 
 /** What a practice writes its letters from. */
 export interface LetterSettings {
@@ -167,7 +167,12 @@ export interface SendLetterResult {
   letter: Letter
 }
 
-/** The channels, which arrive with their handlers. */
-export interface LettersContract {}
+export interface LettersContract {
+  'letters.settings': ChannelSpec<void, LetterSettings>
+  'letters.saveSettings': ChannelSpec<SaveLetterSettings, LetterSettings>
+}
 
-export const lettersChannels = {} as const satisfies ChannelTable<LettersContract>
+export const lettersChannels = {
+  'letters.settings': { kind: 'read' },
+  'letters.saveSettings': { kind: 'write' }
+} as const satisfies ChannelTable<LettersContract>
