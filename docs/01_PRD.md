@@ -189,9 +189,9 @@ Password re-entry (`auth.reauth`, valid `REAUTH_MINUTES = 5`, `src/shared/contra
 | Read a client's emails with their files; answer one; send files | Own | All | All | `comms.timeline`, `files.open`, `email.send` |
 | Set how much files may come to with one email | — | Yes | Yes | `email.saveSettings` |
 
-**Onboarding (Target, block 11G; proposed by P11.295, OD-155).** Each row names the channel that will enforce it.
+**Onboarding (block 11G, OD-155; current behind `onboarding`).** Each row names the channel that enforces it.
 
-| Capability | Staff | Manager | Partner | Enforced at (target) |
+| Capability | Staff | Manager | Partner | Enforced at |
 |---|---|---|---|---|
 | See a checklist, settle its steps, put files on them, ask the client again | Own | All | All | `clientOnboarding.list`, `.get`, `.setStep`, `.addFiles`, `.removeFile`, `.chasers`, `.asked` |
 | Make a client Active when every required step is settled | Own | All | All | `clientOnboarding.finish`, and every other way of changing a status, by the clients' change hook |
@@ -687,9 +687,9 @@ Acceptance criteria (each current behind the switch):
 - **An email that came back** says so on the client's conversation and in the group reminder, when the practice's mailbox is read (§4.19) and the mail server reported it (P11.273).
 - **What stays out.** Newsletters and marketing (OD-153), files with a group reminder, a day or an hour to send it on, and any count of who opened it.
 
-### 4.21 intake — onboarding a client (Target, block 11G)
+### 4.21 intake — onboarding a client (block 11G; current behind its switch)
 
-Filed by P11.295 on 31 Dec 2026 from the owner's decision OD-155 (`08_Client_Files_Messages_Onboarding.md` §9). **Target** throughout: it stays behind the `onboarding` switch until P11.333. With §4.17 it closes GAP-32.
+Filed by P11.295 on 31 Dec 2026 from the owner's decision OD-155 (`08_Client_Files_Messages_Onboarding.md` §9). **Current** throughout since P11.327 (each story and criterion read against the code by P11.330), but only with the `onboarding` switch on, which P11.333 turns on. With §4.17 it closes GAP-32.
 
 | ID | Story |
 |---|---|
@@ -701,7 +701,7 @@ Filed by P11.295 on 31 Dec 2026 from the owner's decision OD-155 (`08_Client_Fil
 | US-ONB-06 | As anyone, I want to see whom to ask again, with the reminder written, and send it myself. |
 | US-ONB-07 | As a manager, I want to see everyone being onboarded, and be told when a step has stalled. |
 
-Acceptance criteria (each **Target**):
+Acceptance criteria (each current behind the switch):
 - **The checklist** starts when a client's status becomes Onboarding, by whichever way, with a copy of the practice's steps as they are then (P11.306). Clients already in Onboarding get one when the switch goes on (P11.309).
 - **A step** is Outstanding, Received, Verified or Not needed, the last with a reason. Its days count from when its turn came, not from when the checklist started.
 - **What the app settles itself:** the engagement letter, by its date on the record; AML, by due diligence on file; the agent authorisation, by one that is active; and the record's details, by Onboarding gaps. Nobody can verify one of these by hand, and when the record changes back, so does the step.

@@ -199,6 +199,35 @@ A hundred clients take about half an hour. **Signing out stops it,** and so does
 
 **A client who doesn't want them.** Turn off **Takes group reminders** in their conversation. You can still write to them yourself.
 
+## 8f. Taking on a new client — the onboarding checklist
+
+*Being finished behind a switch and not yet offered in the released app; this section describes it as it will work.*
+
+A client whose status is **Onboarding** has a checklist, on the **Onboarding** tab of their file. It starts by itself: when you add a client with that status, change one to it, bring one in from a workbook, or turn an enquiry into a client. **Clients → Onboarding** lists everybody who is being onboarded.
+
+**What settles a step.** Some you settle yourself; some the app reads off the client's record, and nobody can say they are done while they aren't.
+
+| Step | Settled by |
+|---|---|
+| Engagement letter signed | The engagement letter date on the client's record |
+| Photo ID and proof of address | You, once you have looked at them |
+| AML due diligence recorded | A check on the client's AML tab |
+| Professional clearance requested, and the reply received | You |
+| Agent authorisation in place | An active authorisation on the References tab |
+| Records and prior-year papers | You |
+| Record details | Everything their type and services need, as Onboarding gaps lists it |
+
+Your practice's own list may differ.
+
+- **Mark as received** when something has come and nobody has looked at it yet; **Mark as verified** once somebody has.
+- **Not needed…** asks why, for whoever looks later. There is no such answer for AML.
+- **Put files on it…** puts any of the client's files on the step. *Came from the client*, at the top, offers what they sent by email or WhatsApp since onboarding started, and what they sent as an enquiry before that.
+- A step that comes after another says *Waiting* until its turn. *Stalled* means it has been open for half as long again as it usually takes.
+
+**Asking the client again.** Under **Communications → Chasers due** a client comes up when something they owe has been open for two days, and again two days after each reminder (your practice may have changed that). **Email them** or **WhatsApp** opens the reminder with everything they still owe in it. Read it, and send it: nothing is ever sent by itself. If you rang them instead, press **I have asked them**.
+
+**Making them active.** Once every required step is settled, press **Make them active** on their checklist. Before that nobody can make them active, from this screen or any other; the message says what is left. A manager or a partner can still do it with a reason, from the checklist, and only a partner while there is no AML check on file. The reason stays on the checklist and in the audit log.
+
 ## 9. Reports and the forecast
 
 Reports has the practice report (as a PDF, named for the licensed firm) and the exports. Forecast shows deadlines, work and money over the months ahead, by month and by person. The optional local assistant, when a manager has set it up, writes a briefing on Forecast and on each client's Overview; it runs on this computer and is never given a client's references.

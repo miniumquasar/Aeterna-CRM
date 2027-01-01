@@ -28,9 +28,10 @@
  *      Sandbox tools each scrolled into view for a screenshot (a packaged
  *      program, AETERNA_SMOKE_EXE in e2e/launch.mjs, draws no Sandbox tools,
  *      07 §26.5, so there the check is that it draws none); between the two,
- *      the Clients screen's Enquiries and Files tabs, and Communications'
- *      Review list with its message open, each scanned, while their switches
- *      are on;
+ *      the Clients screen's Enquiries, Onboarding and Files tabs, the
+ *      client's own checklist, and Communications' Review list with its
+ *      message open, Chasers due and Group reminders, each scanned, while
+ *      their switches are on;
  *   7. the client's HMRC tab, where Prepare VAT return… opens the VAT return
  *      dialog (a dialog isn't visited by itself, unlike a section or tab) and
  *      it closes again;
@@ -157,6 +158,11 @@ try {
   // HMRC's own VAT test number, so the client's HMRC tab offers Prepare VAT return… (set before any screen reads the client).
   const vat = await page.evaluate(() => /** @type {typeof window & Bridged} */ (window).aeterna.invoke('clients.update', { id: 1, values: { vatNumber: 'GB999999973' } }))
   if (!vat.ok) problems.push(`clients.update (a VAT number) failed: ${vat.error.message}`)
+  // Being onboarded, so that their checklist and the list of those being onboarded have something in them, when the run has it on.
+  if (switches.onboarding) {
+    const put = await page.evaluate(() => /** @type {typeof window & Bridged} */ (window).aeterna.invoke('clients.setStatus', { ids: [1], status: 'onboarding' }))
+    if (!put.ok) problems.push(`the made-up client wasn’t put to Onboarding: ${put.error.message}`)
+  }
   // An enquiry with a call on its timeline, for its screen and the Enquiries tab, and a message for the Review list, when the run has them on.
   if (switches.enquiries) {
     const made = await page.evaluate(async () => {
@@ -302,14 +308,17 @@ try {
   // The tabs that Phase 11's switches add (02_AppFlow §11.4 and §11.5), each scanned: the route scans above see a screen's first tab only.
   for (const [screen, id, title, behind] of /** @type {const} */ ([
     ['clients', 'enquiries', 'Enquiries', 'enquiries'],
+    ['clients', 'onboarding', 'Onboarding', 'onboarding'],
+    ['clientFile', 'onboarding', 'Onboarding', 'onboarding'],
     ['clients', 'files', 'Files', 'clientFolders'],
     ['communications', 'review', /^Review list/, 'enquiries'],
+    ['communications', 'chasers', /^Chasers due/, 'onboarding'],
     ['communications', 'group', 'Group reminders', 'groupReminders']
   ])) {
     if (!switches[behind]) continue
     await page.evaluate((hash) => {
       window.location.hash = hash
-    }, `#/${screen}?tab=${id}`)
+    }, `#/${screen}?${screen === 'clientFile' ? 'clientId=1&' : ''}tab=${id}`)
     await page.getByRole('tab', { name: title, selected: true }).waitFor()
     if (id === 'review') {
       await page.getByTestId('review-row').first().click()
