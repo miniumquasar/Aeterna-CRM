@@ -1052,6 +1052,20 @@ Block 11G (08 §9; `02_AppFlow.md` §11.4, §11.5, §11.17, §12.5, §13.16). As
 
 Wording: a client is *being onboarded*; steps are *settled*, never *completed* or *ticked off*; the client *owes*, and is *asked again*.
 
+### 7.11 Proposals and letters (target)
+
+Block 11H (08 §10; `02_AppFlow.md` §11.5, §11.17, §11.27, §12.6, §13.17 to §13.21). As §7.7, a hook holds the calls and a view draws them.
+
+| Piece | Built from | Notes |
+|---|---|---|
+| The letters of one client or enquiry | A `GlassCard` with a list, a button for each kind at its head | What comes next is the first button of a letter and the only filled one; what ends it is last. State badges: Draft `neutral`, Ready to send `info`, Sent `warning`, Accepted, Signed and Answered `success`, Declined and *Past its day* `danger`, Withdrawn `neutral` |
+| Writing one | An `xl` `FormDialog` with a `Segmented` *Write* / *How it reads* | The text box and its fields are one piece (`LetterTextView`), shared with the practice's wording |
+| How it reads | `LetterPage`, from the same parts as the PDF (`letterBlocks()`) | What the page shows is what is printed |
+| Every letter | `Segmented` over a `GlassTable` | |
+| The fee table | An ordered list with **up**, **down** and **change** beside each service | As the onboarding steps (§7.10) |
+
+Wording: a letter is *written*, *made* into a PDF, *sent* and *marked as* what became of it. A draft is *removed*, a letter that was made is *withdrawn*. The place for the practice's words is a *blank*.
+
 ---
 
 ## 8. Accessibility

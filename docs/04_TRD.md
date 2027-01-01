@@ -1139,6 +1139,19 @@ OD-147 changes OD-13 from P11.71: everyday client files are plain files in a pla
 - **With the switch off** every channel answers `unavailable`, the job isn't registered, no checklist starts and nobody is held.
 - **The log** says how many checklists were started; the audit log names steps, never what a file is about.
 
+### 9.25 Proposals and letters: the practice's words, made once (target, block 11H)
+
+- **The app gives no wording.** `STARTING_WORDING` has headings, fields and blanks (`src/shared/domain/letters.ts`), and `letters.make` refuses while a blank or an unfilled field is left. What a letter says, and that it is enough in law and for a professional body, is the practice's, and the screens say so.
+- **What a person wrote is text.** A letter's text is read into headings, paragraphs and points; nothing in it is markup. The page escapes every part, has no script, and is drawn by the hidden window that draws an invoice (P11.345); what goes into its style sheet, the firm's line at the foot, is written as codes.
+- **Made once.** The PDF, its record and the letter's own state are one change: a letter that was edited while its PDF was drawn is not marked as made, and the file is taken back. From then on the row holds the text as it was made.
+- **It isn't marked as from the internet**, unlike every file that came from outside: the app wrote it (`FileToWrite.ownWork`, P11.344).
+- **A file is named by its record** on every channel, and an answer's file has to be the client's or the enquiry's own.
+- **Sending** goes by the one email service, with its limits, its destinations and its refusals (§9.22). A client's email is on their conversation; an enquiry's is on its timeline, and its `Message-ID` is on the letter, so that the copy a mailbox reads from *Sent* is known and not filed again (P11.349).
+- **What follows is done by the domain that owns it**, inside the same transaction: the engagement date by the clients domain, the onboarding step by onboarding, the services by the clients domain, the enquiry's state by intake (P11.347). None is refused half way: all of it is stored or none.
+- **The audit log** says a letter was written, changed, removed, made and what became of it, with the services and fees. It never holds the text, the previous accountant or a file's name, and of an enquiry only its number, as §9.20.
+- **Who sees whose:** as the client, or as the enquiry. The fee table and the wording can be read by anyone who writes.
+- **With either switch off** every channel answers `unavailable`. A client's record is held by letters that were made whichever way the switch stands.
+
 ---
 
 ## 10. Third-party integrations and network egress
