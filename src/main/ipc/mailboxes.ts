@@ -23,13 +23,13 @@ import { dataPaths } from '../app/paths'
 import type { Db } from '../db/connection'
 import type { Emit } from '../events'
 import { locationState } from '../files/location'
-import { MICROSOFT_MAILBOXES_OFF, filesSwitches, requireMailboxes } from '../files/switch'
+import { MICROSOFT_MAILBOXES_OFF, filesSwitches, requireMailboxes, requireMicrosoftMailboxes } from '../files/switch'
 import { intervalJob, registerJob, type Job } from '../jobs'
 import { isReadOnly } from '../licence/gate'
 import { checkMailboxes } from '../messages/mail/check'
 import { openMailbox } from '../messages/mail/imap'
 import { listMailboxes, mailboxRows, removeMailbox, saveMailbox, tryMailbox } from '../messages/mail/mailboxes'
-import { openMicrosoftMailbox, type MicrosoftDeps } from '../messages/mail/microsoft-mailboxes'
+import { openMicrosoftMailbox, signInToMailbox, type MicrosoftDeps } from '../messages/mail/microsoft-mailboxes'
 import { ownAddresses } from '../messages/mail/own'
 import { MailError, type OpenMailbox } from '../messages/mail/reader'
 import { many } from '../records/comms/common'
@@ -187,6 +187,14 @@ export function registerMailboxesHandlers(): void {
   })
   handle('mailboxes.save', (req, ctx) => {
     const saved = saveMailbox(ctx.db, caller(ctx), req, ctx.now())
+    changed(ctx)
+    return saved
+  })
+  handle('mailboxes.signIn', async (req, ctx) => {
+    const actor = caller(ctx)
+    requireRole(actor, 'partner', 'set up a mailbox')
+    requireMicrosoftMailboxes()
+    const saved = await signInToMailbox(ctx.db, actor, req, microsoftDeps(), () => ctx.now())
     changed(ctx)
     return saved
   })

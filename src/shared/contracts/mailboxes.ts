@@ -17,9 +17,9 @@ export interface Mailbox {
   name: string
   /** The email address it is for. */
   address: string
-  service?: MailService
+  service: MailService
   /** For one of Microsoft 365: who signed in to it. A shared mailbox has another address than theirs. */
-  account?: string | null
+  account: string | null
   host: string
   port: number
   security: MailSecurity
@@ -121,6 +121,8 @@ export interface MailboxesContract {
   'mailboxes.try': ChannelSpec<SaveMailboxInput, MailboxTried>
   /** Adds or changes one. Partners. */
   'mailboxes.save': ChannelSpec<SaveMailboxInput, Mailbox>
+  /** Opens Microsoft's sign-in in the browser, waits for it (at most five minutes), and adds the mailbox or signs in to it again. Partners; behind `microsoftMailboxes`. */
+  'mailboxes.signIn': ChannelSpec<SignInMailboxInput, Mailbox>
   /** Stops reading one and forgets its password. What came from it stays. Partners. */
   'mailboxes.remove': ChannelSpec<{ id: number }, void>
   /** Checks every mailbox now, or waits for the check that is running. Managers and partners. */
@@ -132,6 +134,7 @@ export const mailboxesChannels = {
   'mailboxes.status': { kind: 'read' },
   'mailboxes.try': { kind: 'read' },
   'mailboxes.save': { kind: 'write' },
+  'mailboxes.signIn': { kind: 'write' },
   'mailboxes.remove': { kind: 'write' },
   // Each email it files has its own entry in the audit log; that it looked is no change.
   'mailboxes.check': { kind: 'write', audited: false }
