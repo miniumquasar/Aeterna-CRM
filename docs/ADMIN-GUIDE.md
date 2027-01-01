@@ -135,15 +135,25 @@ Email opens in each person's mail app to start with. To send from the practice's
 
 The app can read the practice's mailboxes and put clients' emails on their records. Nothing is read until a partner adds one. What it does with an email is in [USER-GUIDE.md](USER-GUIDE.md) §8d.
 
-**What you need** from whoever provides the mailbox: the name of the incoming (IMAP) server, the user name (usually the whole address), and a password. Gmail, iCloud, Yahoo and many others want an *app password* here, made in the account's security settings, and not the account's own. Microsoft 365 no longer accepts a password for this, so its mailboxes can't be read yet.
+**What you need** from whoever provides the mailbox: the name of the incoming (IMAP) server, the user name (usually the whole address), and a password. Gmail, iCloud, Yahoo and many others want an *app password* here, made in the account's security settings, and not the account's own. Microsoft 365 no longer accepts a password for this: see *Mailboxes at Microsoft 365* below.
 
 **Adding one.** **Add a mailbox**, fill in the boxes and press **Try it**: the app signs in and says what is there, and saves nothing. Choose how far back to read: from today, or from 7, 30 or 90 days ago. Then **Add it**. Up to ten.
+
+**Mailboxes at Microsoft 365.** *(Being finished behind a switch of its own, and not yet offered in the released app.)* They are read by signing in at Microsoft, in your browser. AETERNA CRM never sees the password, and is allowed to read and nothing else.
+
+1. **Once, by your Microsoft 365 administrator:** register AETERNA CRM in the Microsoft Entra admin centre. Settings → Email lists the steps, under Microsoft 365. If you already send through Microsoft 365, the registration is there. For reading it needs two more permissions, both *Delegated*: **Mail.Read** and **Mail.Read.Shared**. Press **Grant admin consent** after adding them.
+2. **Save the two IDs** it gives, the tenant ID and the application (client) ID, in Settings → Email. How your emails go out stays as it is.
+3. In Settings → Mailboxes press **Add one at Microsoft 365**. For a shared mailbox, such as info@, enter its address; for your own, leave it empty. Then **Sign in at Microsoft**, and finish in the browser.
+
+A shared mailbox is read through the person who signs in, so it has to be shared with them at Microsoft 365 (*Full Access*, or *Read and manage*). If they leave, or change their password, or your organisation asks for a new sign-in, the list says so: open the mailbox and press **Sign in again**. Reading goes on from where it was.
+
+To take the permission away at once, stop reading the mailbox here, and in the Entra admin centre remove the app's permissions or the app itself.
 
 **What it reads.** The Inbox and the Sent folder, two minutes after somebody signs in and every hour from then, on the PC that has the practice's data open. While nobody is signed in the mail waits on the server, since the app closes the practice's data after the last person signs out, and the next check catches up. It never moves, marks or deletes anything on the server.
 
 **When it can't.** The list says why: a password that was refused, a server that didn't answer. It also stops while this PC can't reach the client folders, because the files would have nowhere to go; nothing is lost.
 
-**The password** is kept encrypted, is never shown again and is only sent to that server. Change the server or the user name, and it is asked for again.
+**The password**, or what Microsoft gave for staying signed in, is kept encrypted, is never shown again and is only sent to that server. Change the server or the user name, and it is asked for again.
 
 **Tell the practice's people** before you add a mailbox they also use for themselves. Emails between a client's address and that mailbox go on the client's record, where everyone who can see the client can read them.
 

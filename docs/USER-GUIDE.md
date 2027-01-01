@@ -157,7 +157,7 @@ For each file you say where it goes: the *Incoming* folder, the encrypted store 
 
 *Being finished behind a switch and not yet offered in the released app; this section describes it as it will work.*
 
-Once a partner has added a mailbox, the app reads it every hour while it is open and somebody is signed in, and two minutes after somebody signs in again.
+Once a partner has added a mailbox, the app reads it every hour while it is open and somebody is signed in, and two minutes after somebody signs in again. It makes no difference to you where the mailbox is: at Microsoft 365, or anywhere else.
 
 **On a client's record by itself.** An email from an address on a client's record, or on one of their contacts', is in that client's conversation with no one filing it, and so is one the practice sent them from any mail program. Its files are under it, and in the client's folder: what came in *Incoming*, and the email itself in *Correspondence*, where any mail program can open it. The same goes for an open enquiry. Keep clients' and contacts' addresses up to date: the address decides.
 
