@@ -9,13 +9,14 @@
  * id is `documents` is the files domain's Files tab: titled "Files" and
  * drawing ClientFilesTab, under the same id, so every link to the tab still
  * works. While `onboarding` is on (block 11G, 08 §9), the intake domain's
- * Onboarding tab comes after Overview. With both off the list is the twelve
- * tabs below, unchanged. CLIENT_FILE_TABS is that list for the switches the page goes by.
+ * Onboarding tab comes after Overview, and while the app writes letters (block
+ * 11H, 08 §10) its Letters tab comes after Files. With all of them off the list
+ * is the twelve tabs below, unchanged. CLIENT_FILE_TABS is that list for the switches the page goes by.
  */
 import { lazy, type ComponentType, type LazyExoticComponent } from 'react'
-import { Building2, CalendarClock, ClipboardCheck, FileText, FolderKanban, FolderOpen, IdCard, Landmark, LayoutDashboard, ListTree, MessagesSquare, ShieldCheck, TriangleAlert, Users, type LucideIcon } from 'lucide-react'
+import { Building2, CalendarClock, ClipboardCheck, FilePen, FileText, FolderKanban, FolderOpen, IdCard, Landmark, LayoutDashboard, ListTree, MessagesSquare, ShieldCheck, TriangleAlert, Users, type LucideIcon } from 'lucide-react'
 import type { Role } from '@shared/domain/roles'
-import type { FilesAndMessagesSwitches } from '@shared/files-and-messages'
+import { writesLetters, type FilesAndMessagesSwitches } from '@shared/files-and-messages'
 import { currentSwitches } from '@renderer/lib/switches'
 
 export interface ClientFileTabProps {
@@ -32,6 +33,7 @@ export type ClientFileTabId =
   | 'aml'
   | 'communications'
   | 'documents'
+  | 'letters'
   | 'references'
   | 'companiesHouse'
   | 'hmrc'
@@ -69,11 +71,16 @@ const FILES: ClientFileTab = { id: 'documents', title: 'Files', icon: FolderOpen
 /** The Onboarding tab, after Overview, while onboarding is switched on. */
 const ONBOARDING: ClientFileTab = { id: 'onboarding', title: 'Onboarding', icon: ClipboardCheck, minRole: 'staff', component: tab(() => import('../onboarding/ClientOnboardingTab')) }
 
+/** The Letters tab, after Files, while the app writes letters. */
+const LETTERS: ClientFileTab = { id: 'letters', title: 'Letters', icon: FilePen, minRole: 'staff', component: tab(() => import('../letters/ClientLettersTab')) }
+
 /** The tabs for these switches, in order. */
 export function clientFileTabsFor(switches: FilesAndMessagesSwitches): readonly ClientFileTab[] {
   if (!switches.clientFolders && !switches.onboarding) return TABS
-  const tabs = switches.clientFolders ? TABS.map((t) => (t.id === FILES.id ? FILES : t)) : TABS
-  return switches.onboarding ? tabs.flatMap((t) => (t.id === 'overview' ? [t, ONBOARDING] : [t])) : tabs
+  return TABS.flatMap((t) => {
+    if (t.id === FILES.id && switches.clientFolders) return writesLetters(switches) ? [FILES, LETTERS] : [FILES]
+    return t.id === 'overview' && switches.onboarding ? [t, ONBOARDING] : [t]
+  })
 }
 
 export const CLIENT_FILE_TABS: readonly ClientFileTab[] = clientFileTabsFor(currentSwitches())
