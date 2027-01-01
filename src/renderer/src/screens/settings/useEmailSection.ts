@@ -28,6 +28,8 @@
 import { useState } from 'react'
 import type { EmailSettings, EmailSettingsInput, SmtpSecurity } from '@shared/contracts/comms'
 import { EMAIL_METHODS, EMAIL_METHOD_DESCRIPTIONS, EMAIL_METHOD_LABELS, type EmailMethod } from '@shared/domain/comms'
+import { readsMicrosoft } from '@shared/files-and-messages'
+import { currentSwitches } from '@renderer/lib/switches'
 import { toast } from '@renderer/stores/toast'
 import { useApiMutation, useApiQuery, type ApiCallError } from '@renderer/lib/api'
 import { refusedField } from '@renderer/screens/clients/kit/ui'
@@ -105,6 +107,8 @@ export interface EmailFormState {
   waitingForBrowser: boolean
   signOut: () => void
   signingOut: boolean
+  /** Mailboxes at Microsoft 365 can be read here, so its two IDs are asked for whichever way emails go out (block 11I). */
+  readsMicrosoft: boolean
   /** Whether the Microsoft 365 how-to is open. */
   howToOpen: boolean
   toggleHowTo: () => void
@@ -247,6 +251,7 @@ export function useEmailForm(saved: EmailSettings): EmailFormState {
     waitingForBrowser: signIn.isPending,
     signOut: doSignOut,
     signingOut: signOut.isPending,
+    readsMicrosoft: readsMicrosoft(currentSwitches()),
     howToOpen,
     toggleHowTo: () => setHowToOpen((v) => !v),
     resendKey,
