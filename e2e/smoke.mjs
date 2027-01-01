@@ -251,8 +251,10 @@ try {
   })
   await page.getByRole('tab', { name: 'Overview' }).focus()
   await page.keyboard.press('ArrowRight')
-  await page.waitForFunction(() => document.activeElement?.getAttribute('role') === 'tab' && document.activeElement?.textContent?.includes('Contacts'))
-  await page.waitForFunction(() => window.location.hash.includes('tab=contacts'))
+  // The tab after Overview: Onboarding while that is switched on, and Contacts otherwise.
+  const next = CLIENT_FILE_TABS[1]
+  await page.waitForFunction((title) => document.activeElement?.getAttribute('role') === 'tab' && document.activeElement?.textContent?.includes(title), next.title)
+  await page.waitForFunction((id) => window.location.hash.includes(`tab=${id}`), next.id)
 
   // ── Every client-file tab and settings section ───────────────────────────
   step('every client-file tab and settings section')
