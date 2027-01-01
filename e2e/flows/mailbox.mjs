@@ -2,12 +2,14 @@
  * Flow: the practice's own mailbox, read into the practice's records and
  * answered from them, through the screens a partner uses and against a mail
  * server on this computer (block 11D, 08 §7; run by npm run smoke -- --flows,
- * see e2e/launch.mjs). The clientFolders, enquiries and mailboxes switches are
- * turned on for this flow alone.
+ * see e2e/launch.mjs). The clientFolders, enquiries, mailboxes and
+ * microsoftMailboxes switches are turned on for this flow alone.
  *
  *   1. Client folders are chosen, and a client is added with an address.
  *   2. Settings → Mailboxes: the mailbox is tried with a wrong password, then
- *      the right one, and added; then the mail is checked.
+ *      the right one, and added. One at Microsoft 365 is refused until the
+ *      practice's own registration there is saved in Settings → Email, which
+ *      is as far as it goes without Microsoft. Then the mail is checked.
  *   3. The client's email is in their conversation, with its file in
  *      Incoming and the email itself in Correspondence; what the practice
  *      sent them from another program is there too. A stranger's email waits
@@ -127,6 +129,26 @@ await runFlow(
     await mailbox.getByRole('button', { name: 'Add it' }).click()
     await flow.sees('it in the list', main.getByRole('row', { name: 'Change Office' }))
 
+    flow.step('be told what one at Microsoft 365 needs first')
+    // Signing in goes to Microsoft itself, so the flow stops where the practice's own registration is asked for.
+    await page.getByTestId('mailbox-add-microsoft').click()
+    const microsoft = page.getByRole('dialog', { name: 'Add a Microsoft 365 mailbox' })
+    await microsoft.getByRole('textbox', { name: /shared mailbox/ }).fill('info@alder.example')
+    await microsoft.getByRole('button', { name: 'Sign in at Microsoft' }).click()
+    await flow.sees('where the two ids go', microsoft.getByText(/^Enter the tenant ID and the application \(client\) ID first, in Settings → Email/))
+    await flow.shot('microsoft')
+    await microsoft.getByRole('button', { name: 'Cancel' }).click()
+    await settings('email')
+    await flow.sees('what the two are for', main.getByText(/^For reading mailboxes at Microsoft 365/))
+    await main.getByRole('button', { name: /^How to register/ }).click()
+    await flow.sees('what the administrator allows', main.getByText(/Mail\.Read and Mail\.Read\.Shared/))
+    await main.getByRole('textbox', { name: /^Tenant ID/ }).fill('practice.onmicrosoft.com')
+    await main.getByRole('textbox', { name: 'Application (client) ID' }).fill('1a2b3c4d-0000-4000-8000-00000000abcd')
+    await flow.shot('registration')
+    await page.getByTestId('email-save').click()
+    await flow.sees('them saved, with emails still opened in the mail app', messages.getByText('Emails open in the mail app on this computer.'))
+    await settings('mailboxes')
+
     flow.step('check the mail')
     await page.getByTestId('mailboxes-check').click()
     await flow.sees('what came of it', messages.getByText(/1 email waits on the review list|The mailboxes were checked/))
@@ -192,5 +214,5 @@ await runFlow(
     holds((await main.getByTestId('timeline-item').count()) === items, 'nothing came twice')
     await Promise.all([imap.close(), smtp.close()])
   },
-  { env: { AETERNA_CLIENT_FOLDERS: '1', AETERNA_ENQUIRIES: '1', AETERNA_MAILBOXES: '1', NODE_EXTRA_CA_CERTS: join(scratch, 'ca.pem') } }
+  { env: { AETERNA_CLIENT_FOLDERS: '1', AETERNA_ENQUIRIES: '1', AETERNA_MAILBOXES: '1', AETERNA_MICROSOFT_MAILBOXES: '1', NODE_EXTRA_CA_CERTS: join(scratch, 'ca.pem') } }
 )
