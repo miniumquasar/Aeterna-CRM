@@ -228,6 +228,35 @@ Your practice's own list may differ.
 
 **Making them active.** Once every required step is settled, press **Make them active** on their checklist. Before that nobody can make them active, from this screen or any other; the message says what is left. A manager or a partner can still do it with a reason, from the checklist, and only a partner while there is no AML check on file. The reason stays on the checklist and in the audit log.
 
+## 8g. Proposals and letters
+
+*Being finished behind a switch and not yet offered in the released app; this section describes it as it will work.*
+
+AETERNA CRM writes three kinds of letter from your practice's own wording: a **proposal**, for an enquiry or a client; an **engagement letter**, for a client to sign; and a **clearance letter**, to a client's previous accountant. Each becomes a PDF in the client's folder, under *Engagement and letters*.
+
+**Where they are.** A client's are on the **Letters** tab of their file, and an enquiry's proposals on the enquiry itself. **Communications → Letters** lists them all: those still to be sent, those waiting for an answer, and proposals that have passed their day.
+
+**Writing one.**
+
+1. Press **Proposal**, **Engagement letter** or **Clearance letter**.
+2. Choose the services. They come from your practice's fee table; an engagement letter starts with what is on the client's record. You can change a name, a fee or how often it is charged, for this letter alone.
+3. Press **How it reads**. It shows the letter filled in, and says what is still missing, such as an address that isn't on the record.
+4. **Save the draft.** It can be changed as often as you like.
+5. **Make the PDF.** From then on it no longer changes. If something is wrong, withdraw it and write a new one.
+
+**Sending it.** **Send…** shows the email first, for you to read and change. When your practice sends by its own mail server, the PDF goes with it and the letter is marked as sent. When emails open in your mail app, the PDF is shown in a window for you to drag in; once you have sent it, press **Mark as sent…**. A letter you print and post is marked as sent the same way.
+
+**When the answer comes.**
+
+| Press | What it asks | What the app does with it |
+|---|---|---|
+| **Accepted…** (a proposal) | The day, and their answer if you have it | Puts the services and fees on the client's record, unless you turn that off. For an enquiry it does so when you make them a client |
+| **Signed…** (an engagement letter) | The signed copy among their files, or where the paper is kept | Puts the day on the client's record and settles that step of their onboarding |
+| **Answered…** (a clearance letter) | The reply, if you have it | Marks the reply as received on their onboarding, for somebody to look at |
+| **Declined…**, **Withdraw…** | A word on why, if you like | Keeps the letter, and nothing else |
+
+Add a signed copy that came by post or on a phone to the client's files first; then choose it.
+
 ## 9. Reports and the forecast
 
 Reports has the practice report (as a PDF, named for the licensed firm) and the exports. Forecast shows deadlines, work and money over the months ahead, by month and by person. The optional local assistant, when a manager has set it up, writes a briefing on Forecast and on each client's Overview; it runs on this computer and is never given a client's references.

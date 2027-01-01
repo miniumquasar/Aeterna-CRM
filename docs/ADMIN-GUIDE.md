@@ -184,6 +184,23 @@ A change holds for the clients who start from then on. Those under way keep the 
 
 **Who let somebody through early:** Security → Audit log, action *Made active before the onboarding checklist was finished*; the checklist itself keeps the reason and what was left.
 
+## 6d. Proposals and letters — Settings → Proposals and letters (partners)
+
+*Being finished behind a switch and not yet offered in the released app; this section describes it as it will work.*
+
+How letters are written is in [USER-GUIDE.md](USER-GUIDE.md) §8g. A manager sees these settings, and a partner changes them.
+
+- **Fee table.** Every service you offer: what your letters call it, what it includes, the usual fee, and how often you charge it. Leave the fee empty for one that is agreed each time. **Offered**, turned off, keeps a service in the table without offering it.
+- **Your wording.** **AETERNA CRM comes with headings and no wording.** What your letters say, and that they say what the law and your professional body ask for, is yours to settle; ask your professional body for its model terms if you have none. Press **Change** beside a kind, and put your own words in place of each `[Your own wording]`. Pasting from Word keeps headings you mark with `#`, numbered points and bullets; bold and colours are lost.
+  - **Insert a field…** puts in something the app fills in for each letter, such as the client's name. `{services_and_fees}` and `{signature}` stand for the table and the place to sign: each goes on a line of its own.
+  - A letter can't be made while a blank is left, so nobody sends one half written.
+- **VAT.** Whether your fees are before VAT; the table in a letter then says so. It starts as on when Firm details hold a VAT number.
+- **Days a proposal stays open:** 30, or from 1 to 365.
+
+A change holds for letters written from then on. Letters that were made keep the words they were made with.
+
+**Deleting a client** isn't possible while letters that were made for them are on file, as with their other records.
+
 ## 7. The Companies House key — Settings → Companies House (managers)
 
 Companies House look-ups (searching the register, a company's profile, officers, people with significant control, filing history) and the check of every live client company (at start and every four hours while the app is open, with its own watch screen: [COMPANIES-HOUSE.md](COMPANIES-HOUSE.md)) use the firm's own, free API key. The app sends only company numbers and search terms to Companies House, and nothing else leaves the computer.
