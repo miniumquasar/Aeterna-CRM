@@ -412,6 +412,13 @@ The starting checklist. The 2, 3 and 4-day figures come from the separate platfo
 - **An opened email isn't a sent one.** From the mail app only the person knows that it went, so they mark it.
 - **A proposal's starting text has no address**: most go to an enquiry, of whom none is kept.
 
+### 10.2 What building stage 7 settled (1 Jan 2027, P11.334 to P11.374)
+
+- **A blank is looked for in the letter, not in what fills it in:** a client called *Alder [Leeds] Ltd* is no blank.
+- **A field that is left in the email** a letter goes with is said before it is sent, and the button is then **Send as it is**, as for every other email.
+- **The signed copy, or the answer,** is put on the step of the client's onboarding checklist as well, so that nobody files it twice.
+- **An email to an enquiry** is on its timeline and not in a conversation, since it has none, and the copy in the Sent folder isn't filed a second time.
+
 ## 11. Blocks and stages
 
 Nine stages, client folders and tags first (OD-156). Each stage is useful by itself, so the work can stop after any of them.

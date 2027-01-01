@@ -1052,7 +1052,7 @@ Block 11G (08 §9; `02_AppFlow.md` §11.4, §11.5, §11.17, §12.5, §13.16). As
 
 Wording: a client is *being onboarded*; steps are *settled*, never *completed* or *ticked off*; the client *owes*, and is *asked again*.
 
-### 7.11 Proposals and letters (target)
+### 7.11 Proposals and letters
 
 Block 11H (08 §10; `02_AppFlow.md` §11.5, §11.17, §11.27, §12.6, §13.17 to §13.21). As §7.7, a hook holds the calls and a view draws them.
 

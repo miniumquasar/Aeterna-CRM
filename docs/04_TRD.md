@@ -1139,7 +1139,7 @@ OD-147 changes OD-13 from P11.71: everyday client files are plain files in a pla
 - **With the switch off** every channel answers `unavailable`, the job isn't registered, no checklist starts and nobody is held.
 - **The log** says how many checklists were started; the audit log names steps, never what a file is about.
 
-### 9.25 Proposals and letters: the practice's words, made once (target, block 11H)
+### 9.25 Proposals and letters: the practice's words, made once (block 11H; behind `letters`)
 
 - **The app gives no wording.** `STARTING_WORDING` has headings, fields and blanks (`src/shared/domain/letters.ts`), and `letters.make` refuses while a blank or an unfilled field is left. What a letter says, and that it is enough in law and for a professional body, is the practice's, and the screens say so.
 - **What a person wrote is text.** A letter's text is read into headings, paragraphs and points; nothing in it is markup. The page escapes every part, has no script, and is drawn by the hidden window that draws an invoice (P11.345); what goes into its style sheet, the firm's line at the foot, is written as codes.
