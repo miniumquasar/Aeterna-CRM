@@ -660,7 +660,7 @@ Filed by P11.202 on 31 Dec 2026 from the owner's decisions OD-150 and OD-151 (`0
 | US-MAIL-04 | As a manager, I want an email nobody can place to wait on the review list and to say why. |
 | US-MAIL-05 | As anyone, I want to send my client's files with an email. |
 | US-MAIL-06 | As anyone, I want to answer a client's email from their record. |
-| US-MAIL-08 | As a partner, I want the same for our mailboxes at Microsoft 365, our own and those we share, by signing in at Microsoft. (Target, block 11I) |
+| US-MAIL-08 | As a partner, I want the same for our mailboxes at Microsoft 365, our own and those we share, by signing in at Microsoft. (Block 11I, current behind `microsoftMailboxes`.) |
 
 Acceptance criteria (each current behind the switch):
 - **Read, never changed.** The Inbox and the Sent folder are read; nothing on the server is moved, marked or deleted (P11.209). A new mailbox is read from the day it is added, or from 7, 30 or 90 days before.
@@ -673,7 +673,7 @@ Acceptance criteria (each current behind the switch):
 - **Without client folders** the files go in the encrypted store and no copy of the email is kept: its words are in the conversation.
 - **What stays out.** No tracking, no signature or HTML editor, no rules, no folders other than those two.
 
-**Mailboxes at Microsoft 365 (Target, block 11I; filed by P11.375 on 1 Jan 2027, OD-150).** Microsoft no longer takes a password for reading, so they are read through its own sign-in. **Target** throughout: it stays behind the `microsoftMailboxes` switch until P11.402, and everything above holds for them too.
+**Mailboxes at Microsoft 365 (block 11I; filed by P11.375 on 1 Jan 2027, OD-150).** Microsoft no longer takes a password for reading, so they are read through its own sign-in. **Current** throughout since P11.397 (each criterion read against the code by P11.400), but only with the `microsoftMailboxes` switch on, which P11.402 turns on, and everything above holds for them too.
 - **Signing in** is in the PC's own browser, at Microsoft, with the practice's own app registration, the one it sends with. The app never sees the password, and asks for reading and nothing else (P11.382, P11.388).
 - **One's own mailbox, or a shared one** such as info@, read by somebody it is shared with.
 - **Tried before it is kept.** One that can't be read is refused with what to put right.

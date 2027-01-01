@@ -1152,7 +1152,7 @@ OD-147 changes OD-13 from P11.71: everyday client files are plain files in a pla
 - **Who sees whose:** as the client, or as the enquiry. The fee table and the wording can be read by anyone who writes.
 - **With either switch off** every channel answers `unavailable`. A client's record is held by letters that were made whichever way the switch stands.
 
-### 9.26 Mailboxes at Microsoft 365: a sign-in that can only read (target, block 11I)
+### 9.26 Mailboxes at Microsoft 365: a sign-in that can only read (block 11I; behind `microsoftMailboxes`)
 
 - **Reading alone.** The sign-in for a mailbox asks for `Mail.Read`, `Mail.Read.Shared` and `User.Read`, and never for a permission to send, move or delete. It is another sign-in than the one for sending (§10.3), kept apart from it, and sending asks for no more than it did (P11.382). Every call to a mailbox is a GET, so not even *read* is marked (P11.385).
 - **The password is never the app's.** It is typed in the PC's own browser, at Microsoft, where the practice's own sign-in rules hold; PKCE, the `state` check and the one-off loopback server are the ones sending uses.

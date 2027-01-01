@@ -312,6 +312,12 @@ Read through Microsoft's own sign-in, which the app already uses for sending (`s
 - **Microsoft says what is new** (a delta query), and the message is fetched whole, as it was sent, so that it is filed as one read by IMAP is.
 - **Its own emails are known by a header**, since Microsoft doesn't tell the app what id it gave one.
 
+**What building stage 8 settled (1 Jan 2027, P11.377 to P11.401).**
+
+- **What Microsoft gives for staying signed in changes with each use,** and the newest is kept; somebody signing in again while a check runs is never undone by it.
+- **A mark can be too old.** Microsoft then says so, and the folder is read from its first day again: what is there already is passed over.
+- **A mailbox set up before the switch went off again** is left alone, and says why.
+
 ## 8. The WhatsApp link (stage 5, block 11F)
 
 **Today.** The app opens a `wa.me` link in WhatsApp itself (`src/main/records/comms/whatsapp.ts`). It reads nothing.

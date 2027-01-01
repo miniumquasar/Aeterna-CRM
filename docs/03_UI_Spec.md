@@ -1066,7 +1066,7 @@ Block 11H (08 §10; `02_AppFlow.md` §11.5, §11.17, §11.27, §12.6, §13.17 to
 
 Wording: a letter is *written*, *made* into a PDF, *sent* and *marked as* what became of it. A draft is *removed*, a letter that was made is *withdrawn*. The place for the practice's words is a *blank*.
 
-### 7.12 Mailboxes at Microsoft 365 (target)
+### 7.12 Mailboxes at Microsoft 365
 
 Block 11I (08 §7.6; `02_AppFlow.md` §12.4, §13.22). One more way to add a mailbox: a second button in the section's head, `secondary` beside the filled **Add a mailbox**, and an `md` `FormDialog` built as the first one's, which it shares *How far back it is read* with. While the browser is open the dialog's button waits and a line says where to go on. Nothing else on the screen differs by where a mailbox is.
 
