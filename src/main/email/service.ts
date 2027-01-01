@@ -366,6 +366,12 @@ export function microsoftSignOut(db: Db, actor: Actor, now: Date): EmailSettings
   return readSettings(db, true)
 }
 
+/** The practice's own app registration at Microsoft (Settings → Email), or null until both its ids are entered. */
+export function microsoftApp(db: Db): { tenant: string; clientId: string } | null {
+  const { tenant, clientId } = readSettings(db, true).microsoft365
+  return tenant && clientId ? { tenant, clientId } : null
+}
+
 async function microsoftToken(db: Db, deps: EmailDeps, force = false): Promise<string> {
   if (!force && access && access.expiresAt > Date.now()) return access.token
   const s = readSettings(db, true).microsoft365
@@ -390,8 +396,8 @@ async function microsoftToken(db: Db, deps: EmailDeps, force = false): Promise<s
 
 const sender = (s: EmailSettings): Sender => ({ name: s.fromName, address: s.method === 'resend' ? s.resend.from : s.smtp.from })
 
-/** Sends by the chosen method (not the mail app). Returns the service's message id. */
-async function transmit(db: Db, deps: EmailDeps, method: Exclude<EmailMethod, 'mail_app'>, email: OutgoingEmail, written: Buffer | null = null): Promise<string | null> {
+/** Sends by the chosen method (not the mail app). Returns the service's message id; from Microsoft 365, which gives none, the app's own where there is one. */
+async function transmit(db: Db, deps: EmailDeps, method: Exclude<EmailMethod, 'mail_app'>, email: OutgoingEmail, written: Buffer | null = null, ownId: string | null = null): Promise<string | null> {
   const s = readSettings(db, true)
   const problem = problemWith(method, s)
   if (problem) throw new SendError(`Email isn’t set up: ${problem}`)
@@ -406,14 +412,14 @@ async function transmit(db: Db, deps: EmailDeps, method: Exclude<EmailMethod, 'm
       if (!key) throw new SendError('The Resend API key can’t be read. Enter it again in Settings → Email.')
       return (await sendByResend(deps.platform.fetch, key, sender(s), s.replyTo, email, deps.resendApi ?? RESEND_API)).messageId
     }
-    const send = async (force: boolean): Promise<void> => graphSendMail(deps.platform.fetch, await microsoftToken(db, deps, force), email, deps.microsoft ?? MICROSOFT)
+    const send = async (force: boolean): Promise<void> => graphSendMail(deps.platform.fetch, await microsoftToken(db, deps, force), email, deps.microsoft ?? MICROSOFT, ownId)
     try {
       await send(false)
     } catch (err) {
       if (!(err instanceof MicrosoftError && err.kind === 'sign-in-again')) throw err
       await send(true)
     }
-    return null
+    return ownId
   } catch (err) {
     if (err instanceof SendError) throw err
     if (err instanceof MicrosoftError) throw new SendError(err.message)
@@ -509,8 +515,8 @@ export async function sendEmail(db: Db, actor: Actor, input: unknown, deps: Emai
     const from = method === 'microsoft365' ? { name: s.fromName, address: s.microsoft365.account ?? '' } : sender(s)
     const own = newMessageId(from.address)
     written = source ? await composeEmail(from, s.replyTo, email, own, now) : null
-    const given = await transmit(db, deps, method, email, written)
-    // By SMTP the email has the id it was written with; the others give it one of their own.
+    const given = await transmit(db, deps, method, email, written, written ? own : null)
+    // By SMTP the email has the id it was written with; the others give it one of their own. Microsoft doesn't say which, so the app's stands until its copy in Sent Items is read.
     settleMessage(db, actor, id, { status: 'sent', messageId: written && method === 'smtp' ? own : given }, now)
   } catch (err) {
     const why = err instanceof Error ? err.message : 'The email couldn’t be sent.'

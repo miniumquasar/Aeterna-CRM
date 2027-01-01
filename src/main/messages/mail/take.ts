@@ -106,7 +106,7 @@ async function readable(raw: Buffer): Promise<ParsedEmail> {
   try {
     return await parseEmail(raw)
   } catch {
-    return { id: idOfBytes(raw), answers: [], from: null, replyTo: null, to: [], subject: null, sentAt: null, text: '', files: [], toAList: false, returned: null }
+    return { id: idOfBytes(raw), answers: [], from: null, replyTo: null, to: [], subject: null, sentAt: null, text: '', files: [], ownId: null, toAList: false, returned: null }
   }
 }
 
@@ -138,11 +138,25 @@ function returned(db: Db, report: Returned, now: Date): TakenEmail {
   return { became: 'returned', clientId: about.client_id }
 }
 
+/**
+ * Whether an email in a Sent folder is one the app sent itself through
+ * Microsoft 365, which gave it an id the app wasn't told. It is known by the
+ * app's own id in its header, and takes the other from then on, so that an
+ * answer to it, or its coming back, is known by that. Asked of a Sent folder
+ * alone: in what comes in, anybody could write such a header.
+ */
+function sentByTheApp(db: Db, ownId: string, id: string): boolean {
+  const { changes } = db.prepare('UPDATE communications SET message_id = ? WHERE message_id = ?').run(id, ownId)
+  return changes > 0
+}
+
 /** Takes in one email. Throws only while nothing of it is held yet, so that it is read again at the next check. */
 export async function takeEmail(db: Db, given: MailToTake, deps: TakeDeps, now: Date): Promise<TakenEmail> {
   const sent = given.role === 'sent'
   const mail = await readable(given.raw)
   if (db.prepare('SELECT 1 FROM communications WHERE message_id IN (?, ?)').get(mail.id, `<${mail.id}>`) || sentAsLetter(db, mail.id)) return { became: 'known' }
+
+  if (sent && mail.ownId !== null && sentByTheApp(db, mail.ownId, mail.id)) return { became: 'known' }
 
   if (!sent && mail.returned) return returned(db, mail.returned, now)
   const sender = sent ? null : senderOf(mail, deps.own)
