@@ -170,9 +170,33 @@ export interface SendLetterResult {
 export interface LettersContract {
   'letters.settings': ChannelSpec<void, LetterSettings>
   'letters.saveSettings': ChannelSpec<SaveLetterSettings, LetterSettings>
+  'letters.list': ChannelSpec<LetterQuery, LetterRow[]>
+  'letters.get': ChannelSpec<{ id: number }, Letter>
+  /** What a new one starts with; nothing is stored. */
+  'letters.start': ChannelSpec<StartLetterInput, LetterValues>
+  'letters.preview': ChannelSpec<StartLetterInput & { values: LetterValues }, LetterPreview>
+  'letters.save': ChannelSpec<SaveLetterInput, Letter>
+  /** Drafts only. */
+  'letters.remove': ChannelSpec<{ id: number }, void>
+  /** Makes the PDF and files it. The letter is no longer changed. */
+  'letters.make': ChannelSpec<{ id: number }, Letter>
+  'letters.move': ChannelSpec<MoveLetterInput, Letter>
+  'letters.email': ChannelSpec<{ id: number }, LetterEmail>
+  /** Emails the PDF to whom the letter is for, and marks it as sent. */
+  'letters.send': ChannelSpec<SendLetterInput, SendLetterResult>
 }
 
 export const lettersChannels = {
   'letters.settings': { kind: 'read' },
-  'letters.saveSettings': { kind: 'write' }
+  'letters.saveSettings': { kind: 'write' },
+  'letters.list': { kind: 'read' },
+  'letters.get': { kind: 'read' },
+  'letters.start': { kind: 'read' },
+  'letters.preview': { kind: 'read' },
+  'letters.save': { kind: 'write' },
+  'letters.remove': { kind: 'write' },
+  'letters.make': { kind: 'write' },
+  'letters.move': { kind: 'write' },
+  'letters.email': { kind: 'read' },
+  'letters.send': { kind: 'write' }
 } as const satisfies ChannelTable<LettersContract>
