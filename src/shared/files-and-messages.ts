@@ -73,6 +73,14 @@ export interface FilesAndMessagesSwitches {
    * Off until its switch-on task, after its own Installer pass.
    */
   readonly letters: boolean
+  /**
+   * Microsoft 365 mailboxes (block 11I, 08 §7.6; OD-150): a mailbox read
+   * through Microsoft's own sign-in, beside those read by IMAP. It feeds the
+   * same check, so it needs `mailboxes`, and through it `enquiries`: without
+   * them this one changes nothing. Off until its switch-on task, after its own
+   * Installer pass.
+   */
+  readonly microsoftMailboxes: boolean
 }
 
 export const FILES_AND_MESSAGES: FilesAndMessagesSwitches = Object.freeze({
@@ -81,7 +89,8 @@ export const FILES_AND_MESSAGES: FilesAndMessagesSwitches = Object.freeze({
   mailboxes: false,
   groupReminders: false,
   onboarding: false,
-  letters: false
+  letters: false,
+  microsoftMailboxes: false
 })
 
 /**
@@ -108,6 +117,9 @@ export const ONBOARDING_OVERRIDE = 'AETERNA_ONBOARDING'
 /** The same, for proposals and letters: AETERNA_LETTERS=1, with AETERNA_CLIENT_FOLDERS=1. */
 export const LETTERS_OVERRIDE = 'AETERNA_LETTERS'
 
+/** The same, for Microsoft 365 mailboxes: AETERNA_MICROSOFT_MAILBOXES=1, with AETERNA_MAILBOXES=1 and AETERNA_ENQUIRIES=1. */
+export const MICROSOFT_MAILBOXES_OVERRIDE = 'AETERNA_MICROSOFT_MAILBOXES'
+
 /** Which variable turns which switch on, for a copy run from source. */
 export const SWITCH_OVERRIDES: Readonly<Record<keyof FilesAndMessagesSwitches, string>> = Object.freeze({
   clientFolders: CLIENT_FOLDERS_OVERRIDE,
@@ -115,11 +127,12 @@ export const SWITCH_OVERRIDES: Readonly<Record<keyof FilesAndMessagesSwitches, s
   mailboxes: MAILBOXES_OVERRIDE,
   groupReminders: GROUP_REMINDERS_OVERRIDE,
   onboarding: ONBOARDING_OVERRIDE,
-  letters: LETTERS_OVERRIDE
+  letters: LETTERS_OVERRIDE,
+  microsoftMailboxes: MICROSOFT_MAILBOXES_OVERRIDE
 })
 
 /** Every switch's name, in the order they are told. */
-export const SWITCH_NAMES = ['clientFolders', 'enquiries', 'mailboxes', 'groupReminders', 'onboarding', 'letters'] as const satisfies ReadonlyArray<keyof FilesAndMessagesSwitches>
+export const SWITCH_NAMES = ['clientFolders', 'enquiries', 'mailboxes', 'groupReminders', 'onboarding', 'letters', 'microsoftMailboxes'] as const satisfies ReadonlyArray<keyof FilesAndMessagesSwitches>
 
 /**
  * How the main process tells the page's process which switches are on: one
@@ -138,6 +151,9 @@ export const SWITCHES_ARGUMENT = '--aeterna-switches='
 
 /** Whether the app reads mailboxes: its switch is on, and so is the review list's, where what it can't place waits. */
 export const readsMailboxes = (switches: Pick<FilesAndMessagesSwitches, 'enquiries' | 'mailboxes'>): boolean => switches.enquiries && switches.mailboxes
+
+/** Whether it reads those of Microsoft 365 too. */
+export const readsMicrosoft = (switches: Pick<FilesAndMessagesSwitches, 'enquiries' | 'mailboxes' | 'microsoftMailboxes'>): boolean => readsMailboxes(switches) && switches.microsoftMailboxes
 
 /** Whether the app writes proposals and letters: its switch is on, and so are the client folders their files go to. */
 export const writesLetters = (switches: Pick<FilesAndMessagesSwitches, 'clientFolders' | 'letters'>): boolean => switches.clientFolders && switches.letters

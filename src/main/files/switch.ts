@@ -7,8 +7,9 @@
  *   - A copy run from source can turn client folders on for itself with
  *     AETERNA_CLIENT_FOLDERS=1, enquiries with AETERNA_ENQUIRIES=1, the
  *     mailboxes with AETERNA_MAILBOXES=1, group reminders with
- *     AETERNA_GROUP_REMINDERS=1, onboarding with AETERNA_ONBOARDING=1 and
- *     proposals and letters with AETERNA_LETTERS=1, for tests, the smoke test and the flows, as AETERNA_ROOT_KIND forces a
+ *     AETERNA_GROUP_REMINDERS=1, onboarding with AETERNA_ONBOARDING=1,
+ *     proposals and letters with AETERNA_LETTERS=1 and Microsoft 365 mailboxes with
+ *     AETERNA_MICROSOFT_MAILBOXES=1, for tests, the smoke test and the flows, as AETERNA_ROOT_KIND forces a
  *     kind of data root (src/main/app/paths.ts). An installed copy ignores
  *     these variables and says so once in the log.
  *   - A test sets them with setFilesSwitches(), as it sets a platform
@@ -20,9 +21,10 @@
  * requireEnquiries() in the same way, and the mailboxes' channels (block 11D)
  * with requireMailboxes(), group reminders' (block 11E) with
  * requireGroupReminders(), onboarding's (block 11G) with
- * requireOnboarding() and the letters' (block 11H) with requireLetters(). Owned by the files domain.
+ * requireOnboarding(), the letters' (block 11H) with requireLetters() and signing in to a Microsoft
+ * 365 mailbox (block 11I) with requireMicrosoftMailboxes(). Owned by the files domain.
  */
-import { CLIENT_FOLDERS_OVERRIDE, FILES_AND_MESSAGES, readsMailboxes, SWITCH_NAMES, SWITCH_OVERRIDES, writesLetters, type FilesAndMessagesSwitches } from '@shared/files-and-messages'
+import { CLIENT_FOLDERS_OVERRIDE, FILES_AND_MESSAGES, readsMailboxes, readsMicrosoft, SWITCH_NAMES, SWITCH_OVERRIDES, writesLetters, type FilesAndMessagesSwitches } from '@shared/files-and-messages'
 import { log } from '../app/logger'
 import { runtimeInfo } from '../app/runtime'
 import { UserFacingError } from '../ipc/errors'
@@ -63,6 +65,12 @@ export const LETTERS_IGNORED_WARNING = 'AETERNA_LETTERS is set but ignored: an i
 /** What a channel of the letters' answers while the switch, or the client folders', is off. */
 export const LETTERS_OFF = 'Proposals and letters aren’t switched on in this version of AETERNA CRM.'
 
+/** The warning logged when an installed copy finds AETERNA_MICROSOFT_MAILBOXES set. */
+export const MICROSOFT_MAILBOXES_IGNORED_WARNING = 'AETERNA_MICROSOFT_MAILBOXES is set but ignored: an installed copy keeps Microsoft 365 mailboxes switched as it was built.'
+
+/** What signing in to a Microsoft 365 mailbox answers while the switch, or the mailboxes', is off. */
+export const MICROSOFT_MAILBOXES_OFF = 'Reading Microsoft 365 mailboxes isn’t switched on in this version of AETERNA CRM.'
+
 /** What a channel of the mailboxes' answers while the switch, or the review list's, is off. */
 export const MAILBOXES_OFF = 'Reading mailboxes isn’t switched on in this version of AETERNA CRM.'
 
@@ -72,7 +80,8 @@ const IGNORED_WARNINGS: Readonly<Record<keyof FilesAndMessagesSwitches, string>>
   mailboxes: MAILBOXES_IGNORED_WARNING,
   groupReminders: GROUP_REMINDERS_IGNORED_WARNING,
   onboarding: ONBOARDING_IGNORED_WARNING,
-  letters: LETTERS_IGNORED_WARNING
+  letters: LETTERS_IGNORED_WARNING,
+  microsoftMailboxes: MICROSOFT_MAILBOXES_IGNORED_WARNING
 }
 
 export interface SwitchReading {
@@ -134,6 +143,11 @@ export function requireEnquiries(switches: Pick<FilesAndMessagesSwitches, 'enqui
 /** Refuses, as `unavailable`, while the app reads no mailboxes. */
 export function requireMailboxes(switches: Pick<FilesAndMessagesSwitches, 'enquiries' | 'mailboxes'> = filesSwitches()): void {
   if (!readsMailboxes(switches)) throw new UserFacingError('unavailable', MAILBOXES_OFF)
+}
+
+/** Refuses, as `unavailable`, while the app reads no Microsoft 365 mailboxes. */
+export function requireMicrosoftMailboxes(switches: Pick<FilesAndMessagesSwitches, 'enquiries' | 'mailboxes' | 'microsoftMailboxes'> = filesSwitches()): void {
+  if (!readsMicrosoft(switches)) throw new UserFacingError('unavailable', MICROSOFT_MAILBOXES_OFF)
 }
 
 /** Refuses, as `unavailable`, while group reminders are switched off. */
