@@ -513,7 +513,11 @@ const VERB_WORDS: Record<string, string> = {
   removefile: 'file taken off a step',
   asked: 'client asked',
   end: 'ended',
-  savesettings: 'settings changed'
+  savesettings: 'settings changed',
+  // Proposals and letters (block 11H).
+  write: 'written',
+  change: 'changed',
+  make: 'made'
 }
 
 /** The areas the actions start with, in words. */
@@ -525,6 +529,7 @@ const AREA_WORDS: Record<string, string> = {
   hmrc: 'HMRC submissions',
   onboarding: 'Onboarding gaps',
   clientOnboarding: 'Onboarding',
+  letters: 'Proposals and letters',
   aml: 'AML',
   issues: 'Data issues',
   audit: 'Audit log',

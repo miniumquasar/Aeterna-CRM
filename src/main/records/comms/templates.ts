@@ -190,7 +190,8 @@ export function ensureDefaultTemplates(db: Db, now: Date): number {
 
 const long = (d: CivilDate | null | undefined): string => (d ? formatCivilDate(d, 'long') : '')
 const lowerFirst = (s: string): string => s.charAt(0).toLowerCase() + s.slice(1)
-const firstName = (name: string): string => name.trim().split(/\s+/)[0] ?? name
+/** What somebody is called in a greeting. */
+export const firstName = (name: string): string => name.trim().split(/\s+/)[0] ?? name
 
 interface OldestInvoice {
   number: string

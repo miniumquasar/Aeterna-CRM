@@ -10,7 +10,9 @@
  * with the times and the people they had, and the enquiry's folder becomes
  * the client's. The enquiry stays, won, with its steps and the client's name.
  *
- * What was kept encrypted with it goes into the client's encrypted store.
+ * What was kept encrypted with it goes into the client's encrypted store. Its
+ * proposals go with it, and the services of the one it accepted go on the
+ * client's record (block 11H).
  *
  * All of it or none of it. The disk can't take part in a transaction, so the
  * kept files are copied into the store first (the messages domain's part,
@@ -35,6 +37,7 @@ import { checkedCode, peekNextCode } from '../records/clients/codes'
 import { saveContact } from '../records/clients/contacts'
 import { enquiryFor } from './access'
 import { getEnquiry, requireOpen } from './enquiries'
+import { passLetters } from './letters/course'
 import { messagesKeeper, type KeptForClient } from './messages-keeper'
 import { writeEntry } from './timeline'
 
@@ -78,11 +81,12 @@ function convert(db: Db, actor: Actor, id: number, given: { type: string | null;
   const entries = moveTimeline(db, id, client.id)
   if (enquiry.folder_id !== null && folderName !== null) takeOver(db, enquiry.folder_id, client.id, folderName, actor, now)
   const files = kept?.give(client.id, now) ?? 0
+  const letters = passLetters(db, actor, id, client.id, now)
   // The folder is the client's now, so the enquiry names it no more.
   db.prepare("UPDATE enquiries SET status = 'won', client_id = ?, won_at = ?, folder_id = NULL WHERE id = ?").run(client.id, now.toISOString(), id)
   writeEntry(db, { enquiryId: id, kind: 'step', movedTo: 'won', happenedAt: now.toISOString(), authorId: actor.id }, actor.id, now)
   recordChange(db, actor, { action: 'enquiries.convert', entity: 'enquiry', entityId: id, clientId: client.id, summary: 'Made an enquiry a client', after: { entries, folder: folderName !== null, keptFiles: files } }, now)
-  return { enquiry: getEnquiry(db, actor, id), client, notes: [...notes, ...(kept?.notes ?? [])] }
+  return { enquiry: getEnquiry(db, actor, id), client, notes: [...notes, ...letters, ...(kept?.notes ?? [])] }
 }
 
 /** Makes an open enquiry a client. Refused in words, with nothing changed, when any part of it can't be done. */

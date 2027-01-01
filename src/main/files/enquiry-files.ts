@@ -6,8 +6,10 @@
  * folder under `Enquiries`. Whose enquiry a file is, and so who may open it, is
  * asked of the intake domain's keeper (enquiry-folders.ts); with nobody
  * registered none can be. Tags, renaming, moving and sealing come with the
- * client: a file here is only added, opened and shown.
+ * client: a file here is only added, opened, shown and, for a proposal (block
+ * 11H), read to go with an email.
  */
+import { lstat, readFile } from 'node:fs/promises'
 import { extname } from 'node:path'
 import type { EnquiryFile, EnquiryFiles, FileLocationState, OpenFileResult } from '@shared/contracts/files'
 import type { ClientFileSource, ClientFileState } from '@shared/domain/files'
@@ -18,6 +20,7 @@ import { conflict, notFound, UserFacingError } from '../ipc/errors'
 import { record, requiredId } from '../ipc/input'
 import { opensDirectly } from '../records/comms/documents'
 import { enquiryFolder, enquiryKeeper, type EnquiryKeeper } from './enquiry-folders'
+import { REACH_LIMIT_MS, within } from './location'
 import { subFolderOf } from './names'
 import { openAt, type OpenDeps } from './open'
 import { enquiryFolderOnDisk, fileOnDisk, type PlaceDeps } from './place'
@@ -97,4 +100,16 @@ export async function openEnquiryFolder(db: Db, actor: Actor, req: unknown, deps
   const folderId = folderOfEnquiry(db, actor, req, 'open', now)
   const { dir } = await enquiryFolderOnDisk(db, folderId, await deps.place(), now)
   if (await deps.platform.openPath(dir)) throw new UserFacingError('unavailable', 'The folder couldn’t be opened in a window on this PC.')
+}
+
+/** Reads a file of an enquiry's whole, to go with an email to them (block 11H). Refused in words when it is more than an email may hold. */
+export async function readEnquiryFile(db: Db, actor: Actor, id: number, mostBytes: number, deps: Pick<OpenDeps, 'place'>, now: Date): Promise<{ id: number; name: string; content: Buffer }> {
+  const { path, fileName, place } = await fileOfEnquiry(db, actor, { id }, deps, now)
+  const limitMs = place.limitMs ?? REACH_LIMIT_MS
+  const { size } = await within(limitMs, () => lstat(path))
+  if (size > mostBytes) throw conflict(`${fileName} is larger than an email from here takes. A manager or a partner changes that in Settings → Email.`, 'files')
+  const content = await within(60_000 + size / 1_000, () => readFile(path)).catch(() => {
+    throw new UserFacingError('unavailable', `${fileName} couldn’t be read, so nothing was sent. It may be open in another program.`, 'files')
+  })
+  return { id, name: fileName, content }
 }

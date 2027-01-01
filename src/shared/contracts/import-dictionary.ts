@@ -210,6 +210,21 @@ export const DICTIONARY_TABLES: readonly TableSpec[] = [
     description: 'The client’s files that were put on a step of their onboarding checklist.'
   },
   {
+    table: 'letters', label: 'Proposals and letters', domain: 'clients', grain: 'proposal or letter', browse: 'managers', client: CLIENT, orderBy: 'updated_at', bools: ['plus_vat'],
+    labels: {
+      ...BY, enquiry_id: 'Enquiry', body: 'Text', plus_vat: 'Fees are before VAT', state: 'How far it has got', valid_until: 'Open until', to_name: 'Previous accountant', to_email: 'Their email address', to_address: 'Their address',
+      made_at: 'Made into a PDF', client_file_id: 'The PDF', file_name: 'The PDF’s name', sent_on: 'Sent', message_id: 'Its email’s Message-ID',
+      closed_on: 'Answered or withdrawn', answer_file_id: 'Signed copy or answer', answer_file_name: 'Its name', answer_note: 'Where it is kept'
+    },
+    description: 'Each proposal, engagement letter and clearance letter the app has written: its text, whom it is for, when it went and what came of it.'
+  },
+  {
+    table: 'letter_lines', label: 'Services and fees in letters', domain: 'clients', grain: 'service in a letter', browse: 'managers', orderBy: 'letter_id',
+    client: { kind: 'via', column: 'letter_id', table: 'letters', key: 'id', clientColumn: 'client_id' },
+    labels: { letter_id: 'Letter', about: 'What is included', fee_pence: 'Fee' },
+    description: 'The services a proposal or an engagement letter lists, with the fee for each and how often it is charged.'
+  },
+  {
     table: 'messages', label: 'Messages held for review', domain: 'communications', grain: 'message', browse: 'managers', client: CLIENT, orderBy: 'sent_at',
     labels: {
       state: 'What became of it', source: 'How it came', outside_id: 'Message ID', sender_name: 'Sender', sender_address: 'Address or number', sender_key: 'Matched by', sent_at: 'Sent', delete_on: 'Deleted on',

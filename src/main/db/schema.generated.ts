@@ -2028,6 +2028,77 @@ export const SCHEMA: readonly TableDescription[] = [
     ]
   },
   {
+    name: 'letter_lines',
+    strict: true,
+    withoutRowid: false,
+    columns: [
+      { name: 'id', type: 'INTEGER', notNull: false, default: null, primaryKey: 1 },
+      { name: 'letter_id', type: 'INTEGER', notNull: true, default: null, primaryKey: 0 },
+      { name: 'position', type: 'INTEGER', notNull: true, default: null, primaryKey: 0 },
+      { name: 'service', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'label', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'about', type: 'TEXT', notNull: true, default: "''", primaryKey: 0 },
+      { name: 'frequency', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'fee_pence', type: 'INTEGER', notNull: false, default: null, primaryKey: 0 }
+    ],
+    foreignKeys: [
+      { columns: ['letter_id'], table: 'letters', references: ['id'], onUpdate: 'NO ACTION', onDelete: 'CASCADE' }
+    ],
+    indexes: [
+      { name: 'letter_lines_order', unique: true, origin: 'index', columns: ['letter_id', 'position'], partial: false, sql: 'CREATE UNIQUE INDEX letter_lines_order ON letter_lines(letter_id, position)' }
+    ]
+  },
+  {
+    name: 'letters',
+    strict: true,
+    withoutRowid: false,
+    columns: [
+      { name: 'id', type: 'INTEGER', notNull: false, default: null, primaryKey: 1 },
+      { name: 'kind', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'client_id', type: 'INTEGER', notNull: false, default: null, primaryKey: 0 },
+      { name: 'enquiry_id', type: 'INTEGER', notNull: false, default: null, primaryKey: 0 },
+      { name: 'title', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'body', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'plus_vat', type: 'INTEGER', notNull: true, default: '0', primaryKey: 0 },
+      { name: 'state', type: 'TEXT', notNull: true, default: "'draft'", primaryKey: 0 },
+      { name: 'valid_until', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'to_name', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'to_email', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'to_address', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'made_at', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'client_file_id', type: 'INTEGER', notNull: false, default: null, primaryKey: 0 },
+      { name: 'file_name', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'sent_on', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'message_id', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'closed_on', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'answer_file_id', type: 'INTEGER', notNull: false, default: null, primaryKey: 0 },
+      { name: 'answer_file_name', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'answer_note', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'created_at', type: 'TEXT', notNull: true, default: "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", primaryKey: 0 },
+      { name: 'updated_at', type: 'TEXT', notNull: true, default: "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", primaryKey: 0 },
+      { name: 'created_by', type: 'INTEGER', notNull: false, default: null, primaryKey: 0 },
+      { name: 'updated_by', type: 'INTEGER', notNull: false, default: null, primaryKey: 0 }
+    ],
+    foreignKeys: [
+      { columns: ['client_id'], table: 'clients', references: ['id'], onUpdate: 'NO ACTION', onDelete: 'CASCADE' },
+      { columns: ['enquiry_id'], table: 'enquiries', references: ['id'], onUpdate: 'NO ACTION', onDelete: 'CASCADE' },
+      { columns: ['client_file_id'], table: 'client_files', references: ['id'], onUpdate: 'NO ACTION', onDelete: 'SET NULL' },
+      { columns: ['answer_file_id'], table: 'client_files', references: ['id'], onUpdate: 'NO ACTION', onDelete: 'SET NULL' },
+      { columns: ['created_by'], table: 'users', references: ['id'], onUpdate: 'NO ACTION', onDelete: 'SET NULL' },
+      { columns: ['updated_by'], table: 'users', references: ['id'], onUpdate: 'NO ACTION', onDelete: 'SET NULL' }
+    ],
+    indexes: [
+      { name: 'letters_answer_file', unique: false, origin: 'index', columns: ['answer_file_id'], partial: true, sql: 'CREATE INDEX letters_answer_file ON letters(answer_file_id) WHERE answer_file_id IS NOT NULL' },
+      { name: 'letters_client', unique: false, origin: 'index', columns: ['client_id'], partial: true, sql: 'CREATE INDEX letters_client ON letters(client_id) WHERE client_id IS NOT NULL' },
+      { name: 'letters_client_file', unique: false, origin: 'index', columns: ['client_file_id'], partial: true, sql: 'CREATE INDEX letters_client_file ON letters(client_file_id) WHERE client_file_id IS NOT NULL' },
+      { name: 'letters_created_by', unique: false, origin: 'index', columns: ['created_by'], partial: true, sql: 'CREATE INDEX letters_created_by ON letters(created_by) WHERE created_by IS NOT NULL' },
+      { name: 'letters_enquiry', unique: false, origin: 'index', columns: ['enquiry_id'], partial: true, sql: 'CREATE INDEX letters_enquiry ON letters(enquiry_id) WHERE enquiry_id IS NOT NULL' },
+      { name: 'letters_message', unique: false, origin: 'index', columns: ['message_id'], partial: true, sql: 'CREATE INDEX letters_message ON letters(message_id) WHERE message_id IS NOT NULL' },
+      { name: 'letters_open', unique: false, origin: 'index', columns: ['state'], partial: true, sql: "CREATE INDEX letters_open ON letters(state) WHERE state IN ('draft', 'ready', 'sent')" },
+      { name: 'letters_updated_by', unique: false, origin: 'index', columns: ['updated_by'], partial: true, sql: 'CREATE INDEX letters_updated_by ON letters(updated_by) WHERE updated_by IS NOT NULL' }
+    ]
+  },
+  {
     name: 'licence_keys',
     strict: true,
     withoutRowid: false,
@@ -4212,6 +4283,47 @@ export interface ItsaStatusRow {
   last_seen_at: string
 }
 
+/** A row of `letter_lines`. */
+export interface LetterLinesRow {
+  id: number
+  letter_id: number
+  position: number
+  service: string
+  label: string
+  about: string
+  frequency: string
+  fee_pence: number | null
+}
+
+/** A row of `letters`. */
+export interface LettersRow {
+  id: number
+  kind: string
+  client_id: number | null
+  enquiry_id: number | null
+  title: string
+  body: string
+  plus_vat: number
+  state: string
+  valid_until: string | null
+  to_name: string | null
+  to_email: string | null
+  to_address: string | null
+  made_at: string | null
+  client_file_id: number | null
+  file_name: string | null
+  sent_on: string | null
+  message_id: string | null
+  closed_on: string | null
+  answer_file_id: number | null
+  answer_file_name: string | null
+  answer_note: string | null
+  created_at: string
+  updated_at: string
+  created_by: number | null
+  updated_by: number | null
+}
+
 /** A row of `licence_keys`. */
 export interface LicenceKeysRow {
   id: number
@@ -4832,6 +4944,8 @@ export interface Tables {
   itsa_calculations: ItsaCalculationsRow
   itsa_obligations: ItsaObligationsRow
   itsa_status: ItsaStatusRow
+  letter_lines: LetterLinesRow
+  letters: LettersRow
   licence_keys: LicenceKeysRow
   licence_state: LicenceStateRow
   mailbox_folders: MailboxFoldersRow

@@ -20,6 +20,7 @@ import { integrationsChannels, type IntegrationsContract } from '../contracts/in
 import { licenceChannels, type LicenceContract } from '../contracts/licence'
 import { groupMessagesChannels, type GroupMessagesContract } from '../contracts/group-messages'
 import { clientOnboardingChannels, type OnboardingContract } from '../contracts/onboarding'
+import { lettersChannels, type LettersContract } from '../contracts/letters'
 import { mailboxesChannels, type MailboxesContract } from '../contracts/mailboxes'
 import { messagesChannels, type MessagesContract } from '../contracts/messages'
 import { referencesChannels, type ReferencesContract } from '../contracts/references'
@@ -47,7 +48,8 @@ export interface ApiContract
     MessagesContract,
     MailboxesContract,
     GroupMessagesContract,
-    OnboardingContract {}
+    OnboardingContract,
+    LettersContract {}
 
 /** Every channel name, e.g. 'clients.list'. */
 export type Channel = keyof ApiContract & string
@@ -78,7 +80,8 @@ export const CHANNEL_TABLES = {
   messages: messagesChannels,
   mailboxes: mailboxesChannels,
   groupMessages: groupMessagesChannels,
-  clientOnboarding: clientOnboardingChannels
+  clientOnboarding: clientOnboardingChannels,
+  letters: lettersChannels
 } as const
 
 export type ContractDomain = keyof typeof CHANNEL_TABLES
@@ -104,7 +107,8 @@ const composed = {
   ...messagesChannels,
   ...mailboxesChannels,
   ...groupMessagesChannels,
-  ...clientOnboardingChannels
+  ...clientOnboardingChannels,
+  ...lettersChannels
 } satisfies ChannelTable<ApiContract>
 
 /** The runtime table: every channel's flags. The bridge and the registry refuse anything not in it. */

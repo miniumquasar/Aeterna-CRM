@@ -10,8 +10,8 @@
  * settings; only the calls that start guarded work read the constant.
  *
  * Block 11B's switch, `clientFolders`, stays off until P11.71; block 11C's,
- * `enquiries`, block 11D's, `mailboxes`, block 11E's, `groupReminders`, and
- * block 11G's, `onboarding`, until that block's last task. The handlers read them through
+ * `enquiries`, block 11D's, `mailboxes`, block 11E's, `groupReminders`, block
+ * 11G's, `onboarding`, and block 11H's, `letters`, until that block's last task. The handlers read them through
  * src/main/files/switch.ts, and the page is told which switches are on through
  * the bridge (below). Each later block adds its own switch here.
  */
@@ -63,6 +63,16 @@ export interface FilesAndMessagesSwitches {
    * after its own Installer pass.
    */
   readonly onboarding: boolean
+  /**
+   * Proposals and letters (block 11H, 08 §10; OD-158): the practice's fee
+   * table and wording, and the proposals, engagement letters and clearance
+   * letters written from them. A letter is a file in a folder, so it needs
+   * `clientFolders`: with that switch off this one changes nothing. With
+   * `enquiries` a proposal can go to an enquiry, with `mailboxes` a letter's
+   * file goes with its email, and with `onboarding` a letter settles its step.
+   * Off until its switch-on task, after its own Installer pass.
+   */
+  readonly letters: boolean
 }
 
 export const FILES_AND_MESSAGES: FilesAndMessagesSwitches = Object.freeze({
@@ -70,7 +80,8 @@ export const FILES_AND_MESSAGES: FilesAndMessagesSwitches = Object.freeze({
   enquiries: false,
   mailboxes: false,
   groupReminders: false,
-  onboarding: false
+  onboarding: false,
+  letters: false
 })
 
 /**
@@ -94,17 +105,21 @@ export const GROUP_REMINDERS_OVERRIDE = 'AETERNA_GROUP_REMINDERS'
 /** The same, for onboarding: AETERNA_ONBOARDING=1. */
 export const ONBOARDING_OVERRIDE = 'AETERNA_ONBOARDING'
 
+/** The same, for proposals and letters: AETERNA_LETTERS=1, with AETERNA_CLIENT_FOLDERS=1. */
+export const LETTERS_OVERRIDE = 'AETERNA_LETTERS'
+
 /** Which variable turns which switch on, for a copy run from source. */
 export const SWITCH_OVERRIDES: Readonly<Record<keyof FilesAndMessagesSwitches, string>> = Object.freeze({
   clientFolders: CLIENT_FOLDERS_OVERRIDE,
   enquiries: ENQUIRIES_OVERRIDE,
   mailboxes: MAILBOXES_OVERRIDE,
   groupReminders: GROUP_REMINDERS_OVERRIDE,
-  onboarding: ONBOARDING_OVERRIDE
+  onboarding: ONBOARDING_OVERRIDE,
+  letters: LETTERS_OVERRIDE
 })
 
 /** Every switch's name, in the order they are told. */
-export const SWITCH_NAMES = ['clientFolders', 'enquiries', 'mailboxes', 'groupReminders', 'onboarding'] as const satisfies ReadonlyArray<keyof FilesAndMessagesSwitches>
+export const SWITCH_NAMES = ['clientFolders', 'enquiries', 'mailboxes', 'groupReminders', 'onboarding', 'letters'] as const satisfies ReadonlyArray<keyof FilesAndMessagesSwitches>
 
 /**
  * How the main process tells the page's process which switches are on: one
@@ -123,6 +138,9 @@ export const SWITCHES_ARGUMENT = '--aeterna-switches='
 
 /** Whether the app reads mailboxes: its switch is on, and so is the review list's, where what it can't place waits. */
 export const readsMailboxes = (switches: Pick<FilesAndMessagesSwitches, 'enquiries' | 'mailboxes'>): boolean => switches.enquiries && switches.mailboxes
+
+/** Whether the app writes proposals and letters: its switch is on, and so are the client folders their files go to. */
+export const writesLetters = (switches: Pick<FilesAndMessagesSwitches, 'clientFolders' | 'letters'>): boolean => switches.clientFolders && switches.letters
 
 /** The argument that tells these switches. */
 export function switchesArgument(switches: FilesAndMessagesSwitches): string {

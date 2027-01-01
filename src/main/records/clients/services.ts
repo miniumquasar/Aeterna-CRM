@@ -35,7 +35,7 @@ interface ServiceRow {
   notes: string | null
 }
 
-const REPEATABLE = new Set(['other', 'tax_advice'])
+export const REPEATABLE: ReadonlySet<string> = new Set(['other', 'tax_advice'])
 
 function toService(r: ServiceRow): ClientService {
   return {

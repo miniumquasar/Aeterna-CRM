@@ -96,6 +96,7 @@ import { DEADLINE_KINDS, HMRC_SUBMISSION_KINDS, ITSA_YEAR_STATUSES } from '@shar
 import { ENQUIRY_ENTRY_KINDS, ENQUIRY_SOURCES, ENQUIRY_STATUSES, LOST_REASONS } from '@shared/domain/intake'
 import { GROUP_ITEM_STATES, GROUP_STATES, LEFT_OUT_FOR, PAUSED_FOR } from '@shared/domain/group-messages'
 import { MAIL_FOLDERS, MAIL_SECURITIES } from '@shared/domain/mailboxes'
+import { LETTER_KINDS, LETTER_STATES } from '@shared/domain/letters'
 import { ONBOARDING_STATES, STEP_ASKED, STEP_KINDS, STEP_STATES } from '@shared/domain/onboarding'
 import { MESSAGE_CHANNELS, MESSAGE_FILE_STATES, MESSAGE_PARTS, MESSAGE_SOURCES, MESSAGE_STATES, MESSAGE_WAITS, SENDER_RULES } from '@shared/domain/messages'
 import { AUTHORISATION_METHODS, AUTHORISATION_STATUSES, CONSENT_METHODS, LOGIN_KINDS, SECRET_FIELDS } from '@shared/domain/reference-types'
@@ -194,6 +195,9 @@ const SHARED: Record<string, readonly string[]> = {
   'group_messages.channel': MESSAGE_CHANNELS,
   'group_messages.paused_for': PAUSED_FOR,
   'group_messages.state': GROUP_STATES,
+  'letter_lines.frequency': SERVICE_FREQUENCIES,
+  'letters.kind': LETTER_KINDS,
+  'letters.state': LETTER_STATES,
   'mailbox_folders.role': MAIL_FOLDERS,
   'mailboxes.security': MAIL_SECURITIES,
   'message_files.category': DOCUMENT_CATEGORIES,

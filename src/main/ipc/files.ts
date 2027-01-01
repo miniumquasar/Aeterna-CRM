@@ -201,7 +201,7 @@ const NOT_READY_HERE: Record<NotReady, string> = {
 }
 
 /** What an action on a client's files needs of this PC: its path to the place, found ready just now, and the app's own data folder. Refused in words while the place is not ready here. */
-async function readyPlace(db: Db): Promise<AddDeps> {
+export async function readyPlace(db: Db): Promise<AddDeps> {
   const found = await locationState(db, { pcFolder: placePaths()?.pcFolder })
   if (found.state !== 'ready') throw conflict(NOT_READY_HERE[found.state])
   // A place is ready only through this PC's own folder, so the data folder's paths are set.
@@ -287,7 +287,7 @@ function droppedPaths(value: unknown): string[] {
 }
 
 /** What opening and showing need. The place is asked for only when a file in a folder is to be reached, and the documents store only for a sealed file. */
-const openDeps = (db: Db): OpenDeps => ({ place: () => readyPlace(db), platform: commsPlatform(), documents: documentDeps })
+export const openDeps = (db: Db): OpenDeps => ({ place: () => readyPlace(db), platform: commsPlatform(), documents: documentDeps })
 
 /** What renaming, moving, sealing and unsealing need. The place is asked for only when a file in a folder is to be reached or put there, and the documents store only for a sealed file or one to seal. */
 const changeDeps = (db: Db): ChangeDeps => ({ place: () => readyPlace(db), documents: documentDeps })

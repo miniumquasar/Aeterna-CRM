@@ -420,6 +420,8 @@ const ACCESS = {
   'groupMessages.savePace': 'no client data', // a number of seconds, for the practice
   'clientOnboarding.settings': 'no client data', // the practice's own list of steps
   'clientOnboarding.saveSettings': 'no client data',
+  'letters.settings': 'no client data', // the practice's fee table and wording, for whoever writes a letter
+  'letters.saveSettings': 'no client data',
   'intake.saveSettings': 'no client data', // a partner; what a shorter period would bring due is answered as counts, over the practice
 } as const satisfies Partial<Record<Channel, ChannelAccess>>
 
