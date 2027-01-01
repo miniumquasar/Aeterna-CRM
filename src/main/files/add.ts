@@ -31,7 +31,8 @@
  * A file the app holds encrypted, one that came with a message (block 11C),
  * is added in the same way: instead of a path it is given as a name, a size
  * and what writes it (FileToWrite), so it never lies plain anywhere but in the
- * folder it is meant for. It came from the internet, so it is marked so.
+ * folder it is meant for. It came from the internet, so it is marked so; one
+ * the app wrote itself, a letter (block 11H), isn't.
  * recordSealedCopy() makes one a sealed file instead, once the store has it.
  *
  * addSealedFiles() adds files sealed from the start (08 §5.5): how an
@@ -112,6 +113,8 @@ export interface FileToWrite {
   /** The name it is to have; made safe here, and numbered if the folder has one like it. */
   fileName: string
   sizeBytes: number
+  /** Made by the app itself, as a letter is, so it isn't marked as having come from the internet. */
+  ownWork?: true
   /** Writes it whole to a path where nothing is yet, or refuses in words and leaves nothing there. */
   writeTo(target: string): Promise<void>
   /** Called inside the change that writes the file's record, with its number. */
@@ -271,7 +274,7 @@ async function copyIn(
     let sha256: string
     try {
       await within(timeFor(size), () => (typeof given === 'string' ? copy(given, working) : given.writeTo(working)))
-      if (held) markFromInternet(working)
+      if (held && !held.ownWork) markFromInternet(working)
       // The copy is this account's to change, whatever the file it came from allowed; then it is made durable.
       await within(limitMs, () => chmod(working, (mode & 0o777) | 0o600))
       const handle = await within(limitMs, () => open(working, 'r+'))
