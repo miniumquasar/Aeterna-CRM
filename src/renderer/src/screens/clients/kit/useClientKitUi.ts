@@ -34,7 +34,9 @@ export const CLIENT_QUERIES: readonly Channel[] = [
   'clients.contacts',
   'clients.services',
   'clients.registers',
-  'clients.deleteCheck'
+  'clients.deleteCheck',
+  // Their status starts and ends the checklist, and the letter's date settles a step of it.
+  'clientOnboarding.get'
 ]
 
 // ── Copying ─────────────────────────────────────────────────────────────────

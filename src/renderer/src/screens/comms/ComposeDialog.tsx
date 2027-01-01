@@ -10,7 +10,7 @@
  * dialog until it is read; then useComposeForm() holds the form and
  * ComposeDialogView draws what it returns.
  */
-import type { Communication } from '@shared/contracts/comms'
+import type { Communication, MergeInput } from '@shared/contracts/comms'
 import { GlassModal, Loading, LoadProblem } from '@renderer/components/ui'
 import { AttachedFilesView } from './AttachedFilesView'
 import { ComposeDialogView } from './ComposeDialogView'
@@ -23,13 +23,17 @@ export interface ComposeDialogProps {
   mode: ComposeMode
   /** A template to start from. */
   templateKey?: string | null
+  /** What the template is filled with that no record holds. */
+  values?: MergeInput['values']
   /** An email of the client's to answer. */
   answers?: Communication
+  /** Told once it has gone, or has been handed to the mail app or WhatsApp. */
+  onSent?: () => void
   onClose: () => void
 }
 
-export function ComposeDialog({ clientId, mode, templateKey, answers, onClose }: ComposeDialogProps): JSX.Element {
-  const opening = useComposeDialog(clientId, templateKey)
+export function ComposeDialog({ clientId, mode, templateKey, values, answers, onSent, onClose }: ComposeDialogProps): JSX.Element {
+  const opening = useComposeDialog(clientId, templateKey, values)
   if (opening.state !== 'ready') {
     return (
       <GlassModal open onClose={onClose} title={composeTitle(mode)} size="lg">
@@ -37,11 +41,11 @@ export function ComposeDialog({ clientId, mode, templateKey, answers, onClose }:
       </GlassModal>
     )
   }
-  return <ComposeForm start={{ ...opening.start, answers: answers ?? null }} mode={mode} onClose={onClose} />
+  return <ComposeForm start={{ ...opening.start, answers: answers ?? null }} mode={mode} onSent={onSent} onClose={onClose} />
 }
 
 /** The form, once what it starts from is read: its state starts afresh from that. */
-function ComposeForm({ start, mode, onClose }: { start: ComposeStart; mode: ComposeMode; onClose: () => void }): JSX.Element {
-  const form = useComposeForm(start, mode, onClose)
+function ComposeForm({ start, mode, onSent, onClose }: { start: ComposeStart; mode: ComposeMode; onSent?: () => void; onClose: () => void }): JSX.Element {
+  const form = useComposeForm(start, mode, onClose, onSent)
   return <ComposeDialogView {...form} attached={form.attached && <AttachedFilesView {...form.attached} />} />
 }

@@ -8,11 +8,12 @@
  * While the `clientFolders` switch is on (block 11B, 08 §5.3), the tab whose
  * id is `documents` is the files domain's Files tab: titled "Files" and
  * drawing ClientFilesTab, under the same id, so every link to the tab still
- * works. With the switch off the list is the twelve tabs below, unchanged.
- * CLIENT_FILE_TABS is that list for the switches the page goes by.
+ * works. While `onboarding` is on (block 11G, 08 §9), the intake domain's
+ * Onboarding tab comes after Overview. With both off the list is the twelve
+ * tabs below, unchanged. CLIENT_FILE_TABS is that list for the switches the page goes by.
  */
 import { lazy, type ComponentType, type LazyExoticComponent } from 'react'
-import { Building2, CalendarClock, FileText, FolderKanban, FolderOpen, IdCard, Landmark, LayoutDashboard, ListTree, MessagesSquare, ShieldCheck, TriangleAlert, Users, type LucideIcon } from 'lucide-react'
+import { Building2, CalendarClock, ClipboardCheck, FileText, FolderKanban, FolderOpen, IdCard, Landmark, LayoutDashboard, ListTree, MessagesSquare, ShieldCheck, TriangleAlert, Users, type LucideIcon } from 'lucide-react'
 import type { Role } from '@shared/domain/roles'
 import type { FilesAndMessagesSwitches } from '@shared/files-and-messages'
 import { currentSwitches } from '@renderer/lib/switches'
@@ -23,6 +24,7 @@ export interface ClientFileTabProps {
 
 export type ClientFileTabId =
   | 'overview'
+  | 'onboarding'
   | 'contacts'
   | 'registers'
   | 'deadlines'
@@ -64,10 +66,14 @@ const TABS: readonly ClientFileTab[] = [
 /** The Files tab, which takes the Documents tab's place, and its id, while client folders are switched on. */
 const FILES: ClientFileTab = { id: 'documents', title: 'Files', icon: FolderOpen, minRole: 'staff', component: tab(() => import('../files/ClientFilesTab')) }
 
+/** The Onboarding tab, after Overview, while onboarding is switched on. */
+const ONBOARDING: ClientFileTab = { id: 'onboarding', title: 'Onboarding', icon: ClipboardCheck, minRole: 'staff', component: tab(() => import('../onboarding/ClientOnboardingTab')) }
+
 /** The tabs for these switches, in order. */
 export function clientFileTabsFor(switches: FilesAndMessagesSwitches): readonly ClientFileTab[] {
-  if (!switches.clientFolders) return TABS
-  return TABS.map((t) => (t.id === FILES.id ? FILES : t))
+  if (!switches.clientFolders && !switches.onboarding) return TABS
+  const tabs = switches.clientFolders ? TABS.map((t) => (t.id === FILES.id ? FILES : t)) : TABS
+  return switches.onboarding ? tabs.flatMap((t) => (t.id === 'overview' ? [t, ONBOARDING] : [t])) : tabs
 }
 
 export const CLIENT_FILE_TABS: readonly ClientFileTab[] = clientFileTabsFor(currentSwitches())

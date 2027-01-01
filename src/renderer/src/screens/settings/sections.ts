@@ -15,15 +15,16 @@
  *   clientFolders             files        ClientFoldersSection.tsx (only while the clientFolders switch is on)
  *   enquiries                 intake       EnquiriesSection.tsx (only while the enquiries switch is on)
  *   mailboxes                 messages     MailboxesSection.tsx (only while mailboxes are read)
+ *   onboarding                intake       OnboardingSection.tsx (only while the onboarding switch is on)
  *
  * sectionsFor(switches) gives the list for a set of Phase 11 switches
- * (08 §5 and §6): today's thirteen, with Client folders and Enquiries and
- * messages after Backups, and Mailboxes after Email, while their switches
- * are on. SETTINGS_SECTIONS is that list for the switches the page goes by
+ * (08 §5 and §6): today's thirteen, with Client folders, Enquiries and
+ * messages and Onboarding after Backups, and Mailboxes after Email, while
+ * their switches are on. SETTINGS_SECTIONS is that list for the switches the page goes by
  * (lib/switches.ts), so it is today's list while they are off.
  */
 import { lazy, type ComponentType, type LazyExoticComponent } from 'react'
-import { BadgePoundSterling, Bell, Building, DatabaseBackup, FileSpreadsheet, FolderTree, KeyRound, Landmark, LockKeyhole, Mail, Mailbox, MailQuestion, Palette, Sparkles, UserRound, Users, type LucideIcon } from 'lucide-react'
+import { BadgePoundSterling, Bell, Building, ClipboardCheck, DatabaseBackup, FileSpreadsheet, FolderTree, KeyRound, Landmark, LockKeyhole, Mail, Mailbox, MailQuestion, Palette, Sparkles, UserRound, Users, type LucideIcon } from 'lucide-react'
 import type { Role } from '@shared/domain/roles'
 import { readsMailboxes, type FilesAndMessagesSwitches } from '@shared/files-and-messages'
 import { currentSwitches } from '@renderer/lib/switches'
@@ -45,6 +46,7 @@ export type SettingsSectionId =
   | 'clientFolders'
   | 'enquiries'
   | 'mailboxes'
+  | 'onboarding'
 
 export interface SettingsSection {
   id: SettingsSectionId
@@ -92,6 +94,16 @@ const ENQUIRIES: SettingsSection = {
   component: lazy(() => import('./EnquiriesSection'))
 }
 
+/** Settings → Onboarding: listed after those, for managers and partners, only while onboarding is switched on. */
+const ONBOARDING: SettingsSection = {
+  id: 'onboarding',
+  title: 'Onboarding',
+  description: 'The steps for a new client, and reminders',
+  icon: ClipboardCheck,
+  minRole: 'manager',
+  component: lazy(() => import('./OnboardingSection'))
+}
+
 /** Settings → Mailboxes: listed after Email, for managers and partners, only while mailboxes are read. */
 const MAILBOXES: SettingsSection = {
   id: 'mailboxes',
@@ -104,7 +116,7 @@ const MAILBOXES: SettingsSection = {
 
 /** The sections for these switches, in order. */
 export function sectionsFor(switches: FilesAndMessagesSwitches): readonly SettingsSection[] {
-  const more = [...(switches.clientFolders ? [CLIENT_FOLDERS] : []), ...(switches.enquiries ? [ENQUIRIES] : [])]
+  const more = [...(switches.clientFolders ? [CLIENT_FOLDERS] : []), ...(switches.enquiries ? [ENQUIRIES] : []), ...(switches.onboarding ? [ONBOARDING] : [])]
   if (more.length === 0) return SECTIONS
   const email = SECTIONS.findIndex((s) => s.id === 'email') + 1
   const backups = SECTIONS.findIndex((s) => s.id === 'backups') + 1

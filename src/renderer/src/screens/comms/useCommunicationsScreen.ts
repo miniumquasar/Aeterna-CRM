@@ -11,7 +11,9 @@
  *    up today, read only while Conversations is shown with no client chosen;
  *  - `messages.held`, its first page, for how many messages wait on the
  *    Review list's tab: for a manager or a partner while the `enquiries`
- *    switch is on, and read again when a message comes or is dealt with.
+ *    switch is on, and read again when a message comes or is dealt with;
+ *  - `clientOnboarding.chasers`, for how many clients are to be asked again,
+ *    on the Chasers due tab, while the `onboarding` switch is on.
  *
  * Also here: the tab and the client, read from the route ({ clientId, tab });
  * the search and the filter, kept in useCommsState() while the app is open;
@@ -37,7 +39,7 @@ import { navigate } from '@renderer/stores/router'
 import { useActor } from '@renderer/stores/session'
 import { useCommsState } from './commsState'
 
-export type CommunicationsTab = 'conversations' | 'review' | 'group' | 'templates'
+export type CommunicationsTab = 'conversations' | 'review' | 'chasers' | 'group' | 'templates'
 
 /** A read that failed, with its error and a way to ask again. */
 export interface CommunicationsProblem {
@@ -47,12 +49,16 @@ export interface CommunicationsProblem {
 }
 
 export interface CommunicationsScreenState {
-  /** The tab shown: Templates, or the Review list or Group reminders where there is one, when the route asks for it; Conversations otherwise. */
+  /** The tab shown: Templates, or the Review list, Chasers due or Group reminders where there is one, when the route asks for it; Conversations otherwise. */
   tab: CommunicationsTab
   /** The Review list is a tab here: the switch is on, and the person is a manager or a partner. */
   reviews: boolean
   /** How many messages wait on it, once they have been read. */
   waiting: number | undefined
+  /** Chasers due is a tab here: its switch is on. */
+  onboards: boolean
+  /** How many clients are to be asked again, once they have been read. */
+  toAsk: number | undefined
   /** Group reminders is a tab here: its switch is on, and the person is a manager or a partner. */
   sendsToGroups: boolean
   /** Shows a tab; going back to Conversations keeps the chosen client. */
@@ -84,7 +90,8 @@ export function useCommunicationsScreen(params: RouteParams): CommunicationsScre
   const manages = roleAtLeast(useActor()?.role, 'manager')
   const reviews = manages && currentSwitches().enquiries
   const sendsToGroups = manages && currentSwitches().groupReminders
-  const tab: CommunicationsTab = params.tab === 'templates' ? 'templates' : params.tab === 'review' && reviews ? 'review' : params.tab === 'group' && sendsToGroups ? 'group' : 'conversations'
+  const onboards = currentSwitches().onboarding
+  const tab: CommunicationsTab = params.tab === 'templates' ? 'templates' : params.tab === 'review' && reviews ? 'review' : params.tab === 'chasers' && onboards ? 'chasers' : params.tab === 'group' && sendsToGroups ? 'group' : 'conversations'
 
   // A link's request for a dialog, kept until the client's conversation opens it; the address then names only the client.
   const paramsKey = JSON.stringify(params)
@@ -105,6 +112,7 @@ export function useCommunicationsScreen(params: RouteParams): CommunicationsScre
   const list = useApiQuery('comms.conversations', { search: query, filter: state.filter }, { enabled: conversations })
   const due = useApiQuery('comms.conversations', { filter: 'followUps' }, { enabled: conversations && clientId === null })
   const held = useApiQuery('messages.held', FIRST_PAGE, { enabled: reviews })
+  const chasers = useApiQuery('clientOnboarding.chasers', undefined, { enabled: onboards })
   const queryClient = useQueryClient()
   // The review list listens for itself while it is the tab shown, and the number is of the same read.
   useApiEvent('messages.changed', () => reviews && tab !== 'review' && void queryClient.invalidateQueries({ queryKey: ['messages.held'] }))
@@ -113,6 +121,8 @@ export function useCommunicationsScreen(params: RouteParams): CommunicationsScre
     tab,
     reviews,
     waiting: held.data && held.data.counts.email + held.data.counts.whatsapp,
+    onboards,
+    toAsk: chasers.data?.length,
     sendsToGroups,
     chooseTab: (id) => navigate('communications', id !== 'conversations' ? { tab: id } : clientId ? { clientId } : {}, { replace: true }),
     clientId,
