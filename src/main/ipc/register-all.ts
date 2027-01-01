@@ -20,6 +20,7 @@ import { registerIntegrationsHandlers } from './integrations'
 import { registerLicenceHandlers } from './licence'
 import { registerGroupMessagesHandlers } from './group-messages'
 import { registerClientOnboardingHandlers } from './client-onboarding'
+import { registerLettersHandlers } from './letters'
 import { registerMailboxesHandlers } from './mailboxes'
 import { registerMessagesHandlers } from './messages'
 import { registerReferencesHandlers } from './references'
@@ -47,7 +48,8 @@ export const DOMAIN_REGISTRARS: ReadonlyArray<readonly [ContractDomain, () => vo
   ['messages', registerMessagesHandlers],
   ['mailboxes', registerMailboxesHandlers],
   ['groupMessages', registerGroupMessagesHandlers],
-  ['clientOnboarding', registerClientOnboardingHandlers]
+  ['clientOnboarding', registerClientOnboardingHandlers],
+  ['letters', registerLettersHandlers]
 ]
 
 export function registerAllHandlers(): void {
