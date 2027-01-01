@@ -443,6 +443,20 @@ function answeredIn(db: Db, clientId: number, value: unknown): string | null {
   return known === null ? null : known.replace(/^<|>$/g, '')
 }
 
+const filesRefused = (method: EmailMethod): UserFacingError => conflict(`Files can’t be sent by ${EMAIL_METHOD_LABELS[method]} from here. Choose the SMTP server in Settings → Email to send files.`, 'files')
+
+/** Opens an email in the PC's mail app. True when its text was too long for that and is on the clipboard instead. */
+async function openInMailApp(email: OutgoingEmail, deps: EmailDeps): Promise<boolean> {
+  const { url, tooLong } = mailtoLink(email)
+  if (tooLong) deps.platform.copyToClipboard(email.body)
+  try {
+    await deps.platform.openExternal(url)
+  } catch {
+    throw new UserFacingError('unavailable', 'The mail app couldn’t be opened. Check this computer has a default mail app (in Windows: Settings → Apps → Default apps).')
+  }
+  return tooLong
+}
+
 const VIA: Record<EmailMethod, SentVia> = { mail_app: 'mail_app', smtp: 'smtp', microsoft365: 'microsoft365', resend: 'resend' }
 
 /**
@@ -469,7 +483,7 @@ export async function sendEmail(db: Db, actor: Actor, input: unknown, deps: Emai
   const method = emailMethod(db)
   const via = VIA[method]
   const source = emailFiles()
-  if (asked.length > 0 && (!source || HOW_FILES_GO[method] === 'refused')) throw conflict(`Files can’t be sent by ${EMAIL_METHOD_LABELS[method]} from here. Choose the SMTP server in Settings → Email to send files.`, 'files')
+  if (asked.length > 0 && (!source || HOW_FILES_GO[method] === 'refused')) throw filesRefused(method)
   const log = (status: 'pending' | 'opened', files: ReadonlyArray<{ id: number; name: string; sizeBytes: number }>): number =>
     db.transaction(() => {
       const id = recordMessage(db, actor, { clientId: client.client_id, channel: 'email', subject: checked.subject, body: checked.body, recipients: recipientsOf(checked), status, sentVia: via, templateKey, followUpOn }, now)
@@ -480,13 +494,7 @@ export async function sendEmail(db: Db, actor: Actor, input: unknown, deps: Emai
   if (method === 'mail_app') {
     // First, so that one which isn't there is said before anything opens.
     const shown = source && asked.length > 0 ? await source.show(db, actor, clientId, asked) : []
-    const { url, tooLong } = mailtoLink(checked)
-    if (tooLong) deps.platform.copyToClipboard(checked.body)
-    try {
-      await deps.platform.openExternal(url)
-    } catch {
-      throw new UserFacingError('unavailable', 'The mail app couldn’t be opened. Check this computer has a default mail app (in Windows: Settings → Apps → Default apps).')
-    }
+    const tooLong = await openInMailApp(checked, deps)
     const id = log('opened', shown)
     const said = shown.length > 0 ? { filesShown: true as const } : {}
     return { outcome: 'opened', via, communication: getCommunication(db, actor, id, now), error: null, onClipboard: tooLong, ...said }
@@ -513,6 +521,35 @@ export async function sendEmail(db: Db, actor: Actor, input: unknown, deps: Emai
   const copy: KeptCopy = source && written ? await source.keepCopy(db, actor, clientId, { name: `${todayInLondon(now)} to ${email.to[0]} - ${email.subject.slice(0, 80).trim()}.eml`, content: written }, now) : null
   if (copy && 'id' in copy) recordFilesWith(db, id, [{ fileId: copy.id, name: copy.name, sizeBytes: copy.sizeBytes, part: 'email' }], now)
   return { outcome: 'sent', via, communication: getCommunication(db, actor, id, now), error: null, onClipboard: false, ...(copy && 'reason' in copy ? { copyNotKept: copy.reason } : {}) }
+}
+
+/** What became of an email to somebody who is no client: what was sent, or why it wasn't. */
+export type SentElsewhere = { subject: string; body: string } & ({ outcome: 'sent'; messageId: string } | { outcome: 'opened'; onClipboard: boolean } | { outcome: 'failed'; error: string })
+
+/**
+ * Sends one email with one file to somebody who is no client, such as an
+ * enquiry (block 11H), or opens it in the mail app with the file shown. It is
+ * on nobody's conversation, so the caller records what became of it. A file
+ * goes by the SMTP server alone, as a client's do.
+ */
+export async function sendElsewhere(db: Db, input: unknown, file: { read(mostBytes: number): Promise<AttachedFile>; show(): Promise<void> }, deps: EmailDeps, now: Date): Promise<SentElsewhere> {
+  const checked = checkEmail(input)
+  const said = { subject: checked.subject, body: checked.body }
+  const method = emailMethod(db)
+  if (HOW_FILES_GO[method] === 'refused') throw filesRefused(method)
+  if (method === 'mail_app') {
+    await file.show()
+    return { ...said, outcome: 'opened', onClipboard: await openInMailApp(checked, deps) }
+  }
+  const s = readSettings(db, true)
+  const email: OutgoingEmail = { ...checked, files: [await file.read(filesMbOf(db) * MB)] }
+  const messageId = newMessageId(sender(s).address)
+  try {
+    await transmit(db, deps, method, email, await composeEmail(sender(s), s.replyTo, email, messageId, now))
+    return { ...said, outcome: 'sent', messageId }
+  } catch (err) {
+    return { ...said, outcome: 'failed', error: err instanceof Error ? err.message : 'The email couldn’t be sent.' }
+  }
 }
 
 /** A test email to `to`, by the chosen method (partners and managers). */
