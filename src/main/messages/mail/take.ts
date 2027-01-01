@@ -28,6 +28,7 @@ import { senderKey, type MessageWait } from '@shared/domain/messages'
 import { SYSTEM_ACTOR } from '../../access/audit'
 import type { Db } from '../../db/connection'
 import { whoHasAddress } from '../../intake/duplicates'
+import { sentAsLetter } from '../../intake/letters/send'
 import { recordReturn } from '../../records/comms/returns'
 import { fileToClient } from '../file-to-client'
 import { fileToEnquiry } from '../file-to-enquiry'
@@ -141,7 +142,7 @@ function returned(db: Db, report: Returned, now: Date): TakenEmail {
 export async function takeEmail(db: Db, given: MailToTake, deps: TakeDeps, now: Date): Promise<TakenEmail> {
   const sent = given.role === 'sent'
   const mail = await readable(given.raw)
-  if (db.prepare('SELECT 1 FROM communications WHERE message_id IN (?, ?)').get(mail.id, `<${mail.id}>`)) return { became: 'known' }
+  if (db.prepare('SELECT 1 FROM communications WHERE message_id IN (?, ?)').get(mail.id, `<${mail.id}>`) || sentAsLetter(db, mail.id)) return { became: 'known' }
 
   if (!sent && mail.returned) return returned(db, mail.returned, now)
   const sender = sent ? null : senderOf(mail, deps.own)
