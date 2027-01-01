@@ -9,11 +9,14 @@
  * server or the user name changes it has to be typed again, so that nobody who
  * can change a mailbox can have its password sent somewhere else.
  *
+ * One of Microsoft 365 has no password here: microsoft-mailboxes.ts signs in to
+ * it, and what is changed of it here is its name and what is read of it.
+ *
  * Partners set mailboxes up; managers see them.
  */
 import type { Mailbox, MailboxTried } from '@shared/contracts/mailboxes'
 import { addDays, todayInLondon } from '@shared/domain/dates'
-import { MAILBOX_LIMITS, MAIL_SECURITIES, READ_BACK_DAYS, type MailFolderRole, type MailSecurity, type ReadBackDays } from '@shared/domain/mailboxes'
+import { MAILBOX_LIMITS, MAIL_SECURITIES, READ_BACK_DAYS, type MailFolderRole, type MailSecurity, type MailService, type ReadBackDays } from '@shared/domain/mailboxes'
 import type { Actor } from '@shared/domain/roles'
 import { changedFields, recordChange } from '../../access/audit'
 import { requireRole } from '../../access/policy'
@@ -32,10 +35,12 @@ const SEALED_FOR = 'mailboxes.password_enc'
 export const TYPE_IT_AGAIN = 'Type the password again: the server or the user name has changed, and a password is only ever sent to the server it was typed for.'
 const PASSWORD_UNREADABLE = 'The password that is held can’t be read on this PC any more. Type it again in Settings → Mailboxes.'
 
-const toMailbox = (r: MailboxesRow): Mailbox => ({
+export const toMailbox = (r: MailboxesRow): Mailbox => ({
   id: r.id,
   name: r.name,
   address: r.address,
+  service: r.service as MailService,
+  account: r.account,
   host: r.host,
   port: r.port,
   security: r.security as MailSecurity,
@@ -48,7 +53,7 @@ const toMailbox = (r: MailboxesRow): Mailbox => ({
   problem: r.problem
 })
 
-const rowOf = (db: Db, id: number): MailboxesRow => {
+export const mailboxFor = (db: Db, id: number): MailboxesRow => {
   const row = db.prepare('SELECT * FROM mailboxes WHERE id = ?').get(id) as MailboxesRow | undefined
   if (!row) throw notFound('That mailbox is no longer here.')
   return row
@@ -115,8 +120,11 @@ function passwordFor(typedIn: Typed, before: MailboxesRow | null): { typed: stri
   return { held: before.password_enc }
 }
 
-/** The password that is held, opened. */
-function opened(sealed: string): string {
+/** The password, or what Microsoft gave for staying signed in, sealed for the table. */
+export const sealed = (secret: string): string => encryptField(secret, SEALED_FOR) as string
+
+/** What is held, opened. */
+export function opened(sealed: string): string {
   let password: string | null = null
   try {
     password = decryptField(sealed, SEALED_FOR)
@@ -134,8 +142,9 @@ export const accountOf = (row: MailboxesRow): MailAccount => ({ host: row.host, 
 export async function tryMailbox(db: Db, actor: Actor, req: unknown, open: OpenMailbox, testCa?: string | Buffer): Promise<MailboxTried> {
   requireRole(actor, 'partner', 'set up a mailbox')
   const body = record(req)
+  const before = body.id === undefined || body.id === null ? null : mailboxFor(db, requiredId(body.id, 'id', 'The mailbox'))
+  if (before?.service === 'microsoft365') throw conflict('That mailbox is read through Microsoft’s sign-in, so there is no password to try.')
   const values = typed(record(body.values))
-  const before = body.id === undefined || body.id === null ? null : rowOf(db, requiredId(body.id, 'id', 'The mailbox'))
   const password = passwordFor(values, before)
   const session = await open({ host: values.host, port: values.port, security: values.security, username: values.username, password: 'typed' in password ? password.typed : opened(password.held), ...(testCa ? { testCa } : {}) })
   try {
@@ -146,7 +155,14 @@ export async function tryMailbox(db: Db, actor: Actor, req: unknown, open: OpenM
 }
 
 /** What the audit log is told of one: everything but the password. */
-const audited = (r: MailboxesRow): Record<string, unknown> => ({ name: r.name, address: r.address, host: r.host, port: r.port, security: r.security, username: r.username, reads_sent: r.reads_sent, read_from: r.read_from, paused: r.paused })
+export const audited = (r: MailboxesRow): Record<string, unknown> => ({
+  name: r.name,
+  address: r.address,
+  ...(r.service === 'imap' ? { host: r.host, port: r.port, security: r.security, username: r.username } : { service: r.service, account: r.account }),
+  reads_sent: r.reads_sent,
+  read_from: r.read_from,
+  paused: r.paused
+})
 
 /** What changed, as it was and as it is. */
 function changesOf(before: MailboxesRow, after: MailboxesRow): { before: Record<string, unknown>; after: Record<string, unknown> } {
@@ -154,22 +170,40 @@ function changesOf(before: MailboxesRow, after: MailboxesRow): { before: Record<
   return { before: Object.fromEntries(changes.map(([k, v]) => [k, v.before])), after: Object.fromEntries(changes.map(([k, v]) => [k, v.after])) }
 }
 
+/** Refuses one more than there can be. */
+export function tooManyMailboxes(db: Db): void {
+  if (Number(db.prepare('SELECT count(*) FROM mailboxes').pluck().get()) >= MAILBOX_LIMITS.mailboxes) throw conflict(`At most ${MAILBOX_LIMITS.mailboxes} mailboxes can be set up.`)
+}
+
+/** Changes what can be changed of a mailbox at Microsoft 365: everything else is settled by signing in to it (microsoft-mailboxes.ts). */
+function saveFollowed(db: Db, actor: Actor, before: MailboxesRow, values: Record<string, unknown>, now: Date): Mailbox {
+  const name = optionalText(values.name, 'name', 'The mailbox’s name', { max: MAILBOX_LIMITS.name }) ?? before.address.slice(0, MAILBOX_LIMITS.name)
+  if (/[\r\n]/.test(name)) throw invalid('The mailbox’s name can’t contain a line break.', 'name')
+  const [readsSent, paused] = [values.readsSent === false ? 0 : 1, values.paused === true ? 1 : 0]
+  db.prepare('UPDATE mailboxes SET name = ?, reads_sent = ?, paused = ?, problem = NULL, updated_at = ?, updated_by = ? WHERE id = ?').run(name, readsSent, paused, now.toISOString(), actor.id, before.id)
+  const after = mailboxFor(db, before.id)
+  recordChange(db, actor, { action: 'mailboxes.save', entity: 'mailbox', entityId: before.id, summary: `Changed the mailbox ${after.name}`, ...changesOf(before, after) }, now)
+  return toMailbox(after)
+}
+
 /** Adds a mailbox, or changes one. */
 export function saveMailbox(db: Db, actor: Actor, req: unknown, now: Date): Mailbox {
   requireRole(actor, 'partner', 'set up a mailbox')
   const body = record(req)
-  const values = typed(record(body.values))
   const id = body.id === undefined || body.id === null ? null : requiredId(body.id, 'id', 'The mailbox')
+  const there = id === null ? null : mailboxFor(db, id)
+  if (there?.service === 'microsoft365') return db.transaction(() => saveFollowed(db, actor, there, record(body.values), now))()
+  const values = typed(record(body.values))
   return db.transaction((): Mailbox => {
-    const before = id === null ? null : rowOf(db, id)
+    const before = id === null ? null : mailboxFor(db, id)
     const password = passwordFor(values, before)
     const twin = db.prepare('SELECT name FROM mailboxes WHERE lower(host) = lower(?) AND lower(username) = lower(?) AND id <> ?').pluck().get(values.host, values.username, id ?? 0)
     if (twin !== undefined) throw conflict(`This mailbox is set up already, as “${String(twin)}”.`, 'username')
-    if (!before && Number(db.prepare('SELECT count(*) FROM mailboxes').pluck().get()) >= MAILBOX_LIMITS.mailboxes) throw conflict(`At most ${MAILBOX_LIMITS.mailboxes} mailboxes can be set up.`)
+    if (!before) tooManyMailboxes(db)
     const at = now.toISOString()
     const row = {
       name: values.name, address: values.address, host: values.host, port: values.port, security: values.security, username: values.username,
-      password: 'typed' in password ? (encryptField(password.typed, SEALED_FOR) as string) : password.held,
+      password: 'typed' in password ? sealed(password.typed) : password.held,
       readsSent: values.readsSent ? 1 : 0, paused: values.paused ? 1 : 0, at, by: actor.id
     }
     let saved: number
@@ -194,7 +228,7 @@ export function saveMailbox(db: Db, actor: Actor, req: unknown, now: Date): Mail
           .run({ ...row, readFrom: addDays(todayInLondon(now), -values.readBack) }).lastInsertRowid
       )
     }
-    const after = rowOf(db, saved)
+    const after = mailboxFor(db, saved)
     const summary = before ? `Changed the mailbox ${after.name}` : `Set up the mailbox ${after.name}`
     const what = before ? changesOf(before, after) : { after: audited(after) }
     recordChange(db, actor, { action: 'mailboxes.save', entity: 'mailbox', entityId: saved, summary: 'typed' in password && before ? `${summary}, with a new password` : summary, ...what }, now)
@@ -206,7 +240,7 @@ export function saveMailbox(db: Db, actor: Actor, req: unknown, now: Date): Mail
 export function removeMailbox(db: Db, actor: Actor, id: number, now: Date): void {
   requireRole(actor, 'partner', 'remove a mailbox')
   db.transaction(() => {
-    const row = rowOf(db, id)
+    const row = mailboxFor(db, id)
     db.prepare('DELETE FROM mailboxes WHERE id = ?').run(id)
     recordChange(db, actor, { action: 'mailboxes.remove', entity: 'mailbox', entityId: id, summary: `Stopped reading the mailbox ${row.name}`, before: audited(row) }, now)
   })()
@@ -219,11 +253,11 @@ export const readSoFar = (db: Db, mailboxId: number, role: MailFolderRole): Mail
   (db.prepare('SELECT * FROM mailbox_folders WHERE mailbox_id = ? AND role = ?').get(mailboxId, role) as MailboxFoldersRow | undefined) ?? null
 
 /** Remembers that a folder has been read as far as this message. */
-export function rememberRead(db: Db, mailboxId: number, role: MailFolderRole, at: { path: string; uidValidity: string; lastUid: number }, now: Date): void {
+export function rememberRead(db: Db, mailboxId: number, role: MailFolderRole, at: { path: string; uidValidity: string; lastUid: number; mark?: string | null }, now: Date): void {
   db.prepare(
-    `INSERT INTO mailbox_folders (mailbox_id, role, path, uid_validity, last_uid, created_at, updated_at) VALUES (@mailboxId, @role, @path, @uidValidity, @lastUid, @now, @now)
-     ON CONFLICT (mailbox_id, role) DO UPDATE SET path = excluded.path, uid_validity = excluded.uid_validity, last_uid = excluded.last_uid, updated_at = excluded.updated_at`
-  ).run({ mailboxId, role, ...at, now: now.toISOString() })
+    `INSERT INTO mailbox_folders (mailbox_id, role, path, uid_validity, last_uid, mark, created_at, updated_at) VALUES (@mailboxId, @role, @path, @uidValidity, @lastUid, @mark, @now, @now)
+     ON CONFLICT (mailbox_id, role) DO UPDATE SET path = excluded.path, uid_validity = excluded.uid_validity, last_uid = excluded.last_uid, mark = excluded.mark, updated_at = excluded.updated_at`
+  ).run({ mark: null, mailboxId, role, ...at, now: now.toISOString() })
 }
 
 /** Remembers how a check of a mailbox went. */

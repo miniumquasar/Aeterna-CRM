@@ -25,8 +25,8 @@ const auditLog = (): string => JSON.stringify(db.prepare('SELECT * FROM audit_lo
 describe('a mailbox', () => {
   it('is set up by a partner, read from today, and seen by managers', () => {
     expect(save()).toEqual({
-      id: 1, name: 'Office', address: 'office@alder.example', host: 'imap.alder.example', port: 993, security: 'tls', username: 'office@alder.example', readsSent: true, readFrom: '2026-12-30', paused: false,
-      lastCheckedAt: null, lastReadAt: null, problem: null
+      id: 1, name: 'Office', address: 'office@alder.example', service: 'imap', account: null, host: 'imap.alder.example', port: 993, security: 'tls', username: 'office@alder.example',
+      readsSent: true, readFrom: '2026-12-30', paused: false, lastCheckedAt: null, lastReadAt: null, problem: null
     })
     expect(listMailboxes(db, actorFor('manager'))).toHaveLength(1)
     expect(() => listMailboxes(db, actorFor('staff'))).toThrow(/manager/)
