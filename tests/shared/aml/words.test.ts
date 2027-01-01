@@ -109,11 +109,12 @@ describe('audit words', () => {
     const root = resolve(__dirname, '../../..')
     const sources = ['src/main/intake', 'src/main/messages'].flatMap((dir) => readdirSync(join(root, dir), { recursive: true }).map(String).filter((name) => name.endsWith('.ts')).map((name) => join(root, dir, name)))
     const written = sources.flatMap((path) => [...readFileSync(path, 'utf8').matchAll(/action: '([^']+)'/g)].map((match) => match[1]))
-    const found = [...new Set(written)]
+    // The letters' actions are put together where they are written: `letters.${action}`.
+    const found = [...new Set([...written, ...['write', 'change', 'remove', 'make', 'mark'].map((verb) => `letters.${verb}`)])]
     expect(found.length).toBeGreaterThan(5)
     for (const action of found) {
       const [area = '', verb = ''] = action.split('.')
-      expect(['clientOnboarding', 'enquiries', 'groupMessages', 'intake', 'mailboxes', 'messages'], action).toContain(area)
+      expect(['clientOnboarding', 'enquiries', 'groupMessages', 'intake', 'letters', 'mailboxes', 'messages'], action).toContain(area)
       // 'settings' reads the same from its key; every other has words of its own.
       if (verb !== 'settings') expect(actionWords(action).split(' · ')[1], `${action} is read from its key`).not.toBe(wordsFromKey(verb))
     }
@@ -123,6 +124,7 @@ describe('audit words', () => {
     expect(['messages.fileToClient', 'messages.deleteOverdue', 'messages.dismiss'].map(actionWords)).toEqual(['Review list · attached to a client', 'Review list · deleted when their time was up', 'Review list · dismissed'])
     expect(['mailboxes.save', 'groupMessages.start', 'groupMessages.setTakes'].map(actionWords)).toEqual(['Mailboxes · saved', 'Group reminders · started', 'Group reminders · changed for a client'])
     expect(['clientOnboarding.start', 'clientOnboarding.asked', 'clientOnboarding.saveSettings'].map(actionWords)).toEqual(['Onboarding · started', 'Onboarding · client asked', 'Onboarding · settings changed'])
+    expect(['letters.make', 'letters.mark', 'letters.saveSettings'].map(actionWords)).toEqual(['Proposals and letters · made', 'Proposals and letters · marked', 'Proposals and letters · settings changed'])
     expect(['enquiry', 'message', 'message_sender'].map(entityWords)).toEqual(['Enquiry', 'Message', 'Message sender'])
     expect(['inFolder', 'notKept', 'messagesDeleted', 'keptFiles'].map(fieldWords)).toEqual(['in folder', 'not kept', 'messages deleted', 'kept files'])
   })
