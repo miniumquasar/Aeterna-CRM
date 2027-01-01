@@ -663,7 +663,7 @@ Each step is timed and logged to `logs/startup.log`. A failure throws `StartupFa
 | `integrations.companiesHouse` | daily check 2 min after start; then looks every 60 min; at start whatever was last read over an hour ago is re-read, then every four hours while the app is open, with *Refresh now* (OD-66); stream if switched on | continuous | `src/main/ipc/integrations.ts:154`; `integrations/companies-house/service.ts` |
 | `appearance.osTheme` | on `nativeTheme` `updated` | event-driven | `src/main/ipc/appearance.ts:61` |
 
-**Phase 11, each registered only with its switch on** (`clientFolders` for block 11B's two, `enquiries` for block 11C's, `mailboxes` for block 11D's, `groupReminders` for block 11E's).
+**Phase 11, each registered only with its switch on** (`clientFolders` for block 11B's two, `enquiries` for block 11C's, `mailboxes` for block 11D's, `groupReminders` for block 11E's, `onboarding` for block 11G's).
 
 | Job name | First run | Every | Source |
 |---|---|---|---|
@@ -673,6 +673,7 @@ Each step is timed and logged to `logs/startup.log`. A failure throws `StartupFa
 | `messages.tidy` | 10 min | 24 h; deletes the held messages nobody acted on in time, and files no message names; nothing while read-only | `src/main/ipc/messages.ts`; `src/main/messages/dismiss.ts` |
 | `messages.mail` | 2 min | 60 min; reads what is new in each mailbox, ten minutes at most; nothing while read-only, while none is set up or while the client folders' place can't be reached | `src/main/ipc/mailboxes.ts` (P11.229); `src/main/messages/mail/check.ts` |
 | `messages.group` | at once: pauses what was being sent when the app closed | one email, then the pace set in Settings (20 s; 5 to 300), while one is being sent; woken by starting one or going on; nothing while read-only | `src/main/ipc/group-messages.ts` (P11.268); `src/main/messages/group/run.ts` |
+| `intake.onboarding` | 1 min | 6 h; puts the checklists right after an import, writes down how each stands and tells whoever looks after a client of a step that has stalled; nothing while read-only | `src/main/ipc/client-onboarding.ts` (P11.309); `src/main/intake/onboarding/` |
 
 Jobs never run in tests unless a test starts them (`src/main/jobs.ts:8-10`). A failing run is logged, and the job carries on.
 
@@ -1124,7 +1125,7 @@ OD-147 changes OD-13 from P11.71: everyday client files are plain files in a pla
 - **The audit log and the app's log** have the group reminder's name, how many it goes to and how many were left out, and the filter; never whom, an address or a reason a server gave (P11.267).
 - **With the switch off** every channel answers `unavailable` and the job isn't registered.
 
-### 9.24 Onboarding: a checklist that holds a client (target, block 11G)
+### 9.24 Onboarding: a checklist that holds a client (block 11G; behind `onboarding`)
 
 - **The gate is in the main process, once**, in the clients' change hook (`src/main/records/clients/hooks.ts`), whose listeners run inside the change: whichever screen or list makes a client Active, the change is refused, and nothing of it stays, while a required step is left (P11.306). Making them Active early ends the checklist first, in the same transaction, so the hook lets it through.
 - **An import isn't held.** It brings a whole workbook in at once and tells the hook of nothing. A client it brings in Onboarding gets a checklist, and the checklist of one it makes Active or no longer a client is ended, as soon as anybody looks at a checklist or a list of them, and by the job otherwise (P11.309).

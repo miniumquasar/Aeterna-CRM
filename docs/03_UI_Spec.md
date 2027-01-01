@@ -1038,7 +1038,7 @@ Block 11E (08 §7.5; `02_AppFlow.md` §11.5, §13.15). As §7.7, a hook holds th
 
 Wording: *group reminder*, never *campaign*, *blast* or *mailing*; it is *sent*, *paused* and *stopped*; an email *came back*, never *bounced*.
 
-### 7.10 Onboarding (target)
+### 7.10 Onboarding
 
 Block 11G (08 §9; `02_AppFlow.md` §11.4, §11.5, §11.17, §12.5, §13.16). As §7.7, a hook holds the calls and a view draws them.
 

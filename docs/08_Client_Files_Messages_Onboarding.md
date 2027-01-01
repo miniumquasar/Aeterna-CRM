@@ -386,6 +386,13 @@ The starting checklist. The 2, 3 and 4-day figures come from the separate platfo
 - **It needs none of the other switches.** Without client folders, no files go on a step.
 - **A new client's folder** is made with the first file added by hand, as with the first email filed (P11.313).
 
+### 9.2 What building stage 6 settled (1 Jan 2027, P11.297 to P11.331)
+
+- **An import isn't held by the gate.** It brings a whole workbook in at once, and a client takes the status the workbook has. One it brings in Onboarding gets a checklist, and the checklist of one it makes Active ends, which the audit log says.
+- **What somebody sent as an enquiry,** before they were a client, is offered on their first checklist with what they send after it: the passport often comes before anybody has said yes.
+- **A client just switched on:** those already in Onboarding get their checklists within a minute of the first sign-in, or when anybody opens one.
+- **A list left for a moment** is read again on coming back when anything has changed meanwhile, on every screen of the app.
+
 ## 10. Proposals and letters (stage 7, block 11H)
 
 - A proposal is drawn from a fee table. The engagement letter is produced from the practice's own wording, pasted once into Settings, as a PDF, through the app's existing PDF route. The app ships headings and merge fields only, no legal wording. A professional clearance letter goes to the previous accountant.
