@@ -195,6 +195,8 @@ Migrations are the only source of the schema (`src/main/db/migrate.ts:1`). Core'
 
 **Phase 11, block 11G.** *Current since P11.301:* the *intake* range gains `1402_onboarding`: `client_onboardings`, `client_onboarding_steps` and `client_onboarding_files` (§6.7.21 to §6.7.23). *Current since P11.303:* *comms* gains `0803_onboarding_template`, one more built-in template. No table before them changes.
 
+**Target (Phase 11, block 11H).** The *intake* range gains `1403_letters` (P11.339): `letters` and `letter_lines` (§6.7.24 and §6.7.25). No table before them changes; the fee table and the wording are settings of the group `letters`.
+
 `schema_migrations` is not created by a migration: `ensureMigrationTable()` (`migrate.ts:58`) creates it on first use.
 
 ### 4.2 How `migrate()` applies and records them
@@ -3288,6 +3290,79 @@ Columns:
 | `created_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL |  |
 
 Indexes: `client_onboarding_files_once` (UNIQUE on `step_id`, `client_file_id`, partial, where not NULL), `client_onboarding_files_step` (`step_id`), `client_onboarding_files_client_file` and `client_onboarding_files_created_by` (partial, where not NULL).
+
+#### 6.7.24 `letters` — Proposals and letters (target, P11.339)
+
+| | |
+|---|---|
+| Purpose | A proposal, an engagement letter or a professional clearance letter, from its draft to its answer (OD-158; 08 §10). |
+| Grain | One row per letter. |
+| Created by | `1403_letters`, with its own pair of instant triggers (OD-9) |
+| Owning domain | intake |
+| STRICT | yes |
+| Primary key | `id` (INTEGER PRIMARY KEY, the rowid) |
+| Client link (dictionary) | `client_id`, or through `enquiry_id` → `enquiries.client_id` |
+| Data explorer | everyone who sees the client |
+
+Columns:
+
+| Column | Type | Not null | Default | Rules (CHECK, UNIQUE, references) | Notes |
+|---|---|---|---|---|---|
+| `id` | INTEGER | yes (rowid) |  | **PK** (rowid alias) |  |
+| `kind` | TEXT | yes |  | one of `proposal`, `engagement`, `clearance`; only a `proposal` without a client |  |
+| `client_id` | INTEGER |  |  | → `clients.id` ON DELETE CASCADE; exactly one of this and `enquiry_id` |  |
+| `enquiry_id` | INTEGER |  |  | → `enquiries.id` ON DELETE CASCADE | NULL once the enquiry is a client, whose letter it then is. |
+| `title` | TEXT | yes |  | not blank |  |
+| `body` | TEXT | yes |  |  | With its merge fields while a `draft`; as it was made from then on. |
+| `plus_vat` | INTEGER | yes | 0 | 0 or 1 | Whether the fees are said to be before VAT. |
+| `state` | TEXT | yes | `'draft'` | one of `draft`, `ready`, `sent`, `accepted`, `declined`, `withdrawn`; `declined` only for a proposal | `accepted` reads *Signed* for an engagement letter and *Answered* for a clearance letter. |
+| `valid_until` | TEXT |  |  | a date | UK date; a proposal’s |
+| `to_name` | TEXT |  |  |  | The previous accountant, for a clearance letter. |
+| `to_email` | TEXT |  |  |  |  |
+| `to_address` | TEXT |  |  |  |  |
+| `made_at` | TEXT |  |  | NULL exactly while a `draft` | instant |
+| `client_file_id` | INTEGER |  |  | → `client_files.id` ON DELETE SET NULL | The PDF. |
+| `file_name` | TEXT |  |  |  | What it was called, for when its record is gone. |
+| `sent_on` | TEXT |  |  | a date; none while `draft` or `ready`, and there from `sent` on, but for one `withdrawn` before it went | UK date |
+| `message_id` | TEXT |  |  |  | The Message-ID of the email it went to an enquiry with. |
+| `closed_on` | TEXT |  |  | a date; there exactly while `accepted`, `declined` or `withdrawn` | UK date |
+| `answer_file_id` | INTEGER |  |  | → `client_files.id` ON DELETE SET NULL | The signed copy, or the answer. |
+| `answer_file_name` | TEXT |  |  |  | What it was called. |
+| `answer_note` | TEXT |  |  |  | Where it is kept, or a word on it. |
+| `created_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant |
+| `updated_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant |
+| `created_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL |  |
+| `updated_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL |  |
+
+Indexes: `letters_client`, `letters_enquiry`, `letters_client_file`, `letters_answer_file`, `letters_message`, `letters_created_by` and `letters_updated_by` (each partial, where not NULL), `letters_open` (on `state`, partial, where `draft`, `ready` or `sent`).
+
+#### 6.7.25 `letter_lines` — Services in a letter (target, P11.339)
+
+| | |
+|---|---|
+| Purpose | The services and fees a proposal or an engagement letter lists. |
+| Grain | One row per service of each letter. |
+| Created by | `1403_letters` |
+| Owning domain | intake |
+| STRICT | yes |
+| Primary key | `id` (INTEGER PRIMARY KEY, the rowid) |
+| Client link (dictionary) | through `letter_id` → `letters.client_id` |
+| Data explorer | everyone who sees the client |
+
+Columns:
+
+| Column | Type | Not null | Default | Rules (CHECK, UNIQUE, references) | Notes |
+|---|---|---|---|---|---|
+| `id` | INTEGER | yes (rowid) |  | **PK** (rowid alias) |  |
+| `letter_id` | INTEGER | yes |  | → `letters.id` ON DELETE CASCADE |  |
+| `position` | INTEGER | yes |  | 0 or more; once in each letter |  |
+| `service` | TEXT | yes |  | not empty | One of the services in `src/shared/domain/clients.ts`. |
+| `label` | TEXT | yes |  | not blank | What the letter calls it. |
+| `about` | TEXT | yes | `''` |  | What it includes. |
+| `frequency` | TEXT | yes |  | one of `one_off`, `weekly`, `monthly`, `quarterly`, `annual` |  |
+| `fee_pence` | INTEGER |  |  | 0 or more | NULL for a fee still to be agreed. |
+
+Indexes: `letter_lines_order` (UNIQUE on `letter_id`, `position`).
 
 ### 6.8 References and access
 

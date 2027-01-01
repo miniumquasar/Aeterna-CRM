@@ -400,6 +400,18 @@ The starting checklist. The 2, 3 and 4-day figures come from the separate platfo
 
 **Not taken from the separate platform.** Its lead enrichment, text and voice messaging, statistical models and cloud AI all depend on outside internet services, which `01_PRD.md` §7 excludes. Client groups, referral tracking and conversion figures are left for a later stage.
 
+### 10.1 What block 11H's design settled (1 Jan 2027, P11.332)
+
+- **It needs client folders**, and nothing else: a letter is a file under *Engagement and letters*. Enquiries' proposals are there while enquiries are on.
+- **One life for all three kinds:** a draft, a PDF that no longer changes, sent, and then its answer: *Accepted*, *Signed* or *Answered*; a proposal can be *Declined*, and any of them *Withdrawn*.
+- **Blanks, not samples.** The practice sees `[Your own wording]` under each heading rather than example terms that could be sent by mistake, and a letter with one left can't be made.
+- **A fee is what the letter says.** It starts from the fee table, or for an engagement letter from the client's record, and changing it in a letter changes neither.
+- **Signed needs the proof:** the signed copy among the client's files, or a word on where it is kept.
+- **What an enquiry accepted** goes on the record when it is made a client, and its letters go with it. A client's goes on the record only if the person leaves that ticked.
+- **A service charged twice** in one letter, each month and once for setting it up, is on the record as that service and as other work, since a client has each of most services once.
+- **An opened email isn't a sent one.** From the mail app only the person knows that it went, so they mark it.
+- **A proposal's starting text has no address**: most go to an enquiry, of whom none is kept.
+
 ## 11. Blocks and stages
 
 Nine stages, client folders and tags first (OD-156). Each stage is useful by itself, so the work can stop after any of them.
@@ -413,7 +425,7 @@ Nine stages, client folders and tags first (OD-156). Each stage is useful by its
 | 11E | 4. Group reminders by email | Filtered groups, the preview, paced sending, bounces | 35 to 45; *(31 Dec 2026, P11.256)* 39 filed, P11.258 to P11.296 | After stage 3 |
 | 11F | 5. WhatsApp link | The trial, then linking, reading, filing and sending, and group reminders by WhatsApp | 90 to 115 | After the trial passes |
 | 11G | 6. Onboarding | The checklist, Chasers due, stalled steps, the gate with its override | 60 to 80; *(31 Dec 2026, P11.295)* 37 filed, P11.297 to P11.333 | After stage 2 |
-| 11H | 7. Proposals and letters | The fee table, the proposal, the engagement letter, the clearance letter | 50 to 60 | After stage 6 |
+| 11H | 7. Proposals and letters | The fee table, the proposal, the engagement letter, the clearance letter | 50 to 60; *(1 Jan 2027, P11.332)* 43 filed, P11.334 to P11.376 | After stage 6 |
 | 11I | 8. Microsoft 365 mailboxes | Reading through Microsoft's own sign-in, feeding the same hourly check and review list | 30 to 40 | After stage 3 |
 
 That is roughly 550 to 650 tasks in this repository. The sizes are estimates, made by comparison with phases already in the plan (the import corrections took 90 tasks and the deadline corrections 139); each block's tasks are counted when its design task files them.

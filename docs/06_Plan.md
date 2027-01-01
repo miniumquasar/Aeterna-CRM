@@ -300,7 +300,7 @@ Only the code spans are the order; the words around them say what each group is.
   - **6A.** The rest of Phase 3, then Phase 4 (with P1.3b to P1.3g, the secret scan widened and `.gitignore` with it, straight after P4.1), ending in the release candidate: `P3.53–P3.59, P3.62, P3.62a, P3.63, P3.63a, P3.64, P3.64a, P3.66–P3.71a, P3.74–P3.81a, P3.86, P3.86a, P3.82–P3.85a, P3.87–P3.91a, P3.93, P3.93a, P3.95–P3.108a, P3.110, P3.110a, P3.111, P3.111c, P3.112, P3.112a, P3.114, P3.114a, P3.115, P3.115a, P3.115b, P3.117–P3.122b, P3.124, P3.124a, P3.124b, P3.125, P3.125a, P3.127, P3.127a, P3.128, P3.128a, P3.128b, P3.130–P3.140a, P3.142–P3.152a, P3.154, P3.154a, P3.156–P3.170va, P3.172, P3.172aa–P3.172dp, P3.173, P3.173a, P3.173b, P3.173c, P3.173d, P3.173e, P3.174, P4.1, P1.3b, P1.3c, P1.3d, P1.3e, P1.3f, P1.3g, P4.1a, P4.2, P4.2a, P4.17, P4.17a, P4.3–P4.16e, P4.18–P4.25d, P4.27, P4.27a, P4.27b, P4.27c, P4.27d, P4.27e, P4.27f, P4.27g, P4.27h, P4.27i, P4.27j, P4.27ja, P4.26, P4.28–P4.43, P4.32a, P4.31, P4.32`. Then S6.1.
   - **6B.** The evidence pack, which follows 6A's accessibility statement, then HMRC's approval and the pilot: `P8.93, P8.97, P8.100`. S6.2 to S6.4 come between HMRC's approval and the pilot, and S6.5 closes the stage.
 - **Stage 7.** `P8.99, P8.1b`, then S7.1 to S7.3.
-- **Stage 11. Phase 11 (OD-146), taken now.** The owner's approval of 25 Dec 2026. Block 11A first: the records; then the unzipper override, what else the audits report and the plan tools on one branch, merged with the first *Full check* since pass 346; then the Close of the fix branch that has waited on that check since 11 Dec 2026; then block 11B's design: `P11.1, P11.2, P11.2a, P11.2b, P11.2c, P11.3, P11.4, P11.5, P11.6`. Then block 11B, client folders and tags (filed by that design on 25 Dec 2026), branch by branch in the order of its table, each branch merged before the next is cut: `P11.7, P11.8, P11.8a, P11.8aa, P11.8ab, P11.8b, P11.8ba, P11.8bb, P11.8c, P11.8d, P11.9, P11.9a, P11.9b, P11.10, P11.11, P11.12, P11.13, P11.14, P11.14a, P11.15, P11.15a, P11.14b, P11.15b, P11.16, P11.16a, P11.16b, P11.17, P11.17a, P11.18, P11.18a, P11.18b, P11.19, P11.19a, P11.20, P11.21, P11.22, P11.23, P11.24, P11.24a, P11.24b, P11.24c, P11.25, P11.26, P11.27, P11.28, P11.28a, P11.28b, P11.28ba, P11.28c, P11.29, P11.29a, P11.29b, P11.29c, P11.30, P11.30a, P11.31, P11.31a, P11.31b, P11.32, P11.33, P11.34, P11.34a, P11.34b, P11.34c, P11.35, P11.36, P11.36a, P11.37, P11.38, P11.38a, P11.38b, P11.39, P11.39a, P11.40, P11.40a, P11.41, P11.41a, P11.42, P11.42a, P11.43, P11.43a, P11.43c, P11.43b, P11.44, P11.44a, P11.44b, P11.45, P11.45a, P11.46, P11.46a, P11.46b, P11.47, P11.47a, P11.47b, P11.48, P11.48a, P11.49, P11.49a, P11.49b, P11.50, P11.50a, P11.50b, P11.51, P11.51a, P11.51b, P11.51c, P11.51d, P11.52, P11.52a, P11.53, P11.53a, P11.53b, P11.53c, P11.53d, P11.54, P11.54a, P11.54b, P11.55, P11.55a, P11.56, P11.56a, P11.57, P11.57a, P11.58, P11.58a, P11.58b, P11.59, P11.59a, P11.59c, P11.59b, P11.59d, P11.60, P11.60a, P11.61, P11.61d, P11.61a, P11.61e, P11.61f, P11.61b, P11.61c, P11.62, P11.62a, P11.63c, P11.63d, P11.63, P11.63a, P11.63b, P11.63e, P11.64, P11.64a, P11.64b, P11.64c, P11.65, P11.65c, P11.65d, P11.65e, P11.65f, P11.65a, P11.65l, P11.65g, P11.65h, P11.65i, P11.65b, P11.65j, P11.65k, P11.66b, P11.66, P11.66a, P11.67, P11.68, P11.69, P11.70, P11.70a, P11.70b, P11.70c, P11.70d, P11.70e, P11.70f, P11.71, P11.71a, P11.71b, P11.72`. Then block 11C, enquiries and the review list (filed by P11.72 on 30 Dec 2026), the same way: `P11.73, P11.74, P11.75, P11.76, P11.77, P11.78, P11.79, P11.80, P11.81, P11.82, P11.83, P11.84, P11.85, P11.86, P11.87, P11.88, P11.89, P11.89a, P11.89b, P11.90, P11.91, P11.92, P11.93, P11.94, P11.95, P11.96, P11.97, P11.98, P11.99, P11.100, P11.101, P11.102, P11.102a, P11.103, P11.104, P11.105, P11.106, P11.107, P11.108, P11.109, P11.110, P11.111, P11.112, P11.113, P11.114, P11.115, P11.116, P11.117, P11.118, P11.119, P11.120, P11.121, P11.122, P11.123, P11.124, P11.125, P11.125a, P11.126, P11.127, P11.128, P11.129, P11.130, P11.131, P11.132, P11.133, P11.134, P11.135, P11.136, P11.137, P11.138, P11.139, P11.140, P11.141, P11.142, P11.143, P11.144, P11.145, P11.146, P11.147, P11.148, P11.149, P11.150, P11.151, P11.152, P11.153, P11.154, P11.155, P11.156, P11.157, P11.158, P11.159, P11.160, P11.161, P11.162, P11.163, P11.164, P11.165, P11.166, P11.167, P11.168, P11.169, P11.170, P11.171, P11.172, P11.173, P11.174, P11.175, P11.176, P11.177, P11.178, P11.178a, P11.178b, P11.178c, P11.179, P11.180, P11.181, P11.182, P11.183, P11.184, P11.185, P11.186, P11.187, P11.188, P11.189, P11.190, P11.191, P11.192, P11.193, P11.194, P11.195, P11.196, P11.197, P11.197a, P11.198, P11.199, P11.200, P11.201, P11.202, P11.203`. Then block 11D, email in and out (filed by P11.202 on 31 Dec 2026), the same way: `P11.204, P11.205, P11.206, P11.207, P11.208, P11.209, P11.210, P11.211, P11.212, P11.213, P11.214, P11.215, P11.216, P11.217, P11.218, P11.219, P11.220, P11.221, P11.222, P11.223, P11.224, P11.225, P11.226, P11.227, P11.228, P11.229, P11.230, P11.231, P11.232, P11.233, P11.234, P11.235, P11.236, P11.237, P11.238, P11.239, P11.240, P11.241, P11.242, P11.243, P11.244, P11.245, P11.246, P11.247, P11.248, P11.249, P11.250, P11.251, P11.252, P11.253, P11.254, P11.255, P11.256, P11.257`. Then block 11E, group reminders by email (filed by P11.256 on 31 Dec 2026), the same way: `P11.258, P11.259, P11.260, P11.261, P11.262, P11.263, P11.264, P11.264a, P11.265, P11.266, P11.267, P11.268, P11.269, P11.270, P11.271, P11.272, P11.273, P11.274, P11.275, P11.276, P11.277, P11.278, P11.279, P11.280, P11.281, P11.282, P11.283, P11.284, P11.285, P11.286, P11.287, P11.288, P11.289, P11.290, P11.291, P11.292, P11.293, P11.294, P11.295, P11.296`. Then block 11G, onboarding a client (filed by P11.295 on 31 Dec 2026), the same way: `P11.297, P11.298, P11.299, P11.300, P11.301, P11.301a, P11.302, P11.303, P11.304, P11.305, P11.306, P11.307, P11.308, P11.309, P11.310, P11.311, P11.312, P11.313, P11.314, P11.315, P11.316, P11.317, P11.318, P11.319, P11.320, P11.321, P11.322, P11.323, P11.324, P11.325, P11.326, P11.326a, P11.327, P11.328, P11.329, P11.330, P11.331, P11.332, P11.333`. The switch goes on with the last branch but one, after the owner's Installer pass on real PCs (A26); the design of block 11C can be done while that pass is awaited. Each later block's rows join this bullet when its design task files them.
+- **Stage 11. Phase 11 (OD-146), taken now.** The owner's approval of 25 Dec 2026. Block 11A first: the records; then the unzipper override, what else the audits report and the plan tools on one branch, merged with the first *Full check* since pass 346; then the Close of the fix branch that has waited on that check since 11 Dec 2026; then block 11B's design: `P11.1, P11.2, P11.2a, P11.2b, P11.2c, P11.3, P11.4, P11.5, P11.6`. Then block 11B, client folders and tags (filed by that design on 25 Dec 2026), branch by branch in the order of its table, each branch merged before the next is cut: `P11.7, P11.8, P11.8a, P11.8aa, P11.8ab, P11.8b, P11.8ba, P11.8bb, P11.8c, P11.8d, P11.9, P11.9a, P11.9b, P11.10, P11.11, P11.12, P11.13, P11.14, P11.14a, P11.15, P11.15a, P11.14b, P11.15b, P11.16, P11.16a, P11.16b, P11.17, P11.17a, P11.18, P11.18a, P11.18b, P11.19, P11.19a, P11.20, P11.21, P11.22, P11.23, P11.24, P11.24a, P11.24b, P11.24c, P11.25, P11.26, P11.27, P11.28, P11.28a, P11.28b, P11.28ba, P11.28c, P11.29, P11.29a, P11.29b, P11.29c, P11.30, P11.30a, P11.31, P11.31a, P11.31b, P11.32, P11.33, P11.34, P11.34a, P11.34b, P11.34c, P11.35, P11.36, P11.36a, P11.37, P11.38, P11.38a, P11.38b, P11.39, P11.39a, P11.40, P11.40a, P11.41, P11.41a, P11.42, P11.42a, P11.43, P11.43a, P11.43c, P11.43b, P11.44, P11.44a, P11.44b, P11.45, P11.45a, P11.46, P11.46a, P11.46b, P11.47, P11.47a, P11.47b, P11.48, P11.48a, P11.49, P11.49a, P11.49b, P11.50, P11.50a, P11.50b, P11.51, P11.51a, P11.51b, P11.51c, P11.51d, P11.52, P11.52a, P11.53, P11.53a, P11.53b, P11.53c, P11.53d, P11.54, P11.54a, P11.54b, P11.55, P11.55a, P11.56, P11.56a, P11.57, P11.57a, P11.58, P11.58a, P11.58b, P11.59, P11.59a, P11.59c, P11.59b, P11.59d, P11.60, P11.60a, P11.61, P11.61d, P11.61a, P11.61e, P11.61f, P11.61b, P11.61c, P11.62, P11.62a, P11.63c, P11.63d, P11.63, P11.63a, P11.63b, P11.63e, P11.64, P11.64a, P11.64b, P11.64c, P11.65, P11.65c, P11.65d, P11.65e, P11.65f, P11.65a, P11.65l, P11.65g, P11.65h, P11.65i, P11.65b, P11.65j, P11.65k, P11.66b, P11.66, P11.66a, P11.67, P11.68, P11.69, P11.70, P11.70a, P11.70b, P11.70c, P11.70d, P11.70e, P11.70f, P11.71, P11.71a, P11.71b, P11.72`. Then block 11C, enquiries and the review list (filed by P11.72 on 30 Dec 2026), the same way: `P11.73, P11.74, P11.75, P11.76, P11.77, P11.78, P11.79, P11.80, P11.81, P11.82, P11.83, P11.84, P11.85, P11.86, P11.87, P11.88, P11.89, P11.89a, P11.89b, P11.90, P11.91, P11.92, P11.93, P11.94, P11.95, P11.96, P11.97, P11.98, P11.99, P11.100, P11.101, P11.102, P11.102a, P11.103, P11.104, P11.105, P11.106, P11.107, P11.108, P11.109, P11.110, P11.111, P11.112, P11.113, P11.114, P11.115, P11.116, P11.117, P11.118, P11.119, P11.120, P11.121, P11.122, P11.123, P11.124, P11.125, P11.125a, P11.126, P11.127, P11.128, P11.129, P11.130, P11.131, P11.132, P11.133, P11.134, P11.135, P11.136, P11.137, P11.138, P11.139, P11.140, P11.141, P11.142, P11.143, P11.144, P11.145, P11.146, P11.147, P11.148, P11.149, P11.150, P11.151, P11.152, P11.153, P11.154, P11.155, P11.156, P11.157, P11.158, P11.159, P11.160, P11.161, P11.162, P11.163, P11.164, P11.165, P11.166, P11.167, P11.168, P11.169, P11.170, P11.171, P11.172, P11.173, P11.174, P11.175, P11.176, P11.177, P11.178, P11.178a, P11.178b, P11.178c, P11.179, P11.180, P11.181, P11.182, P11.183, P11.184, P11.185, P11.186, P11.187, P11.188, P11.189, P11.190, P11.191, P11.192, P11.193, P11.194, P11.195, P11.196, P11.197, P11.197a, P11.198, P11.199, P11.200, P11.201, P11.202, P11.203`. Then block 11D, email in and out (filed by P11.202 on 31 Dec 2026), the same way: `P11.204, P11.205, P11.206, P11.207, P11.208, P11.209, P11.210, P11.211, P11.212, P11.213, P11.214, P11.215, P11.216, P11.217, P11.218, P11.219, P11.220, P11.221, P11.222, P11.223, P11.224, P11.225, P11.226, P11.227, P11.228, P11.229, P11.230, P11.231, P11.232, P11.233, P11.234, P11.235, P11.236, P11.237, P11.238, P11.239, P11.240, P11.241, P11.242, P11.243, P11.244, P11.245, P11.246, P11.247, P11.248, P11.249, P11.250, P11.251, P11.252, P11.253, P11.254, P11.255, P11.256, P11.257`. Then block 11E, group reminders by email (filed by P11.256 on 31 Dec 2026), the same way: `P11.258, P11.259, P11.260, P11.261, P11.262, P11.263, P11.264, P11.264a, P11.265, P11.266, P11.267, P11.268, P11.269, P11.270, P11.271, P11.272, P11.273, P11.274, P11.275, P11.276, P11.277, P11.278, P11.279, P11.280, P11.281, P11.282, P11.283, P11.284, P11.285, P11.286, P11.287, P11.288, P11.289, P11.290, P11.291, P11.292, P11.293, P11.294, P11.295, P11.296`. Then block 11G, onboarding a client (filed by P11.295 on 31 Dec 2026), the same way: `P11.297, P11.298, P11.299, P11.300, P11.301, P11.301a, P11.302, P11.303, P11.304, P11.305, P11.306, P11.307, P11.308, P11.309, P11.310, P11.311, P11.312, P11.313, P11.314, P11.315, P11.316, P11.317, P11.318, P11.319, P11.320, P11.321, P11.322, P11.323, P11.324, P11.325, P11.326, P11.326a, P11.327, P11.328, P11.329, P11.330, P11.331, P11.332, P11.333`. Then block 11H, proposals and letters (filed by P11.332 on 1 Jan 2027), the same way: `P11.334, P11.335, P11.336, P11.337, P11.338, P11.339, P11.340, P11.341, P11.342, P11.343, P11.344, P11.345, P11.346, P11.347, P11.348, P11.349, P11.350, P11.351, P11.352, P11.353, P11.354, P11.355, P11.356, P11.357, P11.358, P11.359, P11.360, P11.361, P11.362, P11.363, P11.364, P11.365, P11.366, P11.367, P11.368, P11.369, P11.370, P11.371, P11.372, P11.373, P11.374, P11.375, P11.376`. The switch goes on with the last branch but one, after the owner's Installer pass on real PCs (A26); the design of block 11C can be done while that pass is awaited. Each later block's rows join this bullet when its design task files them.
 
 ### Owner actions and stage steps
 
@@ -342,6 +342,7 @@ Only the code spans are the order; the words around them say what each group is.
 - [ ] **A28** (31 Dec 2026, P11.202; OD-150) The Installer pass for stage 3, email in and out, on a real Windows PC and on his Mac with the mailbox of A22, before P11.257 merges: `RELEASING.md` §3e's list, which P11.253 writes.
 - [ ] **A29** (31 Dec 2026, P11.256; OD-153) The Installer pass for stage 4, group reminders, on a real Windows PC and on his Mac, sent through the practice's own mail service to addresses of its own, before P11.296 merges: `RELEASING.md` §3f's list, which P11.292 writes.
 - [ ] **A30** (31 Dec 2026, P11.295; OD-155) The Installer pass for stage 6, onboarding, on a real Windows PC and on his Mac, before P11.333 merges: `RELEASING.md` §3h's list, which P11.329 writes.
+- [ ] **A31** (1 Jan 2027, P11.332; OD-158) The Installer pass for stage 7, proposals and letters, on a real Windows PC and on his Mac, before P11.376 merges: `RELEASING.md` §3i's list, which P11.372 writes. The practice's own wording and fee table (A24) go into Settings → Proposals and letters once it is on.
 - [x] **S2.1** Release Stage 2 (rule 5). *Closed (22 Nov 2026) by OD-119 (a): no practice data yet; no release before S4.5.*
 - [x] **S2.2** Take the health check before the re-import: A9's counts again, on a fresh copy, deleted afterwards as A9's is. The in-app panel arrives with P7.18b in Stage 4. *Closed (22 Nov 2026) by OD-118 (a): no practice data yet; S4.7 takes its place.*
 - [x] **S2.3** A partner re-imports the workbook (Settings → Import → *Import again, or load the passwords*), after a backup (Settings → Backups → **Back up now**). Before pressing Import, read the preview's warning "*N rows imported before were deleted here since and will be added again*" (07 §24). If N is not 0, stop and tell the developer: either wait for Part A's omission tools (P5.6–P5.9), or import and delete those rows again at once, and the pass says which. Then press Compliance → Onboarding gaps → **Recheck all clients** (07 §29.2). That button settles the onboarding marks; the deadline rules have already rerun at the import's commit for the clients it touched, and the background check reruns them for every client a minute after the app starts. *Closed (22 Nov 2026) by OD-118 (a): no practice data yet; one import, after S4.5 (OD-117 (a)).*
@@ -22871,6 +22872,415 @@ What every task of the block keeps to:
   - Verify: the full `npm test`; `npx electron-vite build`; `npm run smoke -- --flows`; the **Installer pass** (A30)
   - Branch: `feat/onboarding-switch`
   - Commit: `feat(intake): switch onboarding on`
+  - Documents in the same commit: `01_PRD.md`, `02_AppFlow.md`, `HANDOVER.md`, `08_Client_Files_Messages_Onboarding.md` §11
+
+### 11H. Proposals and letters (stage 7; OD-158)
+
+Stage 7 of 08 §11, filed by P11.332 on 1 Jan 2027. 08 §10 is the plan, and §10.1 what this design settled. `01_PRD.md` §4.22, `02_AppFlow.md` (§11.5, §11.17, §11.27, §12.6, §13.17 to §13.21), `03_UI_Spec.md` §7.11, `04_TRD.md` §9.25 and `05_Schema.md` §6.7.24 and §6.7.25 hold its stories, screens, rules and tables, all marked *target* until P11.373 reads each against the code. 43 tasks on 5 branches, taken in this order, each cut from the integration branch once the one before it has merged:
+
+| Branch | Tasks | What it brings |
+|---|---|---|
+| `feat/letters` | P11.334 to P11.352 (19) | Proposals and letters in the main process: their switch, words and tables, the practice’s fee table and wording, the PDF, what became of each, sending, and the channels |
+| `feat/letters-screens` | P11.353 to P11.369 (17) | The screens: a client’s letters, an enquiry’s proposals, every letter in one list, and the practice’s fee table and wording |
+| `feat/letters-on` | P11.370 to P11.374 (5) | The flow in the built app, the guides, the checks for real PCs, the specifications brought in line, the review |
+| `docs/phase-11i-design` | P11.375 (1) | Block 11I’s design and rows (documents only) |
+| `feat/letters-switch` | P11.376 (1) | The switch, on a branch of its own that waits for the owner’s Installer pass |
+
+What every task of the block keeps to:
+
+- **Behind the switch.** `letters` is off until P11.376, and does nothing without client folders. With it off, every channel of the block answers `unavailable` and no screen shows anything new. A copy run from source turns it on with `AETERNA_LETTERS=1`.
+- **No wording is the app's own**, and no test, fixture or document gives any that could be taken for it.
+- **What was made no longer changes.**
+- **Nothing is sent by itself**, and nothing goes on a client's record that a person didn't say.
+- **Made-up data only** in tests, fixtures and documents.
+
+- [ ] P11.334 Add the switch for proposals and letters
+  - Why: OD-146 (2): each stage stays behind a switch of its own; 08 §10.
+  - Files: `src/shared/files-and-messages.ts`, `src/main/files/switch.ts`, `tests/shared/files/switches.test.ts`
+  - Depends on: P11.332, P11.331
+  - Acceptance: `letters` is off, and does nothing while client folders are off: a letter is a file in a folder. `AETERNA_LETTERS=1` turns it on in a copy run from source; an installed copy ignores it and says so in its log. `requireLetters()` is the refusal every channel of the block starts with.
+  - Verify: `npm run gate`; `npm test -- tests/shared/files tests/main/files/switch.test.ts`
+  - Branch: `feat/letters`
+  - Commit: `feat(intake): add the switch for proposals and letters`
+
+- [ ] P11.335 Name its variable where the page reads the switches
+  - Why: The task before.
+  - Files: `src/renderer/src/lib/switches.ts`
+  - Depends on: P11.334
+  - Acceptance: The smoke test’s own reading of the screens agrees with the app it drives.
+  - Verify: `npm run gate`; `npm test -- tests/renderer/files/switches.test.ts`
+  - Branch: `feat/letters`
+  - Commit: `docs(intake): name the letters switch where the page reads it`
+
+- [ ] P11.336 Say what a proposal and a letter are, for both processes
+  - Why: OD-158; 08 §10; US-LET-01.
+  - Files: `src/shared/domain/letters.ts` (new), `tests/shared/letters.test.ts` (new)
+  - Depends on: P11.335
+  - Acceptance: Three kinds and six states; fee lines and what they come to for each frequency; the fields a letter can hold; and how its text is read into headings, paragraphs and lists. The app ships headings and fields and no wording: a blank stands under each heading until the practice has written its own.
+  - Verify: `npm run gate`; `npm test -- tests/shared/letters.test.ts`
+  - Branch: `feat/letters`
+  - Commit: `feat(intake): say what a proposal and a letter are, for both processes`
+
+- [ ] P11.337 Give letters their words in the audit log
+  - Why: `04_TRD.md` §8.
+  - Files: `src/shared/domain/aml.ts`, `tests/shared/aml/words.test.ts`
+  - Depends on: P11.336
+  - Acceptance: Written, changed, removed, made, and what became of one; and a change of the fee table or the wording.
+  - Verify: `npm run gate`; `npm test -- tests/shared/aml`
+  - Branch: `feat/letters`
+  - Commit: `feat(intake): give letters their words in the audit log`
+
+- [ ] P11.338 Write the migration for letters
+  - Why: `CLAUDE.md` (*Schema changes only through migrations*); OD-76: one unit with the row that follows.
+  - Files: `src/main/db/migrations/1400_intake/1403_letters.ts` (new)
+  - Depends on: P11.337
+  - Acceptance: Two tables: `letters`, for a client or an enquiry and never both, and `letter_lines`, its services and fees as they were written. The table itself refuses one that was sent without having been made. Nothing applies it yet.
+  - Verify: `npm run gate`; `npm test -- tests/main/migrate.test.ts`
+  - Branch: `feat/letters`
+  - Commit: `feat(intake): add the tables for letters`
+
+- [ ] P11.339 Apply it, and describe the two tables
+  - Why: OD-76: the second half of the pair; the branch does not merge with only the first done.
+  - Files: `src/main/db/migrations/1400_intake/index.ts`, `src/shared/contracts/import-dictionary.ts`, `tests/main/schema-enums.test.ts`; `src/main/db/schema.generated.ts` is regenerated
+  - Depends on: P11.338
+  - Acceptance: The dictionary names every new column in words. The enums test holds the lists to the domain’s.
+  - Verify: `npm run gate`; `npm test -- tests/main/schema.test.ts tests/main/schema-enums.test.ts tests/main/import/explorer.test.ts tests/docs/schema-doc.test.ts tests/main/schema-generated.test.ts`
+  - Branch: `feat/letters`
+  - Commit: `feat(intake): apply the letters tables, and describe them`
+  - Documents in the same commit: `05_Schema.md` (§4, §5.2, §6.7.24, §6.7.25), `04_TRD.md` §7
+
+- [ ] P11.340 Hold what the letters tables take and refuse
+  - Why: The pair before.
+  - Files: `tests/main/intake/letters/tables.test.ts` (new)
+  - Depends on: P11.339
+  - Acceptance: What each state asks for; whom a letter can be for; and what goes with a client, an enquiry or a person that is removed.
+  - Verify: `npm run gate`; `npm test -- tests/main/intake`
+  - Branch: `feat/letters`
+  - Commit: `test(intake): hold what the letters tables take and refuse`
+
+- [ ] P11.341 Keep the practice’s fee table and its own wording
+  - Why: US-LET-01. The contract starts with its shapes; its channels come with their handlers.
+  - Files: `src/shared/contracts/letters.ts` (new), `src/main/intake/letters/settings.ts` (new), `src/shared/ipc/events.ts`
+  - Depends on: P11.340
+  - Acceptance: Up to 60 services, each one of the app’s own, with its words, fee and frequency; a title, a text and an email for each kind; whether VAT is added, which starts as whether the firm has a VAT number; and the days a proposal stays open, 30 at first. A partner changes them, a part at a time. A field a kind can’t hold is refused at its box.
+  - Verify: `npm run gate`; `npm test -- tests/main/ipc.contract.test.ts`
+  - Branch: `feat/letters`
+  - Commit: `feat(intake): keep the practice's fee table and wording`
+
+- [ ] P11.342 Fill a letter in from the record
+  - Why: US-LET-02: the fields are the templates’ own (P4.x), for a client or an enquiry.
+  - Files: `src/main/records/clients/services.ts`, `src/main/records/comms/templates.ts`, `src/main/intake/letters/values.ts` (new)
+  - Depends on: P11.341
+  - Acceptance: The client’s or the enquiry’s name, address and greeting, the day, the firm and the person who writes, and for a clearance letter the previous accountant. What no record holds stays in its braces, and is named as missing.
+  - Verify: `npm run gate`; `npm test -- tests/main/comms/templates.test.ts tests/main/clients`
+  - Branch: `feat/letters`
+  - Commit: `feat(intake): fill a letter in from the record`
+
+- [ ] P11.343 Write, change and remove a draft, and list letters
+  - Why: US-LET-02, US-LET-07.
+  - Files: `src/main/intake/letters/letters.ts` (new)
+  - Depends on: P11.342
+  - Acceptance: Whoever sees the client, or works on the enquiry, writes one: a proposal to either, an engagement or a clearance letter for a client alone. It starts from the practice’s wording, the services on the record and the previous accountant there. Only a draft is changed or removed. The audit log names whom it is for and never what it says.
+  - Verify: `npm run gate`; `npm test -- tests/repo`
+  - Branch: `feat/letters`
+  - Commit: `feat(intake): write proposals and letters`
+
+- [ ] P11.344 Let the app file what it made itself, and read an enquiry’s file to send
+  - Why: US-LET-03, US-LET-04.
+  - Files: `src/main/files/add.ts`, `src/main/files/enquiry-files.ts`, `src/main/ipc/files.ts`
+  - Depends on: P11.343
+  - Acceptance: A PDF the app wrote isn’t marked as having come from the internet. A file of an enquiry’s is read whole for an email, refused in words when it is more than an email from here takes. What opens and reaches the client folders is shared with the letters’ handlers.
+  - Verify: `npm run gate`; `npm test -- tests/main/files`
+  - Branch: `feat/letters`
+  - Commit: `feat(files): file what the app made, and read an enquiry's file to send`
+
+- [ ] P11.345 Make a letter into a PDF, and file it
+  - Why: US-LET-03.
+  - Files: `src/main/intake/letters/html.ts` (new), `src/main/intake/letters/make.ts` (new), `tests/main/intake/letters/kit.ts` (new)
+  - Depends on: P11.344
+  - Acceptance: Drawn by the hidden window that draws an invoice, with the firm at the head, page numbers, and the place to sign kept with the words above it. Refused while a blank or a field is left, or while no service is listed. It is filed under *Engagement and letters*, in the folder that is made with it when there is none, and is no longer changed. Everything a person wrote is escaped.
+  - Verify: `npm run gate`; `npm test -- tests/repo`
+  - Branch: `feat/letters`
+  - Commit: `feat(intake): make a letter into a PDF, and file it`
+
+- [ ] P11.346 Test the wording, the drafts and the PDF
+  - Why: The tasks before.
+  - Files: `tests/main/intake/letters/settings.test.ts` (new), `tests/main/intake/letters/letters.test.ts` (new), `tests/main/intake/letters/make.test.ts` (new)
+  - Depends on: P11.345
+  - Acceptance: Who may read and write whose; what a new one starts with; every refusal at its box; what is still missing; the page itself; and that nothing is stored when the file can’t be.
+  - Verify: `npm run gate`; `npm test -- tests/main/intake/letters`
+  - Branch: `feat/letters`
+  - Commit: `test(intake): the wording, the drafts and the PDF`
+
+- [ ] P11.347 Say what became of a letter, and do what follows
+  - Why: US-LET-05, US-LET-06; 08 §9 (*the first two steps*).
+  - Files: `src/main/intake/letters/course.ts` (new), `src/main/intake/convert.ts`, `tests/main/intake/letters/course.test.ts` (new)
+  - Depends on: P11.346
+  - Acceptance: An engagement letter is signed only with the signed copy, one of the client’s files, or where it is kept: that day goes on the record and settles the onboarding step. A clearance letter that was sent settles its step, and its reply makes the next one received. A proposal that was sent moves an open enquiry on; one a client accepted puts its services and fees on their record when that is asked. An enquiry’s letters go with it when it becomes a client, with the services it accepted.
+  - Verify: `npm run gate`; `npm test -- tests/main/intake`
+  - Branch: `feat/letters`
+  - Commit: `feat(intake): say what became of a letter, and do what follows`
+
+- [ ] P11.348 Send one email with one file to somebody who is no client
+  - Why: US-LET-04: an enquiry has no conversation to be sent from.
+  - Files: `src/main/email/service.ts`
+  - Depends on: P11.347
+  - Acceptance: By the way of sending the practice chose, with the same limits as a client’s; it stores nothing, and says what became of it. Opening the mail app is one piece that both use.
+  - Verify: `npm run gate`; `npm test -- tests/main/comms`
+  - Branch: `feat/letters`
+  - Commit: `feat(email): send one file to somebody who is no client`
+
+- [ ] P11.349 Email a letter with its PDF
+  - Why: US-LET-04; OD-151: a person sends each one.
+  - Files: `src/main/intake/letters/send.ts` (new), `src/main/messages/mail/take.ts`, `tests/main/intake/letters/send.test.ts` (new)
+  - Depends on: P11.348
+  - Acceptance: The email comes from the practice’s wording and is looked at first. A client’s goes on their conversation and an enquiry’s on its timeline. One that was sent marks the letter as sent; one opened in the mail app doesn’t, since only the person knows whether it went. A copy of it that a mailbox reads later is known.
+  - Verify: `npm run gate`; `npm test -- tests/main/intake/letters tests/main/messages`
+  - Branch: `feat/letters`
+  - Commit: `feat(intake): email a letter with its PDF`
+
+- [ ] P11.350 Hold what was made while the client or the person is removed
+  - Why: US-USR-05; `04_TRD.md` §4. The contract is wired with no channel yet.
+  - Files: `src/main/ipc/letters.ts` (new), `src/main/ipc/register-all.ts`, `src/shared/ipc/contract.ts`
+  - Depends on: P11.349
+  - Acceptance: A client’s record with a letter that was made can’t be deleted, whichever way the switch stands; a draft goes with it.
+  - Verify: `npm run gate`; `npm test -- tests/main/ipc.contract.test.ts tests/main/access-matrix.test.ts tests/main/clients`
+  - Branch: `feat/letters`
+  - Commit: `feat(intake): hold a client's record while letters were made for it`
+
+- [ ] P11.351 Give the fee table and the wording their two channels
+  - Why: `04_TRD.md` §5: a channel arrives with its handler and its class.
+  - Files: `src/shared/contracts/letters.ts`, `src/main/ipc/letters.ts`, `tests/main/access-matrix.test.ts`
+  - Depends on: P11.350
+  - Acceptance: Read by everybody who writes letters, and changed by a partner. They have no client data in them.
+  - Verify: `npm run gate`; `npm test -- tests/main/access-matrix.test.ts`
+  - Branch: `feat/letters`
+  - Commit: `feat(intake): let a partner change the fee table and the wording`
+
+- [ ] P11.352 Give letters their channels
+  - Why: `04_TRD.md` §5.
+  - Files: `src/shared/contracts/letters.ts`, `src/main/ipc/letters.ts`, `tests/main/intake/letters/channels.test.ts` (new)
+  - Depends on: P11.351
+  - Acceptance: The list, one letter, what a new one starts with, how it would read, saving, removing, making, sending, and what became of it. No screen sends a path: a file is named by its record. With either switch off each answers `unavailable`.
+  - Verify: `npm run gate`; `npm test -- tests/main/intake/letters tests/main/access-matrix.test.ts`
+  - Branch: `feat/letters`
+  - Commit: `feat(intake): give letters their channels`
+
+- [ ] P11.353 Hold a client’s or an enquiry’s letters for the screen
+  - Why: `03_UI_Spec.md` §7.1; US-LET-02, US-LET-03.
+  - Files: `src/renderer/src/screens/letters/lettersKit.tsx` (new), `src/renderer/src/screens/letters/useLetters.ts` (new), `src/renderer/src/screens/letters/LetterPageView.tsx` (new)
+  - Depends on: P11.352
+  - Acceptance: A pill for how far one has got and the line under it; the page as it will read, drawn from the same parts as the PDF. It is read again when one of theirs changes, here or on another PC.
+  - Verify: `npm run gate`; `npm test -- tests/repo tests/renderer/presenter-ratchet.test.ts`
+  - Branch: `feat/letters-screens`
+  - Commit: `feat(intake): hold letters for the screen`
+
+- [ ] P11.354 Draw the box a letter’s text is written in
+  - Why: US-LET-01, US-LET-02: shared by writing a letter and by the practice’s wording.
+  - Files: `src/renderer/src/screens/letters/useLetterText.ts` (new), `src/renderer/src/screens/letters/LetterTextView.tsx` (new)
+  - Depends on: P11.353
+  - Acceptance: A field is put in where the cursor is; only those the kind can hold are offered.
+  - Verify: `npm run gate`; `npm test -- tests/renderer/presenter-ratchet.test.ts`
+  - Branch: `feat/letters-screens`
+  - Commit: `feat(intake): draw the box a letter is written in`
+
+- [ ] P11.355 Write a proposal or a letter
+  - Why: US-LET-02.
+  - Files: `src/renderer/src/screens/letters/useWriteLetter.ts` (new), `src/renderer/src/screens/letters/WriteLetterDialog.tsx` (new), `src/renderer/src/screens/letters/WriteLetterDialogView.tsx` (new)
+  - Depends on: P11.354
+  - Acceptance: Services are chosen from the fee table, or any other; each line’s words, fee and frequency can be changed. **How it reads** shows it filled in, with what is still missing. Nothing is stored until it is saved.
+  - Verify: `npm run gate`; `npm test -- tests/renderer/presenter-ratchet.test.ts`
+  - Branch: `feat/letters-screens`
+  - Commit: `feat(intake): draw the dialog a letter is written in`
+
+- [ ] P11.356 Send a letter
+  - Why: US-LET-04.
+  - Files: `src/renderer/src/screens/letters/useSendLetter.ts` (new), `src/renderer/src/screens/letters/SendLetterDialog.tsx` (new), `src/renderer/src/screens/letters/SendLetterDialogView.tsx` (new)
+  - Depends on: P11.355
+  - Acceptance: The email, to be looked at and changed, and how the PDF goes with it. While no file can go with an email from here it says what to do instead.
+  - Verify: `npm run gate`; `npm test -- tests/renderer/presenter-ratchet.test.ts`
+  - Branch: `feat/letters-screens`
+  - Commit: `feat(intake): draw the dialog a letter is sent from`
+
+- [ ] P11.357 Say what became of a letter
+  - Why: US-LET-05.
+  - Files: `src/renderer/src/screens/letters/useMoveLetter.ts` (new), `src/renderer/src/screens/letters/MoveLetterDialog.tsx` (new), `src/renderer/src/screens/letters/MoveLetterDialogView.tsx` (new)
+  - Depends on: P11.356
+  - Acceptance: The day, the signed copy or the answer among their files, or where it is kept; and what follows is said before it does.
+  - Verify: `npm run gate`; `npm test -- tests/renderer/presenter-ratchet.test.ts`
+  - Branch: `feat/letters-screens`
+  - Commit: `feat(intake): draw what became of a letter`
+
+- [ ] P11.358 Draw the letters of a client or an enquiry
+  - Why: US-LET-02 to US-LET-05.
+  - Files: `src/renderer/src/screens/letters/LettersView.tsx` (new), `src/renderer/src/screens/letters/Letters.tsx` (new)
+  - Depends on: P11.357
+  - Acceptance: Each with what comes next first; an enquiry gets proposals alone, and one that is lost keeps its own to be read.
+  - Verify: `npm run gate`; `npm test -- tests/renderer/presenter-ratchet.test.ts`
+  - Branch: `feat/letters-screens`
+  - Commit: `feat(intake): draw the letters of a client or an enquiry`
+
+- [ ] P11.359 Hold them for one client
+  - Why: `03_UI_Spec.md` §7.1.
+  - Files: `src/renderer/src/screens/letters/useClientLettersTab.ts` (new), `src/renderer/src/screens/letters/ClientLettersTab.tsx` (new)
+  - Depends on: P11.358
+  - Acceptance: It waits for the client’s name, which their letters are written to, and says so if the client can’t be read.
+  - Verify: `npm run gate`; `npm test -- tests/renderer/presenter-ratchet.test.ts`
+  - Branch: `feat/letters-screens`
+  - Commit: `feat(intake): hold the letters of one client`
+
+- [ ] P11.360 Make them a tab of the client’s file, and test it
+  - Why: `02_AppFlow.md` §11.17.
+  - Files: `src/renderer/src/screens/clients/clientFileTabs.ts`, `tests/renderer/letters/kit.tsx` (new), `tests/renderer/letters/card.test.tsx` (new)
+  - Depends on: P11.359
+  - Acceptance: *Letters*, after *Files*, while the app writes letters; with it off the tabs are the ones there were.
+  - Verify: `npm run gate`; `npm test -- tests/renderer/letters tests/renderer/files tests/renderer/clients`; `npm run smoke`
+  - Branch: `feat/letters-screens`
+  - Commit: `feat(clients): make letters a tab of the client's file`
+
+- [ ] P11.361 Test writing one, sending one, and what became of it
+  - Why: The dialogs above.
+  - Files: `tests/renderer/letters/write.test.tsx` (new), `tests/renderer/letters/send-and-move.test.tsx` (new)
+  - Depends on: P11.360
+  - Acceptance: What is stored as typed; the fee table’s services and the rest; a fee that can’t be read; each way an email can go, and one that wasn’t sent, with why; and what each answer asks for.
+  - Verify: `npm run gate`; `npm test -- tests/renderer/letters`
+  - Branch: `feat/letters-screens`
+  - Commit: `test(intake): writing, sending and answering a letter`
+
+- [ ] P11.362 Show an enquiry’s proposals on its screen
+  - Why: US-LET-02; `02_AppFlow.md` §11.27.
+  - Files: `src/renderer/src/screens/enquiries/useEnquiryScreen.ts`, `src/renderer/src/screens/enquiries/EnquiryScreen.tsx`
+  - Depends on: P11.361
+  - Acceptance: Between its timeline and its files, until it is a client and they are the client’s.
+  - Verify: `npm run gate`; `npm test -- tests/renderer/enquiries`; `npm run smoke`
+  - Branch: `feat/letters-screens`
+  - Commit: `feat(intake): show an enquiry's proposals`
+
+- [ ] P11.363 Draw every proposal and letter
+  - Why: US-LET-07.
+  - Files: `src/renderer/src/screens/letters/useLettersTab.ts` (new), `src/renderer/src/screens/letters/LettersTab.tsx` (new), `src/renderer/src/screens/letters/LettersTabView.tsx` (new)
+  - Depends on: P11.362
+  - Acceptance: *Open*, *To send*, *Waiting*, *Past their day* and *Closed*, each with how many. Staff see their own clients’ and enquiries’.
+  - Verify: `npm run gate`; `npm test -- tests/renderer/presenter-ratchet.test.ts`
+  - Branch: `feat/letters-screens`
+  - Commit: `feat(intake): draw every proposal and letter`
+
+- [ ] P11.364 Make it a tab of Communications
+  - Why: OD-67: the sidebar stays as it is; `02_AppFlow.md` §11.5.
+  - Files: `src/renderer/src/screens/comms/useCommunicationsScreen.ts`, `src/renderer/src/screens/comms/CommunicationsScreen.tsx`, `src/renderer/src/screens/comms/CommunicationsScreenView.tsx`
+  - Depends on: P11.363
+  - Acceptance: *Letters* (`tab: 'letters'`), while the app writes them.
+  - Verify: `npm run gate`; `npm test -- tests/renderer/comms`; `npm run smoke`
+  - Branch: `feat/letters-screens`
+  - Commit: `feat(comms): make letters a tab of Communications`
+
+- [ ] P11.365 Test the list, and where letters are shown
+  - Why: The four tasks before.
+  - Files: `tests/renderer/letters/list.test.tsx` (new), `tests/renderer/letters/where.test.tsx` (new)
+  - Depends on: P11.364
+  - Acceptance: Every view, what each row opens, and that neither place is there while a switch is off.
+  - Verify: `npm run gate`; `npm test -- tests/renderer/letters`
+  - Branch: `feat/letters-screens`
+  - Commit: `test(intake): the list of letters, and where they are shown`
+
+- [ ] P11.366 Draw one service of the fee table
+  - Why: US-LET-01.
+  - Files: `src/renderer/src/screens/settings/useFeeDialog.ts` (new), `src/renderer/src/screens/settings/FeeDialog.tsx` (new), `src/renderer/src/screens/settings/FeeDialogView.tsx` (new)
+  - Depends on: P11.365
+  - Acceptance: The service names it and says how often it is usually charged, until either is changed by hand; the fee can be left to be agreed.
+  - Verify: `npm run gate`; `npm test -- tests/renderer/presenter-ratchet.test.ts`
+  - Branch: `feat/letters-screens`
+  - Commit: `feat(intake): draw a service of the fee table`
+
+- [ ] P11.367 Draw the practice’s wording for a kind of letter
+  - Why: US-LET-01.
+  - Files: `src/renderer/src/screens/settings/useWordingDialog.ts` (new), `src/renderer/src/screens/settings/WordingDialog.tsx` (new), `src/renderer/src/screens/settings/WordingDialogView.tsx` (new)
+  - Depends on: P11.366
+  - Acceptance: Its title, its text and its email, with how many blanks are left; and a way back to the headings alone.
+  - Verify: `npm run gate`; `npm test -- tests/renderer/presenter-ratchet.test.ts`
+  - Branch: `feat/letters-screens`
+  - Commit: `feat(intake): draw the practice's own wording`
+
+- [ ] P11.368 Draw the fee table and the wording
+  - Why: US-LET-01.
+  - Files: `src/renderer/src/screens/settings/useLettersSection.ts` (new), `src/renderer/src/screens/settings/LettersSection.tsx` (new), `src/renderer/src/screens/settings/LettersSectionView.tsx` (new)
+  - Depends on: P11.367
+  - Acceptance: The services in the practice’s order; whether each kind is written or still to be; VAT, and the days a proposal stays open. A partner changes them; a manager reads them.
+  - Verify: `npm run gate`; `npm test -- tests/renderer/presenter-ratchet.test.ts`
+  - Branch: `feat/letters-screens`
+  - Commit: `feat(intake): draw the fee table and the wording`
+
+- [ ] P11.369 Put them in Settings, and test it
+  - Why: `02_AppFlow.md` §12.
+  - Files: `src/renderer/src/screens/settings/sections.ts`, `tests/renderer/letters/settings.test.tsx` (new)
+  - Depends on: P11.368
+  - Acceptance: Settings → Proposals and letters, for managers and partners, while the app writes letters; with it off the sections are the ones there were.
+  - Verify: `npm run gate`; `npm test -- tests/renderer/letters tests/renderer/files`; `npm run smoke`
+  - Branch: `feat/letters-screens`
+  - Commit: `feat(settings): add proposals and letters`
+
+- [ ] P11.370 Drive a proposal and an engagement letter from the fee table to the signature
+  - Why: `CLAUDE.md` (*Verification gates, exactly*).
+  - Files: `e2e/flows/letters.mjs` (new), `e2e/smoke.mjs`
+  - Depends on: P11.369
+  - Acceptance: A fee table and wording of the practice’s own; an enquiry’s proposal, looked at, made, sent and accepted; the enquiry made a client, with the services and the PDF on its record; its engagement letter, signed only once it is said where the copy is; and both in the list. The smoke test visits the three new places while the switch is on.
+  - Verify: `npx electron-vite build`; `npm run smoke -- --flows`
+  - Branch: `feat/letters-on`
+  - Commit: `test(intake): drive a proposal and an engagement letter in the built app`
+
+- [ ] P11.371 Write proposals and letters into the guides
+  - Why: `01_PRD.md` §4.22.
+  - Files: `docs/USER-GUIDE.md`, `docs/ADMIN-GUIDE.md` — documentation only
+  - Depends on: P11.370
+  - Acceptance: Writing one, making the PDF, sending it, and what each answer does; and, for partners, the fee table and the wording, which are the practice’s own to settle.
+  - Verify: `node scripts/secret-scan.mjs --all`
+  - Branch: `feat/letters-on`
+  - Commit: `docs(intake): write proposals and letters into the guides`
+
+- [ ] P11.372 List the letters’ checks for a real Windows PC and a real Mac
+  - Why: 08 §12.4.
+  - Files: `docs/RELEASING.md` — documentation only
+  - Depends on: P11.371
+  - Acceptance: §3i: a proposal and an engagement letter from the practice’s own wording, printed and emailed for real to an address of its own.
+  - Verify: `node scripts/secret-scan.mjs --all`
+  - Branch: `feat/letters-on`
+  - Commit: `docs(intake): list the letters' checks for real PCs`
+
+- [ ] P11.373 Bring the specifications in line with letters as built
+  - Why: `CLAUDE.md`; 08 §12.1.
+  - Files: `docs/01_PRD.md`, `docs/02_AppFlow.md`, `docs/03_UI_Spec.md`, `docs/04_TRD.md`, `docs/05_Schema.md`, `docs/DOMAINS.md`, `docs/08_Client_Files_Messages_Onboarding.md` — documentation only
+  - Depends on: P11.372
+  - Acceptance: Every *target* entry of this design read against the code and made *current*, or corrected; 08 §10 gains what was learnt.
+  - Verify: `npm test -- tests/docs`
+  - Branch: `feat/letters-on`
+  - Commit: `docs(intake): bring the specifications in line with letters`
+
+- [ ] P11.374 Review letters before they are switched on
+  - Why: As P11.70 for stage 1.
+  - Files: `docs/PASSES.md`, `docs/06_Plan.md` — documentation only
+  - Depends on: P11.373
+  - Acceptance: A clean-slate review, recorded as a *Review* pass: the code against 08 §10 and `01` to `05`; that no wording is the app’s own; that nothing written by a person can be markup in the PDF; that nothing is sent by itself; who sees whose; what goes on a record, and only when a person said so; the switch off changes nothing. Each deviation is filed as a lettered task and closed first.
+  - Verify: `git diff --stat <last-pass-commit> HEAD -- . ':!docs/PASSES.md'` before recording
+  - Branch: `feat/letters-on`
+  - Commit: `docs(passes): record the review of letters`
+
+- [ ] P11.375 Design block 11I, Microsoft 365 mailboxes, and file its rows
+  - Why: OD-150; 08 §7.6, §11: each block is filed by its own design task.
+  - Files: `docs/01_PRD.md`, `docs/02_AppFlow.md`, `docs/03_UI_Spec.md`, `docs/04_TRD.md`, `docs/05_Schema.md`, `docs/DOMAINS.md`, `docs/06_Plan.md`, `docs/HANDOVER.md` — documentation only
+  - Depends on: P11.373
+  - Acceptance: The mailboxes of 08 §7.6, each marked *target*; then the block’s rows here, in order, on its branches.
+  - Verify: `python3 tools/plan-runner/order.py`; `node scripts/secret-scan.mjs --all`
+  - Branch: `docs/phase-11i-design`
+  - Commit: `docs(plan): design block 11I, Microsoft 365 mailboxes`
+
+- [ ] P11.376 Switch proposals and letters on
+  - Why: OD-146 (2); 08 §12.1 step 4.
+  - Files: `src/shared/files-and-messages.ts` (`letters: true`), `tests/shared/files/switches.test.ts`
+  - Depends on: P11.374, P11.71, A31
+  - Acceptance: After stages 1 and 2 have been switched on and the owner has run `RELEASING.md` §3i (A31): the switch is on, the smoke test visits the client’s Letters tab, Communications → Letters and Settings → Proposals and letters, and every test passes with it on. The practice then enters its wording and fee table (A24). GAP-33 closes.
+  - Verify: the full `npm test`; `npx electron-vite build`; `npm run smoke -- --flows`; the **Installer pass** (A31)
+  - Branch: `feat/letters-switch`
+  - Commit: `feat(intake): switch proposals and letters on`
   - Documents in the same commit: `01_PRD.md`, `02_AppFlow.md`, `HANDOVER.md`, `08_Client_Files_Messages_Onboarding.md` §11
 
 ## Parked until Phases 1 and 2 are complete

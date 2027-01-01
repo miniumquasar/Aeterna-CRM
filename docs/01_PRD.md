@@ -189,6 +189,16 @@ Password re-entry (`auth.reauth`, valid `REAUTH_MINUTES = 5`, `src/shared/contra
 | Read a client's emails with their files; answer one; send files | Own | All | All | `comms.timeline`, `files.open`, `email.send` |
 | Set how much files may come to with one email | — | Yes | Yes | `email.saveSettings` |
 
+**Proposals and letters (Target, block 11H; proposed by P11.332, OD-158).** Each row names the channel that will enforce it.
+
+| Capability | Staff | Manager | Partner | Enforced at (target) |
+|---|---|---|---|---|
+| Write, make, send and mark a client's letters | Own | All | All | `letters.start`, `.preview`, `.save`, `.remove`, `.make`, `.email`, `.send`, `.move` |
+| The same for an enquiry's proposals | Own | All | All | the same, by who works on the enquiry |
+| See them, and the list of all | Own | All | All | `letters.list`, `.get` |
+| Read the fee table and the wording | Yes, when writing | Yes | Yes | `letters.settings` |
+| Change them | — | — | Yes | `letters.saveSettings` |
+
 **Onboarding (block 11G, OD-155; current behind `onboarding`).** Each row names the channel that enforces it.
 
 | Capability | Staff | Manager | Partner | Enforced at |
@@ -711,6 +721,32 @@ Acceptance criteria (each current behind the switch):
 - **Stalled:** open for more than one and a half times its usual days. Whoever looks after the client is told once, or the managers where nobody does.
 - **It ends** when the client becomes Active, or is no longer a client; and it stays on their file.
 - **What stays out.** Anything sent by itself, anything verified by itself from a file, a portal where the client uploads, and an electronic signature (OD-158).
+
+### 4.22 intake — proposals and letters (Target, block 11H)
+
+Filed by P11.332 on 1 Jan 2027 from the owner's decision OD-158 (`08_Client_Files_Messages_Onboarding.md` §10). **Target** throughout: it stays behind the `letters` switch until P11.376, which closes GAP-33.
+
+| ID | Story |
+|---|---|
+| US-LET-01 | As a partner, I want our own fee table and our own wording for proposals, engagement letters and clearance letters, so that every one says what we have settled. |
+| US-LET-02 | As anyone, I want to write a proposal for an enquiry or a client, and an engagement or clearance letter for a client, filled in from the record, and see how it reads before it is made. |
+| US-LET-03 | As anyone, I want it made into a PDF that is filed with their other files and no longer changes. |
+| US-LET-04 | As anyone, I want to email it from here with the PDF, having read the message first. |
+| US-LET-05 | As anyone, I want to record what came of it: sent, accepted, declined, signed with the signed copy, answered, or withdrawn. |
+| US-LET-06 | As a manager, I want what follows to be done with it: the engagement date and that onboarding step, the services and fees that were accepted on the client's record. |
+| US-LET-07 | As anyone, I want one list of them all, with what is still to be sent, answered or has passed its day. |
+
+Acceptance criteria (each **Target**):
+- **No wording is the app's own.** It ships headings, merge fields and the line `[Your own wording]` under each heading. A letter with one of those left, or with a field no record fills, can't be made; it says which (P11.345).
+- **The fee table** has up to 60 services, each one of the app's own services with the practice's name for it, what it includes, a usual fee or *To be agreed*, and how often it is charged (P11.341). A line can be changed in the letter without changing the table.
+- **An engagement letter** starts with the services running on the client's record, at the fees there.
+- **A proposal** is open for 30 days unless the practice set another number (1 to 365). One that was sent and has passed its day says so; nothing happens by itself.
+- **The PDF** is filed under *Engagement and letters*. After that the letter no longer changes: a new one is written and the old one withdrawn.
+- **Sending** is one person sending one email. By the SMTP server the PDF goes with it and the letter is marked as sent; in the mail app the person drags the PDF in, sends it and marks it. By Microsoft 365 or Resend, which take no files from here, the app says what to do instead.
+- **Signed** needs the signed copy, one of the client's files, or a word on where it is kept. The day goes on the client's record as the engagement letter date.
+- **Accepted:** for a client, the services and fees go on the record if the person leaves that ticked; for an enquiry, when it is made a client.
+- **Deleting a client** is refused while letters that were made for them are on file.
+- **What stays out.** An electronic signature and a portal (OD-158), a letter sent by itself, and any wording given as advice.
 
 ---
 
