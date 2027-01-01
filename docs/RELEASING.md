@@ -300,6 +300,31 @@ The owner's *Installer* pass for group reminders (A29 in `06_Plan.md`; 08 §12.4
 
 Record it as §3c says.
 
+## 3h. Stage 6 on real PCs: onboarding a client
+
+The owner's *Installer* pass for onboarding (A30 in `06_Plan.md`; 08 §12.4), on a real Windows PC and on his Mac, before its switch goes on. Use a build from the branch that turns the switch on, and made-up clients only.
+
+### The checklist
+
+1. **Your own list.** Settings → Onboarding, as a partner. Read the eight steps against what the practice really does. Change a wording and the days of one, move one, add one.
+   *Pass if:* a step can't be moved above the one it comes after, with why; and the four the app settles have no **Remove it**.
+2. **A new client.** Add one, set the status to Onboarding, and open the Onboarding tab.
+   *Pass if:* your list is there, in your order, and Clients → Onboarding has them.
+3. **The gate.** Try to make them Active from Edit, and from the client list with the row ticked.
+   *Pass if:* both are refused and say what is left, and nothing about the client changed.
+4. **What the app settles.** Put the engagement letter date on the record; record an AML check.
+   *Pass if:* each step says Verified when you come back to the tab, and the one that waited for the letter is now open. Take the date off again: the step opens again.
+5. **Files.** Send an email with two attachments to a mailbox the app reads, from the client's address (needs §3e's mailbox), or add two files on the Files tab. Put one on a step from *Came from the client*, or with **Put files on it…**.
+   *Pass if:* the step says Received, the file opens from it, and it isn't Verified until you say so.
+6. **Asking again.** Set the days to 1 in Settings → Onboarding, and look at Communications → Chasers due the next day.
+   *Pass if:* the client is there with everything they owe; **Email them** opens a message with those things in it; nothing goes before you press Send; and afterwards they are gone from the list until the day after.
+7. **As staff.** Sign in as somebody who is staff and looks after another client.
+   *Pass if:* they see their own clients' checklists only, and can't make one active early.
+8. **Through early.** As a partner, make the client active with a reason.
+   *Pass if:* the checklist says who, when, why and what was left, and Security → Audit log has it.
+
+Record it as §3c says.
+
 ## 4. Publishing
 
 1. Download the run's artifact, and put the installer on the download page with its SHA-256 from `SHA256SUMS.txt` and the release notes (what's new, from step 1). Keep the SBOM with the release's records, and give it to a firm that asks what the app is made of. The installer itself puts the third-party notices, `THIRD-PARTY-NOTICES.txt`, in the folder the app is installed in, beside Electron's `LICENSE.electron.txt` and Chromium's `LICENSES.chromium.html`, so a firm can read every package's licence there, with the code the database module compiles in (About and help says where, and holds the typefaces' licences); the download holds no separate copy. `SHA256SUMS.txt` doesn't list it: that file holds one line per installer, the file a firm checks before it installs, and the SBOM isn't installed.
