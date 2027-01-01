@@ -60,7 +60,7 @@ export function EmailSectionView(props: EmailFormState): JSX.Element {
           <TextInput inputMode="numeric" className="tabular max-w-[8rem]" value={form.filesMb} onChange={(e) => props.setFilesMb(e.target.value)} data-testid="email-files-mb" />
         </Field>
       )}
-      {form.method === 'microsoft365' && <Microsoft365Panel {...props} />}
+      {(form.method === 'microsoft365' || props.readsMicrosoft) && <Microsoft365Panel {...props} />}
 
       {form.method === 'resend' && (
         <GlassPanel tone="sunken" padding="sm" aria-label="Resend">
@@ -120,9 +120,13 @@ function SmtpPanel({ form, errors, smtpPassword, setSmtpPassword, smtpPasswordKe
   )
 }
 
-function Microsoft365Panel({ form, errors, setTenant, setClientId, signedIn, account, signIn, canSignIn, signingIn, waitingForBrowser, signOut, signingOut, howToOpen, toggleHowTo }: EmailFormState): JSX.Element {
+function Microsoft365Panel({ form, errors, setTenant, setClientId, howToOpen, toggleHowTo, readsMicrosoft, ...signing }: EmailFormState): JSX.Element {
+  const { signedIn, account, signIn, canSignIn, signingIn, waitingForBrowser, signOut, signingOut } = signing
+  // The same registration serves for sending and for reading mailboxes; the sign-in here is the one for sending.
+  const sends = form.method === 'microsoft365'
   return (
     <GlassPanel tone="sunken" padding="sm" className="flex flex-col gap-4" aria-label="Microsoft 365">
+      {!sends && <p className="text-[13px] text-fg-muted">For reading mailboxes at Microsoft 365: the practice’s own registration there. Save these two, then add the mailbox in Settings → Mailboxes. Leave them empty if it has none.</p>}
       <FieldPair>
         <Field label="Tenant ID (or the organisation’s domain)" error={errors['microsoft365.tenant'] ?? null}>
           <TextInput value={form.m365.tenant} placeholder="yourpractice.onmicrosoft.com" autoComplete="off" onChange={(e) => setTenant(e.target.value)} />
@@ -131,20 +135,22 @@ function Microsoft365Panel({ form, errors, setTenant, setClientId, signedIn, acc
           <TextInput value={form.m365.clientId} placeholder="1a2b3c4d-…" className="ref-figures" autoComplete="off" onChange={(e) => setClientId(e.target.value)} />
         </Field>
       </FieldPair>
-      <div className="flex flex-wrap items-center gap-3">
-        {signedIn ? (
-          <>
-            <span className="text-sm text-success">Signed in as {account}</span>
-            <WriteButton size="sm" icon={LogOut} loading={signingOut} onClick={signOut}>
-              Sign out
+      {sends && (
+        <div className="flex flex-wrap items-center gap-3">
+          {signedIn ? (
+            <>
+              <span className="text-sm text-success">Signed in as {account}</span>
+              <WriteButton size="sm" icon={LogOut} loading={signingOut} onClick={signOut}>
+                Sign out
+              </WriteButton>
+            </>
+          ) : (
+            <WriteButton size="sm" icon={LogIn} loading={signingIn} disabled={!canSignIn} onClick={signIn}>
+              {waitingForBrowser ? 'Waiting for the browser…' : 'Sign in to Microsoft 365…'}
             </WriteButton>
-          </>
-        ) : (
-          <WriteButton size="sm" icon={LogIn} loading={signingIn} disabled={!canSignIn} onClick={signIn}>
-            {waitingForBrowser ? 'Waiting for the browser…' : 'Sign in to Microsoft 365…'}
-          </WriteButton>
-        )}
-      </div>
+          )}
+        </div>
+      )}
       <GlassButton size="sm" variant="ghost" icon={howToOpen ? ChevronDown : ChevronRight} onClick={toggleHowTo} aria-expanded={howToOpen} className="self-start">
         How to register AETERNA CRM in Microsoft 365 (once, by an administrator)
       </GlassButton>
@@ -154,8 +160,8 @@ function Microsoft365Panel({ form, errors, setTenant, setClientId, signedIn, acc
           <li>App registrations → New registration. Name: AETERNA CRM. Accounts in this organisational directory only.</li>
           <li>Redirect URI: choose “Public client/native (mobile &amp; desktop)” and enter http://localhost. Register.</li>
           <li>Authentication → Advanced settings → Allow public client flows: Yes. Save.</li>
-          <li>API permissions → Add a permission → Microsoft Graph → Delegated: Mail.Send and User.Read. Then “Grant admin consent”.</li>
-          <li>From Overview, copy the Directory (tenant) ID and the Application (client) ID into the boxes above, then sign in.</li>
+          <li>API permissions → Add a permission → Microsoft Graph → Delegated: Mail.Send and User.Read{readsMicrosoft && '; and, to read mailboxes here, Mail.Read and Mail.Read.Shared'}. Then “Grant admin consent”.</li>
+          <li>From Overview, copy the Directory (tenant) ID and the Application (client) ID into the boxes above, then {sends ? 'sign in' : 'save'}.</li>
         </ol>
       )}
     </GlassPanel>

@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `docs/phase-11i-design`, from the integration branch at `ada701a`; the app's code is as at `f18a132` · **Last recorded pass:** 415, on `b5f5c65` (the full check of `feat/letters-on`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `feat/microsoft-mailboxes`, from the integration branch at `ab0dfb3`; the app's code is as at `fcabca9` · **Last recorded pass:** 415, on `b5f5c65` (the full check of `feat/letters-on`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
@@ -45,8 +45,8 @@
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 139 of 139 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 331 of 339 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A, 9B and 9D now (OD-113), 9G, the Mac app, now (OD-132), the later blocks when the owner says yes; *(13 Dec 2026, OD-144)* 9G's P9.61 to P9.68c were built and ticked on `chore/merge-9g`, which never merges here; 9G's Close, P9.69 and every later Mac task are done in Aeterna-CRM-MAC. *(pass 365, F1)* Was: "9G and every later Mac task are built in Aeterna-CRM-MAC" | 73 of 101 done |
-| 11 | Client files, messages and onboarding (the owner's approval of 25 Dec 2026, OD-146; `08_Client_Files_Messages_Onboarding.md`): block 11A, clear the way; then client folders and tags (11B, filed 25 Dec 2026 by P11.6), enquiries and the review list (11C), email in and out (11D), group reminders by email (11E), the WhatsApp link after its trial (11F), onboarding (11G), proposals and letters (11H) and Microsoft 365 mailboxes (11I), each block filed by its own design task | 498 of 532 done |
-| **All** | | **2094 of 2167 done** |
+| 11 | Client files, messages and onboarding (the owner's approval of 25 Dec 2026, OD-146; `08_Client_Files_Messages_Onboarding.md`): block 11A, clear the way; then client folders and tags (11B, filed 25 Dec 2026 by P11.6), enquiries and the review list (11C), email in and out (11D), group reminders by email (11E), the WhatsApp link after its trial (11F), onboarding (11G), proposals and letters (11H) and Microsoft 365 mailboxes (11I), each block filed by its own design task | 523 of 532 done |
+| **All** | | **2119 of 2167 done** |
 | Build order | The owner's actions A1–A26 and the stage steps S2.1–S7.3 and S11.1 (*Build order*). *(25 Dec 2026, OD-146)* Was: "A1–A20", 16 of 44. *(25 Dec 2026, P11.6)* Was: "A1–A25 and the stage steps S2.1–S7.3", 16 of 49. *(28 Dec 2026, A25)* Was: 16 of 51 | 17 of 51 done |
 
 ---
@@ -277,7 +277,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 521 (516 done) | Stage 5 done | S6.5 |
 | **7. Income Tax live** | HMRC's approval after SDST's answer, the production scope, a release and a reconnect; shadow mode and the pilot | 2 | SDST confirms (A4 a) | S7.3 |
 | **8. Later** | 07's C12: Income Tax filing, the Assist APIs, the Self Assessment account, each after its own design pass (parked list) | — | HMRC availability; owner decisions | — |
-| **11. Phase 11: client files, messages and onboarding** | The owner's approval of 25 Dec 2026 (OD-146; `08_Client_Files_Messages_Onboarding.md`). Block 11A clears the way: the decisions, the unzipper override (OD-134 as changed), what else the audits report, the plan tools, the Close of `fix/key-and-temp-store` and block 11B's design. Then blocks 11B to 11I in 08 §11's order, each filed by its own design task and switched on by its own task. *(25 Dec 2026, P11.6)* Block 11B, client folders and tags, is filed: P11.7 to P11.72, on twelve branches | 532 (498 done) | Now (the owner's approval of 25 Dec 2026, OD-146) | Each block's switch-on task and its Installer pass (A21 to A26). For block 11B: P11.71, after A21 and A26 |
+| **11. Phase 11: client files, messages and onboarding** | The owner's approval of 25 Dec 2026 (OD-146; `08_Client_Files_Messages_Onboarding.md`). Block 11A clears the way: the decisions, the unzipper override (OD-134 as changed), what else the audits report, the plan tools, the Close of `fix/key-and-temp-store` and block 11B's design. Then blocks 11B to 11I in 08 §11's order, each filed by its own design task and switched on by its own task. *(25 Dec 2026, P11.6)* Block 11B, client folders and tags, is filed: P11.7 to P11.72, on twelve branches | 532 (523 done) | Now (the owner's approval of 25 Dec 2026, OD-146) | Each block's switch-on task and its Installer pass (A21 to A26). For block 11B: P11.71, after A21 and A26 |
 
 ### The order in full
 
@@ -23343,7 +23343,7 @@ What every task of the block keeps to:
 - **No test reaches Microsoft.** A stand-in answers what its documentation says; the real one is A32's.
 - **Made-up data only** in tests, fixtures and documents.
 
-- [ ] P11.377 Add the switch for Microsoft 365 mailboxes
+- [x] P11.377 Add the switch for Microsoft 365 mailboxes — 382c36c
   - Why: OD-146 (2): each stage stays behind a switch of its own; 08 §7.6.
   - Files: `src/shared/files-and-messages.ts`, `src/main/files/switch.ts`, `tests/shared/files/switches.test.ts`
   - Depends on: P11.375, P11.374
@@ -23351,8 +23351,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/shared/files tests/main/files/switch.test.ts`
   - Branch: `feat/microsoft-mailboxes`
   - Commit: `feat(messages): add the switch for Microsoft 365 mailboxes`
+  - Note: `382c36c`. `src/main/files/switch.ts`, `src/shared/files-and-messages.ts`, `tests/shared/files/switches.test.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.378 Name its variable where the page reads the switches
+- [x] P11.378 Name its variable where the page reads the switches — 27187be
   - Why: The task before.
   - Files: `src/renderer/src/lib/switches.ts`
   - Depends on: P11.377
@@ -23360,8 +23361,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/renderer/files/switches.test.ts`
   - Branch: `feat/microsoft-mailboxes`
   - Commit: `docs(messages): name the Microsoft switch where the page reads it`
+  - Note: `27187be`. `src/renderer/src/lib/switches.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.379 Say how a mailbox can be read, for both processes
+- [x] P11.379 Say how a mailbox can be read, for both processes — 6966abe
   - Why: OD-150; US-MAIL-08.
   - Files: `src/shared/domain/mailboxes.ts`, `src/shared/domain/aml.ts`
   - Depends on: P11.378
@@ -23369,8 +23371,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/shared/aml`
   - Branch: `feat/microsoft-mailboxes`
   - Commit: `feat(messages): say how a mailbox can be read`
+  - Note: `6966abe`. `src/shared/domain/aml.ts`, `src/shared/domain/mailboxes.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.380 Write the migration for them
+- [x] P11.380 Write the migration for them — 3770904
   - Why: `CLAUDE.md` (*Schema changes only through migrations*); OD-76: one unit with the row that follows.
   - Files: `src/main/db/migrations/1500_messages/1504_microsoft_mailboxes.ts` (new)
   - Depends on: P11.379
@@ -23378,8 +23381,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/main/migrate.test.ts`
   - Branch: `feat/microsoft-mailboxes`
   - Commit: `feat(messages): add what a Microsoft 365 mailbox needs`
+  - Note: `3770904`. `src/main/db/migrations/1500_messages/1504_microsoft_mailboxes.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.381 Apply it, and describe the three columns
+- [x] P11.381 Apply it, and describe the three columns — 45b05ed
   - Why: OD-76: the second half of the pair; the branch does not merge with only the first done.
   - Files: `src/main/db/migrations/1500_messages/index.ts`, `src/shared/contracts/import-dictionary.ts`, `tests/main/schema-enums.test.ts`; `src/main/db/schema.generated.ts` is regenerated
   - Depends on: P11.380
@@ -23388,8 +23392,9 @@ What every task of the block keeps to:
   - Branch: `feat/microsoft-mailboxes`
   - Commit: `feat(messages): apply what a Microsoft 365 mailbox needs, and describe it`
   - Documents in the same commit: `05_Schema.md` (§4, §5.2, §6.7.14, §6.7.15), `04_TRD.md` §7
+  - Note: `45b05ed`. `src/main/db/migrations/1500_messages/index.ts`, `src/main/db/schema.generated.ts`, `src/shared/contracts/import-dictionary.ts`, `tests/main/schema-enums.test.ts`. Checks: typecheck, lint, the related tests, `tests/repo`. Docs: `05_Schema.md` (§4, §5.2, §6.7.14, §6.7.15), `04_TRD.md` §7.
 
-- [ ] P11.382 Let a sign-in at Microsoft ask for what it needs
+- [x] P11.382 Let a sign-in at Microsoft ask for what it needs — ee78e9c
   - Why: 08 §7.6; `04_TRD.md` §10.1.
   - Files: `src/main/email/microsoft.ts`
   - Depends on: P11.381
@@ -23397,8 +23402,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/main/comms`
   - Branch: `feat/microsoft-mailboxes`
   - Commit: `feat(email): let a sign-in at Microsoft ask for reading alone`
+  - Note: `ee78e9c`. `src/main/email/microsoft.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.383 Know the app’s own emails in Sent Items
+- [x] P11.383 Know the app’s own emails in Sent Items — fac1ec3
   - Why: 08 §7.6: Microsoft gives an email an id of its own and doesn’t say which, so its copy in Sent would be filed a second time.
   - Files: `src/main/email/service.ts`, `src/main/messages/mail/parse.ts`, `src/main/messages/mail/take.ts`
   - Depends on: P11.382
@@ -23406,8 +23412,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/main/comms tests/main/messages`
   - Branch: `feat/microsoft-mailboxes`
   - Commit: `feat(messages): know the app's own emails in Sent Items`
+  - Note: `fac1ec3`. `src/main/email/service.ts`, `src/main/messages/mail/parse.ts`, `src/main/messages/mail/take.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.384 Register what reading a mailbox at Microsoft calls
+- [x] P11.384 Register what reading a mailbox at Microsoft calls — 8af4e20
   - Why: `04_TRD.md` §10.1: a destination is registered before the code that calls it.
   - Files: `src/main/app/egress.ts`, `tests/main/egress.test.ts`
   - Depends on: P11.383
@@ -23416,8 +23423,9 @@ What every task of the block keeps to:
   - Branch: `feat/microsoft-mailboxes`
   - Commit: `feat(messages): register what reading a mailbox at Microsoft calls`
   - Documents in the same commit: `04_TRD.md` (§10.1, §10.3)
+  - Note: `8af4e20`. `src/main/app/egress.ts`, `tests/main/egress.test.ts`. Checks: typecheck, lint, the related tests, `tests/repo`. Docs: `04_TRD.md` (§10.1, §10.3).
 
-- [ ] P11.385 Read a mailbox through Microsoft Graph
+- [x] P11.385 Read a mailbox through Microsoft Graph — c999d5c
   - Why: US-MAIL-08; 08 §7.6.
   - Files: `src/main/messages/mail/reader.ts`, `src/main/messages/mail/graph.ts` (new), `src/main/messages/mail/own.ts`
   - Depends on: P11.384
@@ -23425,8 +23433,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/main/messages`
   - Branch: `feat/microsoft-mailboxes`
   - Commit: `feat(messages): read a mailbox through Microsoft Graph`
+  - Note: `c999d5c`. `src/main/messages/mail/graph.ts`, `src/main/messages/mail/own.ts`, `src/main/messages/mail/reader.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.386 Test it against a stand-in for Microsoft
+- [x] P11.386 Test it against a stand-in for Microsoft — 297a9f2
   - Why: The three tasks before.
   - Files: `tests/main/messages/mail/microsoft-365.ts` (new), `tests/main/messages/mail/graph.test.ts` (new), `tests/main/messages/mail/send.test.ts`
   - Depends on: P11.385
@@ -23434,8 +23443,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/main/messages`
   - Branch: `feat/microsoft-mailboxes`
   - Commit: `test(messages): reading a mailbox through Microsoft Graph`
+  - Note: `297a9f2`. `tests/main/messages/mail/graph.test.ts`, `tests/main/messages/mail/microsoft-365.ts`, `tests/main/messages/mail/send.test.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.387 Keep a mailbox at Microsoft 365 beside the others
+- [x] P11.387 Keep a mailbox at Microsoft 365 beside the others — 24f916a
   - Why: US-MAIL-08.
   - Files: `src/shared/contracts/mailboxes.ts`, `src/main/messages/mail/mailboxes.ts`, `tests/main/messages/mail/mailboxes.test.ts`
   - Depends on: P11.386
@@ -23443,8 +23453,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/main/messages`
   - Branch: `feat/microsoft-mailboxes`
   - Commit: `feat(messages): keep a mailbox at Microsoft 365 beside the others`
+  - Note: `24f916a`. `src/main/messages/mail/mailboxes.ts`, `src/shared/contracts/mailboxes.ts`, `tests/main/messages/mail/mailboxes.test.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.388 Sign in to a mailbox at Microsoft 365
+- [x] P11.388 Sign in to a mailbox at Microsoft 365 — 544020d
   - Why: US-MAIL-08.
   - Files: `src/main/messages/mail/microsoft-mailboxes.ts` (new), `tests/renderer/messages/mailboxes-section.test.tsx`
   - Depends on: P11.387
@@ -23452,8 +23463,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/renderer/messages`
   - Branch: `feat/microsoft-mailboxes`
   - Commit: `feat(messages): sign in to a mailbox at Microsoft 365`
+  - Note: `544020d`. `src/main/messages/mail/microsoft-mailboxes.ts`, `tests/renderer/messages/mailboxes-section.test.tsx`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.389 Read it in the hourly check
+- [x] P11.389 Read it in the hourly check — d972687
   - Why: 08 §7.6: the same check, matching, filing and review list.
   - Files: `src/main/messages/mail/check.ts`, `tests/main/messages/mail/check.test.ts`, `src/main/ipc/mailboxes.ts`
   - Depends on: P11.388
@@ -23461,8 +23473,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/main/messages`
   - Branch: `feat/microsoft-mailboxes`
   - Commit: `feat(messages): read Microsoft 365 mailboxes in the hourly check`
+  - Note: `d972687`. `src/main/ipc/mailboxes.ts`, `src/main/messages/mail/check.ts`, `tests/main/messages/mail/check.test.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.390 Test it from the sign-in to the record
+- [x] P11.390 Test it from the sign-in to the record — 490a34b
   - Why: The three tasks before.
   - Files: `tests/main/messages/mail/microsoft-mailboxes.test.ts` (new)
   - Depends on: P11.389
@@ -23470,8 +23483,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/main/messages`
   - Branch: `feat/microsoft-mailboxes`
   - Commit: `test(messages): a Microsoft 365 mailbox from the sign-in to the record`
+  - Note: `490a34b`. `tests/main/messages/mail/microsoft-mailboxes.test.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.391 Give the sign-in its channel
+- [x] P11.391 Give the sign-in its channel — 3f7545f
   - Why: `04_TRD.md` §5: a channel arrives with its handler and its class.
   - Files: `src/shared/contracts/mailboxes.ts`, `src/main/ipc/mailboxes.ts`, `tests/main/access-matrix.test.ts`
   - Depends on: P11.390
@@ -23479,8 +23493,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/main/access-matrix.test.ts tests/main/messages`
   - Branch: `feat/microsoft-mailboxes`
   - Commit: `feat(messages): let a partner sign in to a Microsoft 365 mailbox`
+  - Note: `3f7545f`. `src/main/ipc/mailboxes.ts`, `src/shared/contracts/mailboxes.ts`, `tests/main/access-matrix.test.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.392 Test the channel, and the switch taken off again
+- [x] P11.392 Test the channel, and the switch taken off again — 98b1a20
   - Why: The task before.
   - Files: `tests/main/messages/mail/channels.test.ts`
   - Depends on: P11.391
@@ -23488,8 +23503,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/main/messages`
   - Branch: `feat/microsoft-mailboxes`
   - Commit: `test(messages): the Microsoft 365 sign-in's channel`
+  - Note: `98b1a20`. `tests/main/messages/mail/channels.test.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.393 Hold the dialog of a Microsoft 365 mailbox
+- [x] P11.393 Hold the dialog of a Microsoft 365 mailbox — b83486d
   - Why: `03_UI_Spec.md` §7.1; US-MAIL-08.
   - Files: `src/renderer/src/screens/settings/useMicrosoftMailboxDialog.ts` (new), `src/renderer/src/screens/settings/MailboxDialogView.tsx`
   - Depends on: P11.392
@@ -23497,8 +23513,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/repo`
   - Branch: `feat/microsoft-mailboxes`
   - Commit: `feat(messages): hold the dialog of a Microsoft 365 mailbox`
+  - Note: `b83486d`. `src/renderer/src/screens/settings/MailboxDialogView.tsx`, `src/renderer/src/screens/settings/useMicrosoftMailboxDialog.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.394 Draw it
+- [x] P11.394 Draw it — faf74ee
   - Why: US-MAIL-08.
   - Files: `src/renderer/src/screens/settings/MicrosoftMailboxDialog.tsx` (new), `src/renderer/src/screens/settings/MicrosoftMailboxDialogView.tsx` (new)
   - Depends on: P11.393
@@ -23506,8 +23523,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/renderer/presenter-ratchet.test.ts`
   - Branch: `feat/microsoft-mailboxes`
   - Commit: `feat(messages): draw the dialog of a Microsoft 365 mailbox`
+  - Note: `faf74ee`. `src/renderer/src/screens/settings/MicrosoftMailboxDialog.tsx`, `src/renderer/src/screens/settings/MicrosoftMailboxDialogView.tsx`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.395 Offer it in Settings → Mailboxes, and test it
+- [x] P11.395 Offer it in Settings → Mailboxes, and test it — 46c112f
   - Why: `02_AppFlow.md` §12.4.
   - Files: `src/renderer/src/screens/settings/useMailboxesSection.ts`, `src/renderer/src/screens/settings/MailboxesSectionView.tsx`, `tests/renderer/messages/microsoft-mailbox.test.tsx` (new)
   - Depends on: P11.394
@@ -23515,8 +23533,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/renderer/messages`; `npm run smoke`
   - Branch: `feat/microsoft-mailboxes`
   - Commit: `feat(settings): offer Microsoft 365 mailboxes`
+  - Note: `46c112f`. `src/renderer/src/screens/settings/MailboxesSectionView.tsx`, `src/renderer/src/screens/settings/useMailboxesSection.ts`, `tests/renderer/messages/microsoft-mailbox.test.tsx`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.396 Let the practice’s registration be saved whichever way emails go out
+- [x] P11.396 Let the practice’s registration be saved whichever way emails go out — 6201cd5
   - Why: US-MAIL-08. The two IDs could be saved only by a practice that sends through Microsoft 365 and has signed in for it.
   - Files: `src/renderer/src/screens/settings/useEmailSection.ts`, `src/renderer/src/screens/settings/EmailSectionView.tsx`, `tests/renderer/messages/microsoft-registration.test.tsx` (new)
   - Depends on: P11.395
@@ -23524,8 +23543,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/renderer/messages tests/renderer/comms`; `npm run smoke`
   - Branch: `feat/microsoft-mailboxes`
   - Commit: `feat(settings): save the Microsoft registration whichever way emails go out`
+  - Note: `6201cd5`. `src/renderer/src/screens/settings/EmailSectionView.tsx`, `src/renderer/src/screens/settings/useEmailSection.ts`, `tests/renderer/messages/microsoft-registration.test.tsx`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.397 See in the built app what one needs first
+- [x] P11.397 See in the built app what one needs first — fcabca9
   - Why: `CLAUDE.md` (*Verification gates, exactly*). Signing in goes to Microsoft itself, so a flow stops there; a real one is A32’s.
   - Files: `e2e/flows/mailbox.mjs`
   - Depends on: P11.396
@@ -23533,8 +23553,9 @@ What every task of the block keeps to:
   - Verify: `npx electron-vite build`; `npm run smoke -- --flows`
   - Branch: `feat/microsoft-mailboxes`
   - Commit: `test(messages): see what a Microsoft 365 mailbox needs first`
+  - Note: `fcabca9`. `e2e/flows/mailbox.mjs`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.398 Write Microsoft 365 mailboxes into the guides
+- [x] P11.398 Write Microsoft 365 mailboxes into the guides — 7982297
   - Why: `01_PRD.md` §4.19.
   - Files: `docs/USER-GUIDE.md`, `docs/ADMIN-GUIDE.md` — documentation only
   - Depends on: P11.397
@@ -23542,8 +23563,9 @@ What every task of the block keeps to:
   - Verify: `node scripts/secret-scan.mjs --all`
   - Branch: `feat/microsoft-mailboxes`
   - Commit: `docs(messages): write Microsoft 365 mailboxes into the guides`
+  - Note: `7982297`. `docs/USER-GUIDE.md` §8d, `docs/ADMIN-GUIDE.md` §6a. Checks: `tests/docs`, `tests/repo`, the secret scan.
 
-- [ ] P11.399 List their checks for a real Microsoft 365 organisation
+- [x] P11.399 List their checks for a real Microsoft 365 organisation — 00dd737
   - Why: 08 §12.4.
   - Files: `docs/RELEASING.md` — documentation only
   - Depends on: P11.398
@@ -23551,8 +23573,9 @@ What every task of the block keeps to:
   - Verify: `node scripts/secret-scan.mjs --all`
   - Branch: `feat/microsoft-mailboxes`
   - Commit: `docs(messages): list the checks for a real Microsoft 365 organisation`
+  - Note: `00dd737`. `docs/RELEASING.md` §3j. Checks: `tests/docs`, `tests/repo`, the secret scan.
 
-- [ ] P11.400 Bring the specifications in line with Microsoft 365 mailboxes as built
+- [x] P11.400 Bring the specifications in line with Microsoft 365 mailboxes as built — 687c018
   - Why: `CLAUDE.md`; 08 §12.1.
   - Files: `docs/01_PRD.md`, `docs/02_AppFlow.md`, `docs/03_UI_Spec.md`, `docs/04_TRD.md`, `docs/05_Schema.md`, `docs/DOMAINS.md`, `docs/08_Client_Files_Messages_Onboarding.md` — documentation only
   - Depends on: P11.399
@@ -23560,8 +23583,9 @@ What every task of the block keeps to:
   - Verify: `npm test -- tests/docs`
   - Branch: `feat/microsoft-mailboxes`
   - Commit: `docs(messages): bring the specifications in line with Microsoft 365 mailboxes`
+  - Note: `687c018`. `01_PRD.md` §4.19, `02_AppFlow.md` §12.4 and §13.22, `03_UI_Spec.md` §7.12, `04_TRD.md` §9.26, `DOMAINS.md`, 08 §7.6. Checks: `tests/docs`, `tests/repo`.
 
-- [ ] P11.401 Review Microsoft 365 mailboxes before they are switched on
+- [x] P11.401 Review Microsoft 365 mailboxes before they are switched on — a5dfc61
   - Why: As P11.70 for stage 1.
   - Files: `docs/PASSES.md`, `docs/06_Plan.md` — documentation only
   - Depends on: P11.400
@@ -23569,6 +23593,7 @@ What every task of the block keeps to:
   - Verify: `git diff --stat <last-pass-commit> HEAD -- . ':!docs/PASSES.md'` before recording
   - Branch: `feat/microsoft-mailboxes`
   - Commit: `docs(passes): record the review of Microsoft 365 mailboxes`
+  - Note: `a5dfc61`. Pass 416. Nothing was found.
 
 - [ ] P11.402 Switch Microsoft 365 mailboxes on
   - Why: OD-146 (2); 08 §12.1 step 4.

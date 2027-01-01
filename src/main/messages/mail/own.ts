@@ -13,6 +13,6 @@ import { practiceSendsAs } from '../../email/service'
 
 /** Every address that is the practice's own, in the form addresses are compared in. */
 export function ownAddresses(db: Db): Set<string> {
-  const written = db.prepare("SELECT address FROM mailboxes UNION SELECT username FROM mailboxes UNION SELECT email FROM users WHERE email IS NOT NULL").pluck().all() as string[]
+  const written = db.prepare("SELECT address FROM mailboxes UNION SELECT username FROM mailboxes UNION SELECT account FROM mailboxes WHERE account IS NOT NULL UNION SELECT email FROM users WHERE email IS NOT NULL").pluck().all() as string[]
   return new Set([...written, ...practiceSendsAs(db)].flatMap((address) => senderKey('email', address) ?? []))
 }

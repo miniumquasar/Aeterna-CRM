@@ -10,7 +10,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { EmailSendResult, SendEmailInput } from '@shared/contracts/comms'
 import { composeEmail } from '@main/email/compose'
 import { setEmailFiles } from '@main/email/files'
-import { emailStatus, saveEmailSettings, sendEmail, type EmailDeps } from '@main/email/service'
+import { OWN_ID_HEADER, type FetchLike } from '@main/email/microsoft'
+import { emailStatus, microsoftSignIn, saveEmailSettings, sendEmail, type EmailDeps } from '@main/email/service'
 import { addFiles, addSealedFiles } from '@main/files/add'
 import { emailFilesOf } from '@main/files/for-email'
 import { parseEmail } from '@main/messages/mail/parse'
@@ -21,6 +22,7 @@ import { mailServer, type MailServer } from '../../comms/mail-server'
 import { selfSignedCertificate } from '../../comms/test-cert'
 import { NOW } from '../kit'
 import { email, mailPractice, OFFICE, type MailPractice } from './kit'
+import { AT, CLIENT_ID, TENANT, microsoft365 } from './microsoft-365'
 
 vi.mock('electron', () => ({ session: { defaultSession: { resolveProxy: async () => 'DIRECT' } } }))
 
@@ -178,6 +180,31 @@ describe('the other ways of sending', () => {
     expect(showInFolder.mock.calls).toEqual([[join(p.root, HARBOUR, 'Accounts', 'A.pdf')]])
     expect(openExternal).toHaveBeenCalledTimes(1)
     expect(await send()).not.toHaveProperty('filesShown')
+  })
+
+  it('by Microsoft 365, which says no id, take the app’s own along, once the files domain has its side in', async () => {
+    const m = microsoft365(OFFICE)
+    const posted: Array<{ message: { internetMessageHeaders?: Array<{ name: string; value: string }> } }> = []
+    const fetch: FetchLike = async (url, init) => {
+      if (init?.method !== 'POST' || !url.endsWith('/me/sendMail')) return m.fetch(url, init)
+      posted.push(JSON.parse(init.body as string))
+      return { status: 202, headers: { get: () => null }, text: async () => '' }
+    }
+    const byMicrosoft: EmailDeps = { platform: { ...platform, fetch, openBrowser: (url: string) => m.openBrowser(url) }, microsoft: AT }
+    const microsoft = { microsoft365: { tenant: TENANT, clientId: CLIENT_ID } }
+    saveEmailSettings(p.db, partner, microsoft, NOW)
+    await microsoftSignIn(p.db, partner, byMicrosoft, NOW)
+    saveEmailSettings(p.db, partner, { method: 'microsoft365' }, NOW)
+    const go = (): Promise<EmailSendResult> => sendEmail(p.db, partner, { clientId: client, to: 'ann.lee@example.com', subject: 'Your accounts', body: 'Here they are.' }, byMicrosoft, NOW)
+    const idOf = (sent: EmailSendResult): unknown => p.db.prepare('SELECT message_id FROM communications WHERE id = ?').pluck().get(sent.communication.id)
+    const first = await go()
+    expect([first.outcome, posted[0].message.internetMessageHeaders]).toEqual(['sent', [{ name: OWN_ID_HEADER, value: idOf(first) }]])
+    expect(idOf(first)).toMatch(/^[0-9a-f-]{36}@alder\.example$/)
+    // Its copy is kept with the same id.
+    expect(p.under(HARBOUR).filter((f) => f.endsWith('.eml')).map((f) => p.read(HARBOUR, f))).toEqual([expect.stringContaining(String(idOf(first)))])
+    setEmailFiles(null)
+    const second = await go()
+    expect([posted[1].message.internetMessageHeaders, idOf(second)]).toEqual([undefined, null])
   })
 
   it('take none by Microsoft 365 or Resend, and none anywhere until the files domain has its side in', async () => {

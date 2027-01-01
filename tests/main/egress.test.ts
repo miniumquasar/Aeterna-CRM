@@ -312,7 +312,7 @@ describe('egressFor', () => {
     expect(at('https://stream.companieshouse.gov.uk/filings?timepoint=1')).toBe('https://stream.companieshouse.gov.uk')
     expect(at('http://127.0.0.1:11434/api/tags')).toBe('http://127.0.0.1:11434')
     expect(at('https://login.microsoftonline.com/made-up.onmicrosoft.com/oauth2/v2.0/token')).toBe('https://login.microsoftonline.com/<tenant>/oauth2/v2.0/{authorize,token}')
-    expect(at('https://graph.microsoft.com/v1.0/me/sendMail')).toBe('https://graph.microsoft.com/v1.0/me, /v1.0/me/sendMail')
+    expect(at('https://graph.microsoft.com/v1.0/me/sendMail')).toBe('https://graph.microsoft.com/v1.0/me, /v1.0/me/sendMail, /v1.0/{me,users/<address>}/{mailFolders,messages}/…')
     expect(at('https://api.resend.com/emails')).toBe('https://api.resend.com/emails')
     expect(at('http://127.0.0.1:9/dictionaries/en-GB-10-1.bdic')).toBe('http://127.0.0.1:9/dictionaries/')
     expect(at('https://wa.me/447000000000?text=Hello')).toBe('mailto: / https://wa.me/<number>?text=…')

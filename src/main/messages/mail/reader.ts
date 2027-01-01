@@ -4,7 +4,8 @@
  *
  * Reading only: there is nothing here that could change, move, mark or delete
  * a message on the server, so nothing that uses it can. imap.ts opens a
- * session to a real server; the tests of everything above it use a stand-in.
+ * session to a real server, and graph.ts one to Microsoft 365; the tests of
+ * everything above them use a stand-in.
  */
 import type { CivilDate } from '@shared/domain/dates'
 import type { MailSecurity } from '@shared/domain/mailboxes'
@@ -50,6 +51,35 @@ export interface MailSession {
 }
 
 export type OpenMailbox = (account: MailAccount) => Promise<MailSession>
+
+/**
+ * A mailbox whose service says by itself what is new since a mark it gave
+ * (Microsoft 365, graph.ts), and knows a message by a name instead of a
+ * number. It only reads, as a MailSession does, and nothing has to be closed.
+ */
+export interface FollowedSession {
+  readonly inbox: string
+  readonly sent: string
+  /** How many a folder holds. */
+  count(folder: string): Promise<number>
+  /**
+   * The next few that a folder got since `mark`, and the mark to go on with;
+   * with none, from the first it got on `from` or later. `more` says whether
+   * there are others by now. Throws MarkLost for a mark the service knows no
+   * more.
+   */
+  next(folder: string, mark: string | null, from: CivilDate): Promise<{ ids: string[]; mark: string; more: boolean }>
+  /** One whole, as it was sent; null when it has gone meanwhile. */
+  read(id: string): Promise<Buffer | null>
+}
+
+/** The service no longer knows how far a folder was read: it is read again from the mailbox's first day, and what is known is passed over. */
+export class MarkLost extends Error {
+  constructor() {
+    super('the mark is no longer known')
+    this.name = 'MarkLost'
+  }
+}
 
 /** What went wrong, in words a person can act on. Nothing of a message or a password is ever in them. */
 export class MailError extends Error {

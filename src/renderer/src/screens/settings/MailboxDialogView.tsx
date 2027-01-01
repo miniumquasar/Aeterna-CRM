@@ -12,7 +12,7 @@ import type { MailboxDialogState } from './useMailboxDialog'
 
 const SECURITIES: readonly SelectOption<MailSecurity>[] = MAIL_SECURITIES.map((value) => ({ value, label: MAIL_SECURITY_LABELS[value] }))
 const FROM: Record<ReadBackDays, string> = { 0: 'From today on', 7: 'From a week ago', 30: 'From a month ago', 90: 'From three months ago' }
-const READ_BACK: readonly SelectOption<`${ReadBackDays}`>[] = READ_BACK_DAYS.map((days) => ({ value: `${days}`, label: FROM[days] }))
+export const READ_BACK: readonly SelectOption<`${ReadBackDays}`>[] = READ_BACK_DAYS.map((days) => ({ value: `${days}`, label: FROM[days] }))
 
 export function MailboxDialogView({ isNew, form, change, error, problem, tried, tryIt, trying, save, saving, remove, removing, onClose }: MailboxDialogState): JSX.Element {
   return (

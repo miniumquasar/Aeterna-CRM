@@ -415,6 +415,7 @@ const ACCESS = {
   'mailboxes.status': 'no client data',
   'mailboxes.try': 'no client data',
   'mailboxes.save': 'no client data',
+  'mailboxes.signIn': 'no client data', // a partner's, at Microsoft 365
   'mailboxes.remove': 'no client data',
   'mailboxes.check': 'no client data', // it answers with counts
   'groupMessages.savePace': 'no client data', // a number of seconds, for the practice

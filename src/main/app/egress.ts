@@ -52,10 +52,12 @@ const MICROSOFT_MODULE = 'src/main/email/microsoft.ts'
 const TRANSPORTS = 'src/main/email/transports.ts'
 // Writes an email with the same library; it opens no connection.
 const COMPOSER = 'src/main/email/compose.ts'
-/** The comms platform: net.fetch for Microsoft 365 and Resend; the mail app, WhatsApp and Microsoft's sign-in page handed to the OS. */
+/** The comms platform: net.fetch for Microsoft 365 (its mailboxes too) and Resend; the mail app, WhatsApp and Microsoft's sign-in page handed to the OS. */
 const COMMS_PLATFORM = 'src/main/records/comms/platform.ts'
 /** The practice's mailboxes, read by IMAP (block 11D). */
 const MAILBOX_READER = 'src/main/messages/mail/imap.ts'
+/** Those at Microsoft 365 (block 11I): graph.ts reads them, through the platform's net.fetch, and this file names the host. */
+const MICROSOFT_MAILBOXES = 'src/main/messages/mail/microsoft-mailboxes.ts'
 const EXTERNAL_LINKS = 'src/main/app/external-links.ts'
 /**
  * HMRC (Phase 8, still to write when P8.20 registered it): config.ts holds
@@ -106,13 +108,13 @@ export const EGRESS: readonly EgressDestination[] = [
     modules: [MICROSOFT_MODULE, COMMS_PLATFORM, EXTERNAL_LINKS]
   },
   {
-    destination: 'https://graph.microsoft.com/v1.0/me, /v1.0/me/sendMail',
-    purpose: 'Microsoft 365: the sign-in check and sending',
+    destination: 'https://graph.microsoft.com/v1.0/me, /v1.0/me/sendMail, /v1.0/{me,users/<address>}/{mailFolders,messages}/…',
+    purpose: 'Microsoft 365: the sign-in check, sending, and reading the mailboxes signed in to',
     direction: 'outbound',
     schemes: ['https'],
     hosts: ['graph.microsoft.com'],
     ports: [443],
-    modules: [MICROSOFT_MODULE, COMMS_PLATFORM]
+    modules: [MICROSOFT_MODULE, MICROSOFT_MAILBOXES, COMMS_PLATFORM]
   },
   {
     destination: 'https://api.resend.com/emails',

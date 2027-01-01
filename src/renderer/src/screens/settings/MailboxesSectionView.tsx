@@ -12,6 +12,7 @@ import { WriteButton } from '@renderer/components/licence/WriteButton'
 import { EmptyState, GlassBadge, GlassButton, GlassTable, type Column } from '@renderer/components/ui'
 import { formatDateTime, formatRelative, plural } from '@renderer/lib/format'
 import { MailboxDialog } from './MailboxDialog'
+import { MicrosoftMailboxDialog } from './MicrosoftMailboxDialog'
 import type { MailboxesSectionReady } from './useMailboxesSection'
 
 /** How a mailbox stands, in a word or two. */
@@ -47,11 +48,18 @@ const COLUMNS: Array<Column<Mailbox>> = [
 ]
 
 export function MailboxesSectionView(props: MailboxesSectionReady): JSX.Element {
-  const { mailboxes, mayChange, status, checking, checkNow, add, open, dialog, closeDialog } = props
+  const { mailboxes, mayChange, status, checking, checkNow, add, addMicrosoft, open, dialog, closeDialog } = props
   const addButton = (
-    <GlassButton variant="primary" icon={MailPlus} onClick={add} data-testid="mailbox-add">
-      Add a mailbox
-    </GlassButton>
+    <span className="flex flex-wrap items-center gap-2">
+      <GlassButton variant="primary" icon={MailPlus} onClick={add} data-testid="mailbox-add">
+        Add a mailbox
+      </GlassButton>
+      {addMicrosoft && (
+        <GlassButton icon={MailPlus} onClick={addMicrosoft} data-testid="mailbox-add-microsoft">
+          Add one at Microsoft 365
+        </GlassButton>
+      )}
+    </span>
   )
   return (
     <section aria-labelledby="mailboxes-heading" className="flex flex-col gap-4">
@@ -68,7 +76,7 @@ export function MailboxesSectionView(props: MailboxesSectionReady): JSX.Element 
           size="sm"
           icon={MailboxIcon}
           title="No mailbox is read yet"
-          body={mayChange ? 'Add the practice’s own mailbox, with the server and the password its provider gives for a mail app.' : 'A partner adds the practice’s mailbox here.'}
+          body={mayChange ? `Add the practice’s own mailbox, with the server and the password its provider gives for a mail app${addMicrosoft ? ', or one at Microsoft 365 by signing in there' : ''}.` : 'A partner adds the practice’s mailbox here.'}
           action={mayChange ? addButton : undefined}
         />
       ) : (
@@ -94,7 +102,8 @@ export function MailboxesSectionView(props: MailboxesSectionReady): JSX.Element 
           <GlassTable caption="Mailboxes" columns={COLUMNS} rows={mailboxes} rowKey={(m) => m.id} initialSort={null} {...(mayChange ? { onRowClick: open, rowLabel: (m: Mailbox) => `Change ${m.name}` } : {})} />
         </>
       )}
-      {dialog && <MailboxDialog key={dialog.mailbox?.id ?? 'new'} mailbox={dialog.mailbox} onClose={closeDialog} />}
+      {dialog?.service === 'imap' && <MailboxDialog key={dialog.mailbox?.id ?? 'new'} mailbox={dialog.mailbox} onClose={closeDialog} />}
+      {dialog?.service === 'microsoft365' && <MicrosoftMailboxDialog key={dialog.mailbox?.id ?? 'new'} mailbox={dialog.mailbox} onClose={closeDialog} />}
     </section>
   )
 }

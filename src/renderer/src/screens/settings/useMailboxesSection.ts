@@ -8,13 +8,17 @@
  *    check is running, both read again when a mailbox changes and when a
  *    check begins or ends;
  *  - `mailboxes.check`: checks them now, and says what came of it.
- * Adding and changing one is the dialog's (useMailboxDialog.ts).
+ * Adding and changing one is the dialog's (useMailboxDialog.ts, and
+ * useMicrosoftMailboxDialog.ts for one at Microsoft 365).
  */
 import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import type { Mailbox, MailStatus } from '@shared/contracts/mailboxes'
+import type { MailService } from '@shared/domain/mailboxes'
 import { roleAtLeast } from '@shared/domain/roles'
+import { readsMicrosoft } from '@shared/files-and-messages'
 import { useApiEvent, useApiQuery, type ApiCallError } from '@renderer/lib/api'
+import { currentSwitches } from '@renderer/lib/switches'
 import { useCheckMail } from '@renderer/screens/messages/useCheckMail'
 import { useActor } from '@renderer/stores/session'
 
@@ -28,9 +32,11 @@ export interface MailboxesSectionReady {
   checking: boolean
   checkNow: () => void
   add: () => void
+  /** Adds one at Microsoft 365; null while those aren't read. */
+  addMicrosoft: (() => void) | null
   open: (mailbox: Mailbox) => void
   /** The dialog that is open: for a mailbox, or for a new one. */
-  dialog: { mailbox: Mailbox | null } | null
+  dialog: { service: MailService; mailbox: Mailbox | null } | null
   closeDialog: () => void
 }
 
@@ -53,8 +59,9 @@ export function useMailboxesSection(): MailboxesSectionState {
     status: mail.status,
     checking: mail.checking,
     checkNow: mail.checkNow,
-    add: () => setDialog({ mailbox: null }),
-    open: (mailbox) => setDialog({ mailbox }),
+    add: () => setDialog({ service: 'imap', mailbox: null }),
+    addMicrosoft: readsMicrosoft(currentSwitches()) ? () => setDialog({ service: 'microsoft365', mailbox: null }) : null,
+    open: (mailbox) => setDialog({ service: mailbox.service, mailbox }),
     dialog,
     closeDialog: () => setDialog(null)
   }

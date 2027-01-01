@@ -246,13 +246,16 @@ export const DICTIONARY_TABLES: readonly TableSpec[] = [
   },
   {
     table: 'mailboxes', label: 'Mailboxes', domain: 'communications', grain: 'mailbox', browse: 'managers', orderBy: 'name',
-    labels: { ...BY, security: 'Connection', username: 'User name', password_enc: 'Password', reads_sent: 'Reads what was sent', read_from: 'Reads from', last_checked_at: 'Last checked', last_read_at: 'Last read to the end' },
-    description: 'The mailboxes the app reads, and what each is signed in to with. The password is sealed.'
+    labels: {
+      ...BY, service: 'Read by', account: 'Signed in as', security: 'Connection', username: 'User name', password_enc: 'Password', reads_sent: 'Reads what was sent', read_from: 'Reads from',
+      last_checked_at: 'Last checked', last_read_at: 'Last read to the end'
+    },
+    description: 'The mailboxes the app reads, and what each is signed in to with. The password, or what Microsoft 365 gave for staying signed in, is sealed.'
   },
   {
     table: 'mailbox_folders', label: 'How far each mailbox is read', domain: 'communications', grain: 'folder of a mailbox', browse: 'managers', orderBy: 'mailbox_id',
-    labels: { mailbox_id: 'Mailbox', role: 'Folder', path: 'Name on the server', uid_validity: 'Numbering', last_uid: 'Read up to number' },
-    description: 'The Inbox and the Sent folder of each mailbox, and the last message read of each.'
+    labels: { mailbox_id: 'Mailbox', role: 'Folder', path: 'Name on the server', uid_validity: 'Numbering', last_uid: 'Read up to number', mark: 'Read up to mark' },
+    description: 'The Inbox and the Sent folder of each mailbox, and how far each has been read: the number of its last message, or for one at Microsoft 365 the mark to go on from.'
   },
   {
     table: 'communication_files', label: 'Files sent with messages', domain: 'communications', grain: 'file of a message', browse: 'everyone', orderBy: 'communication_id',

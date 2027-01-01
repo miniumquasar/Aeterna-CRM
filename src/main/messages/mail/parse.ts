@@ -12,6 +12,7 @@ import { createHash } from 'node:crypto'
 import PostalMime, { type Address, type Attachment } from 'postal-mime'
 import { MESSAGE_LIMITS } from '@shared/domain/messages'
 import { isEmailAddress } from '../../email/message'
+import { OWN_ID_HEADER } from '../../email/microsoft'
 import { htmlToText } from './html-text'
 import { returnedIn, type Returned } from './returned'
 import { idsIn, NOT_TEXT, oneLine } from './words'
@@ -44,6 +45,8 @@ export interface ParsedEmail {
   /** Plain text. */
   text: string
   files: EmailFile[]
+  /** The app's own id of an email it sent through Microsoft 365, which gave it another; null for any other. */
+  ownId: string | null
   /** Sent to a list of people: a newsletter, an advertisement, a mailing list's. */
   toAList: boolean
   /** Set for a mail server's report on an email that was sent; null for any other. */
@@ -107,6 +110,7 @@ export async function parseEmail(raw: Buffer): Promise<ParsedEmail> {
     sentAt: Number.isNaN(at) ? null : new Date(at).toISOString(),
     text: textOf(mail.text, mail.html),
     files: mail.attachments.filter((a) => !isPartOfText(a)).map((a) => ({ name: oneLine(a.filename, 200) ?? UNNAMED[a.mimeType] ?? 'file', content: bytesOf(a) })),
+    ownId: header(OWN_ID_HEADER.toLowerCase()).trim() || null,
     toAList: /^(bulk|list|junk)$/i.test(header('precedence').trim()) || header('list-id') !== '' || header('list-unsubscribe') !== '',
     returned: returnedIn(header('content-type'), mail.attachments, answers)
   }

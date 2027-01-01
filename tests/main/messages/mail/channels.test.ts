@@ -12,19 +12,23 @@ import { mailboxesChannels, type MailboxInput } from '@shared/contracts/mailboxe
 import type { Channel } from '@shared/ipc/contract'
 import { createMemoryLogger } from '@main/app/logger'
 import { dataPathsFor, setDataPaths } from '@main/app/paths'
+import { setSetting } from '@main/db/settings'
 import { newLocationId, recordPracticeLocation } from '@main/files/location'
-import { MAILBOXES_OFF, setFilesSwitches } from '@main/files/switch'
+import { MAILBOXES_OFF, MICROSOFT_MAILBOXES_OFF, setFilesSwitches } from '@main/files/switch'
 import { clearSessionBindings } from '@main/ipc/context'
-import { MAIL_JOB, MOST_MS, setOpenMailbox } from '@main/ipc/mailboxes'
+import { MAIL_JOB, MOST_MS, setMicrosoft, setOpenMailbox } from '@main/ipc/mailboxes'
 import { clearHandlers } from '@main/ipc/registry'
 import { clearJobs, registeredJobs, startJobs, stopJobs } from '@main/jobs'
 import { setLicenceService } from '@main/licence/runtime'
 import { MailError } from '@main/messages/mail/reader'
 import { setDocumentsKey } from '@main/records/comms/documents'
+import { setCommsPlatform } from '@main/records/comms/platform'
 import { scopeKit, type ScopeKit } from '../../../helpers/access'
 import { TEST_DB_KEY } from '../../../helpers/db'
 import { registerAllForTest } from '../../../helpers/ipc'
+import { fakePlatform } from '../../comms/helpers'
 import { email, OFFICE, standIn, type StandInServer } from './kit'
+import { AT, CLIENT_ID, TENANT, microsoft365 } from './microsoft-365'
 import { report } from './report'
 
 const VALUES: MailboxInput = { name: 'Office', address: OFFICE, host: 'imap.alder.example', port: 993, security: 'tls', username: OFFICE, password: 'made-up pass', readsSent: true, readBack: 90 }
@@ -41,7 +45,7 @@ beforeEach(() => {
   scratch = mkdtempSync(join(tmpdir(), 'aeterna-mail-channels-'))
   setDataPaths(dataPathsFor(join(scratch, 'data')))
   setDocumentsKey(TEST_DB_KEY)
-  setFilesSwitches({ enquiries: true, mailboxes: true })
+  setFilesSwitches({ enquiries: true, mailboxes: true, microsoftMailboxes: true })
   server = standIn()
   setOpenMailbox(server.open)
 })
@@ -49,6 +53,8 @@ afterEach(() => {
   clearJobs()
   vi.useRealTimers()
   setOpenMailbox(null)
+  setMicrosoft(null)
+  setCommsPlatform(null)
   setLicenceService(null)
   setFilesSwitches(null)
   clearHandlers()
@@ -92,6 +98,33 @@ describe('the mailboxes’ channels', () => {
     start()
     server.refuses = new MailError('The mail server didn’t accept the user name or the password.', 'account')
     expect(await kit.ipc.call('mailboxes.try', { values: VALUES })).toMatchObject({ ok: false, error: { code: 'unavailable', message: 'The mail server didn’t accept the user name or the password.' } })
+  })
+})
+
+describe('a mailbox at Microsoft 365', () => {
+  const values = { name: 'Pat', address: '', readsSent: true, readBack: 7 as const }
+
+  it('is signed in to by a partner and then read with the others', async () => {
+    start()
+    const m = microsoft365()
+    setMicrosoft(AT)
+    setCommsPlatform({ ...fakePlatform(), fetch: m.fetch, openBrowser: (url) => m.openBrowser(url) })
+    for (const [key, value] of [['m365Tenant', TENANT], ['m365ClientId', CLIENT_ID]]) setSetting(kit.db, 'email', key, value, null)
+    const before = told('mailboxes.changed')
+    expect(await kit.ipc.ok('mailboxes.signIn', { values })).toMatchObject({ name: 'Pat', service: 'microsoft365', address: OFFICE })
+    expect(told('mailboxes.changed')).toBe(before + 1)
+    m.mail[OFFICE].inbox.push({ id: 'a', raw: email({ id: 'a@x' }) })
+    await kit.ipc.ok('mailboxes.save', { values: { ...VALUES, username: 'other' } })
+    expect(await kit.ipc.ok('mailboxes.check', undefined)).toMatchObject({ read: 1, waiting: 1, problems: [] })
+    // The switch taken off again: it is left alone, and says why.
+    setFilesSwitches({ enquiries: true, mailboxes: true })
+    expect((await kit.ipc.ok('mailboxes.check', undefined)).problems).toEqual([{ mailbox: 'Pat', problem: MICROSOFT_MAILBOXES_OFF }])
+  })
+
+  it('isn’t offered while its own switch is off', async () => {
+    setFilesSwitches({ enquiries: true, mailboxes: true })
+    start()
+    expect(await kit.ipc.call('mailboxes.signIn', { values })).toMatchObject({ ok: false, error: { code: 'unavailable', message: MICROSOFT_MAILBOXES_OFF } })
   })
 })
 

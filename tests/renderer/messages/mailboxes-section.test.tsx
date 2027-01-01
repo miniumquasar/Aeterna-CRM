@@ -24,7 +24,7 @@ afterEach(() => {
 })
 
 const mailbox = (over: Partial<Mailbox> = {}): Mailbox => ({
-  id: 1, name: 'Office', address: 'office@alder.example', host: 'imap.alder.example', port: 993, security: 'tls', username: 'office@alder.example', readsSent: true, readFrom: '2026-12-01',
+  id: 1, name: 'Office', address: 'office@alder.example', service: 'imap', account: null, host: 'imap.alder.example', port: 993, security: 'tls', username: 'office@alder.example', readsSent: true, readFrom: '2026-12-01',
   paused: false, lastCheckedAt: '2026-12-30T09:00:00.000Z', lastReadAt: '2026-12-30T09:00:00.000Z', problem: null, ...over
 })
 const status = (over: Partial<MailStatus> = {}): MailStatus => ({ mailboxes: 1, checking: false, lastCheckedAt: '2026-12-30T09:00:00.000Z', stopped: null, problems: [], ...over })
@@ -191,7 +191,7 @@ describe('changing one', () => {
     refused = false
     await user.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(told).toEqual(['Saved']))
-    const { id: _id, readFrom: _from, lastCheckedAt: _at, lastReadAt: _read, problem: _problem, ...values } = mailbox({ paused: true })
+    const { id: _id, service: _service, account: _account, readFrom: _from, lastCheckedAt: _at, lastReadAt: _read, problem: _problem, ...values } = mailbox({ paused: true })
     expect(callsTo(bridge, 'mailboxes.save').at(-1)).toEqual({ id: 1, values: { ...values, password: null } })
   })
 

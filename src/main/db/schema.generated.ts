@@ -2151,7 +2151,8 @@ export const SCHEMA: readonly TableDescription[] = [
       { name: 'uid_validity', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
       { name: 'last_uid', type: 'INTEGER', notNull: true, default: '0', primaryKey: 0 },
       { name: 'created_at', type: 'TEXT', notNull: true, default: "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", primaryKey: 0 },
-      { name: 'updated_at', type: 'TEXT', notNull: true, default: "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", primaryKey: 0 }
+      { name: 'updated_at', type: 'TEXT', notNull: true, default: "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", primaryKey: 0 },
+      { name: 'mark', type: 'TEXT', notNull: false, default: null, primaryKey: 0 }
     ],
     foreignKeys: [
       { columns: ['mailbox_id'], table: 'mailboxes', references: ['id'], onUpdate: 'NO ACTION', onDelete: 'CASCADE' }
@@ -2182,7 +2183,9 @@ export const SCHEMA: readonly TableDescription[] = [
       { name: 'created_at', type: 'TEXT', notNull: true, default: "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", primaryKey: 0 },
       { name: 'updated_at', type: 'TEXT', notNull: true, default: "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", primaryKey: 0 },
       { name: 'created_by', type: 'INTEGER', notNull: false, default: null, primaryKey: 0 },
-      { name: 'updated_by', type: 'INTEGER', notNull: false, default: null, primaryKey: 0 }
+      { name: 'updated_by', type: 'INTEGER', notNull: false, default: null, primaryKey: 0 },
+      { name: 'service', type: 'TEXT', notNull: true, default: "'imap'", primaryKey: 0 },
+      { name: 'account', type: 'TEXT', notNull: false, default: null, primaryKey: 0 }
     ],
     foreignKeys: [
       { columns: ['created_by'], table: 'users', references: ['id'], onUpdate: 'NO ACTION', onDelete: 'SET NULL' },
@@ -4360,6 +4363,7 @@ export interface MailboxFoldersRow {
   last_uid: number
   created_at: string
   updated_at: string
+  mark: string | null
 }
 
 /** A row of `mailboxes`. */
@@ -4382,6 +4386,8 @@ export interface MailboxesRow {
   updated_at: string
   created_by: number | null
   updated_by: number | null
+  service: string
+  account: string | null
 }
 
 /** A row of `message_files`. */
