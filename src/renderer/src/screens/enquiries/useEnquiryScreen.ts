@@ -23,6 +23,7 @@ import type { Enquiry } from '@shared/contracts/intake'
 import { todayInLondon, type CivilDate } from '@shared/domain/dates'
 import { ENQUIRY_STATUS_LABELS, isOpenEnquiry, nextEnquiryStatus, type OpenEnquiryStatus } from '@shared/domain/intake'
 import { roleAtLeast } from '@shared/domain/roles'
+import { writesLetters } from '@shared/files-and-messages'
 import { ReauthCancelled, withReauth } from '@renderer/components/session/reauth'
 import { errorMessage, useApiEvent, useApiMutation, useApiQuery, type ApiCallError } from '@renderer/lib/api'
 import { currentSwitches } from '@renderer/lib/switches'
@@ -68,6 +69,8 @@ export interface EnquiryScreenState {
   closeDialog: () => void
   /** Client folders are on, and the folder is still the enquiry's. */
   withFiles: boolean
+  /** The app writes proposals, and they are still the enquiry's. */
+  withLetters: boolean
 }
 
 export function useEnquiryScreen(params: RouteParams): EnquiryScreenState {
@@ -149,6 +152,7 @@ export function useEnquiryScreen(params: RouteParams): EnquiryScreenState {
     asked,
     ask: setAsked,
     closeDialog: () => setAsked(null),
-    withFiles: currentSwitches().clientFolders && shown !== null && shown.status !== 'won'
+    withFiles: currentSwitches().clientFolders && shown !== null && shown.status !== 'won',
+    withLetters: writesLetters(currentSwitches()) && shown !== null && shown.status !== 'won'
   }
 }
