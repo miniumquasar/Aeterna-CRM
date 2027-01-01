@@ -185,6 +185,7 @@ Password re-entry (`auth.reauth`, valid `REAUTH_MINUTES = 5`, `src/shared/contra
 | Capability | Staff | Manager | Partner | Enforced at |
 |---|---|---|---|---|
 | Add a mailbox, change it, try it, stop reading it | — | — | Yes | `mailboxes.save`, `.try`, `.remove` |
+| Sign in to one at Microsoft 365, and again (block 11I) | — | — | Yes | `mailboxes.signIn` |
 | See the mailboxes and where the mail stands; check now | — | Yes | Yes | `mailboxes.list`, `.status`, `.check` |
 | Read a client's emails with their files; answer one; send files | Own | All | All | `comms.timeline`, `files.open`, `email.send` |
 | Set how much files may come to with one email | — | Yes | Yes | `email.saveSettings` |
@@ -659,6 +660,7 @@ Filed by P11.202 on 31 Dec 2026 from the owner's decisions OD-150 and OD-151 (`0
 | US-MAIL-04 | As a manager, I want an email nobody can place to wait on the review list and to say why. |
 | US-MAIL-05 | As anyone, I want to send my client's files with an email. |
 | US-MAIL-06 | As anyone, I want to answer a client's email from their record. |
+| US-MAIL-08 | As a partner, I want the same for our mailboxes at Microsoft 365, our own and those we share, by signing in at Microsoft. (Target, block 11I) |
 
 Acceptance criteria (each current behind the switch):
 - **Read, never changed.** The Inbox and the Sent folder are read; nothing on the server is moved, marked or deleted (P11.209). A new mailbox is read from the day it is added, or from 7, 30 or 90 days before.
@@ -669,7 +671,15 @@ Acceptance criteria (each current behind the switch):
 - **Sending files.** By the SMTP server, up to 20 files and 20 MB together to start with (1 to 50, *Settings → Email*). With the mail app the files are shown to drag in; Microsoft 365 and Resend take none. Only the files of the client the email is for. A copy of what was sent is kept in *Correspondence* (P11.235, P11.236).
 - **An answer** goes to whoever wrote, quotes what it answers, and says so in the way every mail program understands. An email read from a mailbox can't be reworded; its follow-up can be set.
 - **Without client folders** the files go in the encrypted store and no copy of the email is kept: its words are in the conversation.
-- **What stays out.** No tracking, no signature or HTML editor, no rules, no folders other than those two, and no Microsoft 365 mailbox before block 11I, since Microsoft no longer takes a password.
+- **What stays out.** No tracking, no signature or HTML editor, no rules, no folders other than those two.
+
+**Mailboxes at Microsoft 365 (Target, block 11I; filed by P11.375 on 1 Jan 2027, OD-150).** Microsoft no longer takes a password for reading, so they are read through its own sign-in. **Target** throughout: it stays behind the `microsoftMailboxes` switch until P11.402, and everything above holds for them too.
+- **Signing in** is in the PC's own browser, at Microsoft, with the practice's own app registration, the one it sends with. The app never sees the password, and asks for reading and nothing else (P11.382, P11.388).
+- **One's own mailbox, or a shared one** such as info@, read by somebody it is shared with.
+- **Tried before it is kept.** One that can't be read is refused with what to put right.
+- **When Microsoft wants a new sign-in** (a password changed, somebody left), the list says so, a partner signs in again, and reading goes on from where it was.
+- **An email sent from the app** through Microsoft 365 is known when its copy in *Sent Items* is read, and isn't filed again (P11.383).
+- **What stays out.** Files still can't be sent by Microsoft 365, and Google's mailboxes are still read by IMAP with an app password.
 
 ### 4.20 messages — group reminders by email (block 11E; current behind its switch)
 
