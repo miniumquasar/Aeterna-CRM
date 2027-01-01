@@ -109,6 +109,8 @@ export interface ApiEvents {
   'enquiries.changed': { enquiryId: number | null; at: string }
   /** A client's onboarding checklist started, changed or ended (null: many at once): the lists and the client's own re-read. It names nobody. */
   'clientOnboarding.changed': { clientId: number | null; at: string }
+  /** A proposal or a letter was written, changed, made or answered, for this client or this enquiry: the lists and the letter's own screen re-read. It names nobody. */
+  'letters.changed': { clientId: number | null; enquiryId: number | null; at: string }
   // ── end intake ────────────────────────────────────────────────────────────
 
   // ── messages ──────────────────────────────────────────────────────────────
@@ -200,6 +202,7 @@ const EVENT_NAMES = {
   // ── intake ──
   'enquiries.changed': true,
   'clientOnboarding.changed': true,
+  'letters.changed': true,
   // ── end intake ──
 
   // ── messages ──
