@@ -3,9 +3,15 @@
  * OD-150). The messages domain's; it extends messages.ts.
  *
  * A mailbox is read by IMAP with a user name and a password (an app password,
- * where the provider asks for one). The app reads its Inbox and Sent folders
- * and changes nothing on the server.
+ * where the provider asks for one), or, one of Microsoft 365, through
+ * Microsoft's own sign-in (block 11I, 08 §7.6), which takes no password from
+ * the app. The app reads its Inbox and Sent folders and changes nothing on the
+ * server.
  */
+
+/** How a mailbox is read. */
+export const MAIL_SERVICES = ['imap', 'microsoft365'] as const
+export type MailService = (typeof MAIL_SERVICES)[number]
 
 /** tls: TLS from the start (usually port 993); starttls: a plain connection upgraded to TLS (usually 143). Never without. */
 export const MAIL_SECURITIES = ['tls', 'starttls'] as const

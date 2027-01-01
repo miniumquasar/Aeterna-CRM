@@ -517,7 +517,9 @@ const VERB_WORDS: Record<string, string> = {
   // Proposals and letters (block 11H).
   write: 'written',
   change: 'changed',
-  make: 'made'
+  make: 'made',
+  // Mailboxes at Microsoft 365 (block 11I).
+  signinagain: 'signed in to again'
 }
 
 /** The areas the actions start with, in words. */
