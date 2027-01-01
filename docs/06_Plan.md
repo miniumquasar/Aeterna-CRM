@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** the integration branch `claude/aeterna-crm-build` at `d65a920`; the app's code is as at `ad20b80` · **Last recorded pass:** 412, on `d65a920` (the full check of `feat/letters`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `feat/letters-screens`, from the integration branch at `7d06acb`; the app's code is as at `a62a73f` · **Last recorded pass:** 412, on `d65a920` (the full check of `feat/letters`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
@@ -45,8 +45,8 @@
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 139 of 139 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 331 of 339 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A, 9B and 9D now (OD-113), 9G, the Mac app, now (OD-132), the later blocks when the owner says yes; *(13 Dec 2026, OD-144)* 9G's P9.61 to P9.68c were built and ticked on `chore/merge-9g`, which never merges here; 9G's Close, P9.69 and every later Mac task are done in Aeterna-CRM-MAC. *(pass 365, F1)* Was: "9G and every later Mac task are built in Aeterna-CRM-MAC" | 73 of 101 done |
-| 11 | Client files, messages and onboarding (the owner's approval of 25 Dec 2026, OD-146; `08_Client_Files_Messages_Onboarding.md`): block 11A, clear the way; then client folders and tags (11B, filed 25 Dec 2026 by P11.6), enquiries and the review list (11C), email in and out (11D), group reminders by email (11E), the WhatsApp link after its trial (11F), onboarding (11G), proposals and letters (11H) and Microsoft 365 mailboxes (11I), each block filed by its own design task | 475 of 506 done |
-| **All** | | **2071 of 2141 done** |
+| 11 | Client files, messages and onboarding (the owner's approval of 25 Dec 2026, OD-146; `08_Client_Files_Messages_Onboarding.md`): block 11A, clear the way; then client folders and tags (11B, filed 25 Dec 2026 by P11.6), enquiries and the review list (11C), email in and out (11D), group reminders by email (11E), the WhatsApp link after its trial (11F), onboarding (11G), proposals and letters (11H) and Microsoft 365 mailboxes (11I), each block filed by its own design task | 492 of 506 done |
+| **All** | | **2088 of 2141 done** |
 | Build order | The owner's actions A1–A26 and the stage steps S2.1–S7.3 and S11.1 (*Build order*). *(25 Dec 2026, OD-146)* Was: "A1–A20", 16 of 44. *(25 Dec 2026, P11.6)* Was: "A1–A25 and the stage steps S2.1–S7.3", 16 of 49. *(28 Dec 2026, A25)* Was: 16 of 51 | 17 of 51 done |
 
 ---
@@ -277,7 +277,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 521 (516 done) | Stage 5 done | S6.5 |
 | **7. Income Tax live** | HMRC's approval after SDST's answer, the production scope, a release and a reconnect; shadow mode and the pilot | 2 | SDST confirms (A4 a) | S7.3 |
 | **8. Later** | 07's C12: Income Tax filing, the Assist APIs, the Self Assessment account, each after its own design pass (parked list) | — | HMRC availability; owner decisions | — |
-| **11. Phase 11: client files, messages and onboarding** | The owner's approval of 25 Dec 2026 (OD-146; `08_Client_Files_Messages_Onboarding.md`). Block 11A clears the way: the decisions, the unzipper override (OD-134 as changed), what else the audits report, the plan tools, the Close of `fix/key-and-temp-store` and block 11B's design. Then blocks 11B to 11I in 08 §11's order, each filed by its own design task and switched on by its own task. *(25 Dec 2026, P11.6)* Block 11B, client folders and tags, is filed: P11.7 to P11.72, on twelve branches | 506 (475 done) | Now (the owner's approval of 25 Dec 2026, OD-146) | Each block's switch-on task and its Installer pass (A21 to A26). For block 11B: P11.71, after A21 and A26 |
+| **11. Phase 11: client files, messages and onboarding** | The owner's approval of 25 Dec 2026 (OD-146; `08_Client_Files_Messages_Onboarding.md`). Block 11A clears the way: the decisions, the unzipper override (OD-134 as changed), what else the audits report, the plan tools, the Close of `fix/key-and-temp-store` and block 11B's design. Then blocks 11B to 11I in 08 §11's order, each filed by its own design task and switched on by its own task. *(25 Dec 2026, P11.6)* Block 11B, client folders and tags, is filed: P11.7 to P11.72, on twelve branches | 506 (492 done) | Now (the owner's approval of 25 Dec 2026, OD-146) | Each block's switch-on task and its Installer pass (A21 to A26). For block 11B: P11.71, after A21 and A26 |
 
 ### The order in full
 
@@ -23086,7 +23086,7 @@ What every task of the block keeps to:
   - Commit: `feat(intake): give letters their channels`
   - Note: `ad20b80`. `src/main/ipc/letters.ts`, `src/shared/contracts/letters.ts`, `tests/main/intake/letters/channels.test.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.353 Hold a client’s or an enquiry’s letters for the screen
+- [x] P11.353 Hold a client’s or an enquiry’s letters for the screen — e4c967b
   - Why: `03_UI_Spec.md` §7.1; US-LET-02, US-LET-03.
   - Files: `src/renderer/src/screens/letters/lettersKit.tsx` (new), `src/renderer/src/screens/letters/useLetters.ts` (new), `src/renderer/src/screens/letters/LetterPageView.tsx` (new)
   - Depends on: P11.352
@@ -23094,8 +23094,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/repo tests/renderer/presenter-ratchet.test.ts`
   - Branch: `feat/letters-screens`
   - Commit: `feat(intake): hold letters for the screen`
+  - Note: `e4c967b`. `src/renderer/src/screens/letters/LetterPageView.tsx`, `src/renderer/src/screens/letters/lettersKit.tsx`, `src/renderer/src/screens/letters/useLetters.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.354 Draw the box a letter’s text is written in
+- [x] P11.354 Draw the box a letter’s text is written in — 4bb7caf
   - Why: US-LET-01, US-LET-02: shared by writing a letter and by the practice’s wording.
   - Files: `src/renderer/src/screens/letters/useLetterText.ts` (new), `src/renderer/src/screens/letters/LetterTextView.tsx` (new)
   - Depends on: P11.353
@@ -23103,8 +23104,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/renderer/presenter-ratchet.test.ts`
   - Branch: `feat/letters-screens`
   - Commit: `feat(intake): draw the box a letter is written in`
+  - Note: `4bb7caf`. `src/renderer/src/screens/letters/LetterTextView.tsx`, `src/renderer/src/screens/letters/useLetterText.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.355 Write a proposal or a letter
+- [x] P11.355 Write a proposal or a letter — fa7e296
   - Why: US-LET-02.
   - Files: `src/renderer/src/screens/letters/useWriteLetter.ts` (new), `src/renderer/src/screens/letters/WriteLetterDialog.tsx` (new), `src/renderer/src/screens/letters/WriteLetterDialogView.tsx` (new)
   - Depends on: P11.354
@@ -23112,8 +23114,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/renderer/presenter-ratchet.test.ts`
   - Branch: `feat/letters-screens`
   - Commit: `feat(intake): draw the dialog a letter is written in`
+  - Note: `fa7e296`. `src/renderer/src/screens/letters/WriteLetterDialog.tsx`, `src/renderer/src/screens/letters/WriteLetterDialogView.tsx`, `src/renderer/src/screens/letters/useWriteLetter.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.356 Send a letter
+- [x] P11.356 Send a letter — d830b3e
   - Why: US-LET-04.
   - Files: `src/renderer/src/screens/letters/useSendLetter.ts` (new), `src/renderer/src/screens/letters/SendLetterDialog.tsx` (new), `src/renderer/src/screens/letters/SendLetterDialogView.tsx` (new)
   - Depends on: P11.355
@@ -23121,8 +23124,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/renderer/presenter-ratchet.test.ts`
   - Branch: `feat/letters-screens`
   - Commit: `feat(intake): draw the dialog a letter is sent from`
+  - Note: `d830b3e`. `src/renderer/src/screens/letters/SendLetterDialog.tsx`, `src/renderer/src/screens/letters/SendLetterDialogView.tsx`, `src/renderer/src/screens/letters/useSendLetter.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.357 Say what became of a letter
+- [x] P11.357 Say what became of a letter — d4129ea
   - Why: US-LET-05.
   - Files: `src/renderer/src/screens/letters/useMoveLetter.ts` (new), `src/renderer/src/screens/letters/MoveLetterDialog.tsx` (new), `src/renderer/src/screens/letters/MoveLetterDialogView.tsx` (new)
   - Depends on: P11.356
@@ -23130,8 +23134,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/renderer/presenter-ratchet.test.ts`
   - Branch: `feat/letters-screens`
   - Commit: `feat(intake): draw what became of a letter`
+  - Note: `d4129ea`. `src/renderer/src/screens/letters/MoveLetterDialog.tsx`, `src/renderer/src/screens/letters/MoveLetterDialogView.tsx`, `src/renderer/src/screens/letters/useMoveLetter.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.358 Draw the letters of a client or an enquiry
+- [x] P11.358 Draw the letters of a client or an enquiry — 8f1912b
   - Why: US-LET-02 to US-LET-05.
   - Files: `src/renderer/src/screens/letters/LettersView.tsx` (new), `src/renderer/src/screens/letters/Letters.tsx` (new)
   - Depends on: P11.357
@@ -23139,8 +23144,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/renderer/presenter-ratchet.test.ts`
   - Branch: `feat/letters-screens`
   - Commit: `feat(intake): draw the letters of a client or an enquiry`
+  - Note: `8f1912b`. `src/renderer/src/screens/letters/Letters.tsx`, `src/renderer/src/screens/letters/LettersView.tsx`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.359 Hold them for one client
+- [x] P11.359 Hold them for one client — bb83c43
   - Why: `03_UI_Spec.md` §7.1.
   - Files: `src/renderer/src/screens/letters/useClientLettersTab.ts` (new), `src/renderer/src/screens/letters/ClientLettersTab.tsx` (new)
   - Depends on: P11.358
@@ -23148,8 +23154,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/renderer/presenter-ratchet.test.ts`
   - Branch: `feat/letters-screens`
   - Commit: `feat(intake): hold the letters of one client`
+  - Note: `bb83c43`. `src/renderer/src/screens/letters/ClientLettersTab.tsx`, `src/renderer/src/screens/letters/useClientLettersTab.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.360 Make them a tab of the client’s file, and test it
+- [x] P11.360 Make them a tab of the client’s file, and test it — 33d472d
   - Why: `02_AppFlow.md` §11.17.
   - Files: `src/renderer/src/screens/clients/clientFileTabs.ts`, `tests/renderer/letters/kit.tsx` (new), `tests/renderer/letters/card.test.tsx` (new)
   - Depends on: P11.359
@@ -23157,8 +23164,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/renderer/letters tests/renderer/files tests/renderer/clients`; `npm run smoke`
   - Branch: `feat/letters-screens`
   - Commit: `feat(clients): make letters a tab of the client's file`
+  - Note: `33d472d`. `src/renderer/src/screens/clients/clientFileTabs.ts`, `tests/renderer/letters/card.test.tsx`, `tests/renderer/letters/kit.tsx`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.361 Test writing one, sending one, and what became of it
+- [x] P11.361 Test writing one, sending one, and what became of it — fef791e
   - Why: The dialogs above.
   - Files: `tests/renderer/letters/write.test.tsx` (new), `tests/renderer/letters/send-and-move.test.tsx` (new)
   - Depends on: P11.360
@@ -23166,8 +23174,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/renderer/letters`
   - Branch: `feat/letters-screens`
   - Commit: `test(intake): writing, sending and answering a letter`
+  - Note: `fef791e`. `tests/renderer/letters/send-and-move.test.tsx`, `tests/renderer/letters/write.test.tsx`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.362 Show an enquiry’s proposals on its screen
+- [x] P11.362 Show an enquiry’s proposals on its screen — 5437fc7
   - Why: US-LET-02; `02_AppFlow.md` §11.27.
   - Files: `src/renderer/src/screens/enquiries/useEnquiryScreen.ts`, `src/renderer/src/screens/enquiries/EnquiryScreen.tsx`
   - Depends on: P11.361
@@ -23175,8 +23184,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/renderer/enquiries`; `npm run smoke`
   - Branch: `feat/letters-screens`
   - Commit: `feat(intake): show an enquiry's proposals`
+  - Note: `5437fc7`. `src/renderer/src/screens/enquiries/EnquiryScreen.tsx`, `src/renderer/src/screens/enquiries/useEnquiryScreen.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.363 Draw every proposal and letter
+- [x] P11.363 Draw every proposal and letter — 5fefdd8
   - Why: US-LET-07.
   - Files: `src/renderer/src/screens/letters/useLettersTab.ts` (new), `src/renderer/src/screens/letters/LettersTab.tsx` (new), `src/renderer/src/screens/letters/LettersTabView.tsx` (new)
   - Depends on: P11.362
@@ -23184,8 +23194,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/renderer/presenter-ratchet.test.ts`
   - Branch: `feat/letters-screens`
   - Commit: `feat(intake): draw every proposal and letter`
+  - Note: `5fefdd8`. `src/renderer/src/screens/letters/LettersTab.tsx`, `src/renderer/src/screens/letters/LettersTabView.tsx`, `src/renderer/src/screens/letters/useLettersTab.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.364 Make it a tab of Communications
+- [x] P11.364 Make it a tab of Communications — c98857b
   - Why: OD-67: the sidebar stays as it is; `02_AppFlow.md` §11.5.
   - Files: `src/renderer/src/screens/comms/useCommunicationsScreen.ts`, `src/renderer/src/screens/comms/CommunicationsScreen.tsx`, `src/renderer/src/screens/comms/CommunicationsScreenView.tsx`
   - Depends on: P11.363
@@ -23193,8 +23204,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/renderer/comms`; `npm run smoke`
   - Branch: `feat/letters-screens`
   - Commit: `feat(comms): make letters a tab of Communications`
+  - Note: `c98857b`. `src/renderer/src/screens/comms/CommunicationsScreen.tsx`, `src/renderer/src/screens/comms/CommunicationsScreenView.tsx`, `src/renderer/src/screens/comms/useCommunicationsScreen.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.365 Test the list, and where letters are shown
+- [x] P11.365 Test the list, and where letters are shown — 3b0c75b
   - Why: The four tasks before.
   - Files: `tests/renderer/letters/list.test.tsx` (new), `tests/renderer/letters/where.test.tsx` (new)
   - Depends on: P11.364
@@ -23202,8 +23214,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/renderer/letters`
   - Branch: `feat/letters-screens`
   - Commit: `test(intake): the list of letters, and where they are shown`
+  - Note: `3b0c75b`. `tests/renderer/letters/list.test.tsx`, `tests/renderer/letters/where.test.tsx`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.366 Draw one service of the fee table
+- [x] P11.366 Draw one service of the fee table — a500ba3
   - Why: US-LET-01.
   - Files: `src/renderer/src/screens/settings/useFeeDialog.ts` (new), `src/renderer/src/screens/settings/FeeDialog.tsx` (new), `src/renderer/src/screens/settings/FeeDialogView.tsx` (new)
   - Depends on: P11.365
@@ -23211,8 +23224,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/renderer/presenter-ratchet.test.ts`
   - Branch: `feat/letters-screens`
   - Commit: `feat(intake): draw a service of the fee table`
+  - Note: `a500ba3`. `src/renderer/src/screens/settings/FeeDialog.tsx`, `src/renderer/src/screens/settings/FeeDialogView.tsx`, `src/renderer/src/screens/settings/useFeeDialog.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.367 Draw the practice’s wording for a kind of letter
+- [x] P11.367 Draw the practice’s wording for a kind of letter — 6d310bb
   - Why: US-LET-01.
   - Files: `src/renderer/src/screens/settings/useWordingDialog.ts` (new), `src/renderer/src/screens/settings/WordingDialog.tsx` (new), `src/renderer/src/screens/settings/WordingDialogView.tsx` (new)
   - Depends on: P11.366
@@ -23220,8 +23234,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/renderer/presenter-ratchet.test.ts`
   - Branch: `feat/letters-screens`
   - Commit: `feat(intake): draw the practice's own wording`
+  - Note: `6d310bb`. `src/renderer/src/screens/settings/WordingDialog.tsx`, `src/renderer/src/screens/settings/WordingDialogView.tsx`, `src/renderer/src/screens/settings/useWordingDialog.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.368 Draw the fee table and the wording
+- [x] P11.368 Draw the fee table and the wording — 2bbdefd
   - Why: US-LET-01.
   - Files: `src/renderer/src/screens/settings/useLettersSection.ts` (new), `src/renderer/src/screens/settings/LettersSection.tsx` (new), `src/renderer/src/screens/settings/LettersSectionView.tsx` (new)
   - Depends on: P11.367
@@ -23229,8 +23244,9 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/renderer/presenter-ratchet.test.ts`
   - Branch: `feat/letters-screens`
   - Commit: `feat(intake): draw the fee table and the wording`
+  - Note: `2bbdefd`. `src/renderer/src/screens/settings/LettersSection.tsx`, `src/renderer/src/screens/settings/LettersSectionView.tsx`, `src/renderer/src/screens/settings/useLettersSection.ts`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
-- [ ] P11.369 Put them in Settings, and test it
+- [x] P11.369 Put them in Settings, and test it — a62a73f
   - Why: `02_AppFlow.md` §12.
   - Files: `src/renderer/src/screens/settings/sections.ts`, `tests/renderer/letters/settings.test.tsx` (new)
   - Depends on: P11.368
@@ -23238,6 +23254,7 @@ What every task of the block keeps to:
   - Verify: `npm run gate`; `npm test -- tests/renderer/letters tests/renderer/files`; `npm run smoke`
   - Branch: `feat/letters-screens`
   - Commit: `feat(settings): add proposals and letters`
+  - Note: `a62a73f`. `src/renderer/src/screens/settings/sections.ts`, `tests/renderer/letters/settings.test.tsx`. Checks: typecheck, lint, the related tests, `tests/repo`.
 
 - [ ] P11.370 Drive a proposal and an engagement letter from the fee table to the signature
   - Why: `CLAUDE.md` (*Verification gates, exactly*).

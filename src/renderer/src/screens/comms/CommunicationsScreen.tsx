@@ -10,7 +10,9 @@
  * Review list ({ tab: 'review' }, screens/messages/ReviewTab): the messages
  * from people the app can't place, with how many wait beside its name. While
  * `groupReminders` is on they have Group reminders ({ tab: 'group' },
- * screens/messages/GroupTab): one message to a chosen group of clients.
+ * screens/messages/GroupTab): one message to a chosen group of clients. While
+ * the app writes letters, Letters ({ tab: 'letters' },
+ * screens/letters/LettersTab) lists every proposal and letter.
  *
  * The container (03_UI_Spec §7.1): useCommunicationsScreen() holds the reads,
  * the route, the search and the filter; CommunicationsScreenView draws what

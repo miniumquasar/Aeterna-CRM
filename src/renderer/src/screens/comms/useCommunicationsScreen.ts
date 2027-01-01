@@ -30,6 +30,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import type { CommChannel, ConversationFilter, ConversationList, ConversationRow } from '@shared/contracts/comms'
 import { COMM_CHANNELS } from '@shared/domain/comms'
 import { roleAtLeast } from '@shared/domain/roles'
+import { writesLetters } from '@shared/files-and-messages'
 import { useApiEvent, useApiQuery, type ApiCallError } from '@renderer/lib/api'
 import { useDebounced } from '@renderer/lib/hooks'
 import { currentSwitches } from '@renderer/lib/switches'
@@ -39,7 +40,7 @@ import { navigate } from '@renderer/stores/router'
 import { useActor } from '@renderer/stores/session'
 import { useCommsState } from './commsState'
 
-export type CommunicationsTab = 'conversations' | 'review' | 'chasers' | 'group' | 'templates'
+export type CommunicationsTab = 'conversations' | 'review' | 'chasers' | 'letters' | 'group' | 'templates'
 
 /** A read that failed, with its error and a way to ask again. */
 export interface CommunicationsProblem {
@@ -49,7 +50,7 @@ export interface CommunicationsProblem {
 }
 
 export interface CommunicationsScreenState {
-  /** The tab shown: Templates, or the Review list, Chasers due or Group reminders where there is one, when the route asks for it; Conversations otherwise. */
+  /** The tab shown: Templates, or the Review list, Chasers due, Letters or Group reminders where there is one, when the route asks for it; Conversations otherwise. */
   tab: CommunicationsTab
   /** The Review list is a tab here: the switch is on, and the person is a manager or a partner. */
   reviews: boolean
@@ -59,6 +60,8 @@ export interface CommunicationsScreenState {
   onboards: boolean
   /** How many clients are to be asked again, once they have been read. */
   toAsk: number | undefined
+  /** Letters is a tab here: the app writes them. */
+  writes: boolean
   /** Group reminders is a tab here: its switch is on, and the person is a manager or a partner. */
   sendsToGroups: boolean
   /** Shows a tab; going back to Conversations keeps the chosen client. */
@@ -91,7 +94,10 @@ export function useCommunicationsScreen(params: RouteParams): CommunicationsScre
   const reviews = manages && currentSwitches().enquiries
   const sendsToGroups = manages && currentSwitches().groupReminders
   const onboards = currentSwitches().onboarding
-  const tab: CommunicationsTab = params.tab === 'templates' ? 'templates' : params.tab === 'review' && reviews ? 'review' : params.tab === 'chasers' && onboards ? 'chasers' : params.tab === 'group' && sendsToGroups ? 'group' : 'conversations'
+  const writes = writesLetters(currentSwitches())
+  /** The tabs there are for this person, besides Conversations. */
+  const there: Partial<Record<string, CommunicationsTab | false>> = { templates: 'templates', review: reviews && 'review', chasers: onboards && 'chasers', letters: writes && 'letters', group: sendsToGroups && 'group' }
+  const tab: CommunicationsTab = there[String(params.tab)] || 'conversations'
 
   // A link's request for a dialog, kept until the client's conversation opens it; the address then names only the client.
   const paramsKey = JSON.stringify(params)
@@ -123,6 +129,7 @@ export function useCommunicationsScreen(params: RouteParams): CommunicationsScre
     waiting: held.data && held.data.counts.email + held.data.counts.whatsapp,
     onboards,
     toAsk: chasers.data?.length,
+    writes,
     sendsToGroups,
     chooseTab: (id) => navigate('communications', id !== 'conversations' ? { tab: id } : clientId ? { clientId } : {}, { replace: true }),
     clientId,
