@@ -176,6 +176,15 @@ try {
     })
     if (!made.ok) problems.push(`the made-up enquiry and message weren’t added: ${made.error.message}`)
   }
+  // A draft proposal for the made-up client, for the client file's Letters tab and the list, when the run writes letters.
+  if (switches.letters && switches.clientFolders) {
+    const drafted = await page.evaluate(async () => {
+      const { invoke } = /** @type {typeof window & Bridged} */ (window).aeterna
+      const start = await invoke('letters.start', { kind: 'proposal', clientId: 1 })
+      return start.ok ? invoke('letters.save', { kind: 'proposal', clientId: 1, values: start.data }) : start
+    })
+    if (!drafted.ok) problems.push(`the made-up proposal wasn’t saved: ${drafted.error.message}`)
+  }
   // Home read its figures before the client existed and reads them again only when it is opened,
   // so open another screen now: the first route below then opens Home afresh.
   await page.evaluate(() => {
@@ -313,9 +322,11 @@ try {
     ['clients', 'files', 'Files', 'clientFolders'],
     ['communications', 'review', /^Review list/, 'enquiries'],
     ['communications', 'chasers', /^Chasers due/, 'onboarding'],
+    ['clientFile', 'letters', 'Letters', 'letters'],
+    ['communications', 'letters', 'Letters', 'letters'],
     ['communications', 'group', 'Group reminders', 'groupReminders']
   ])) {
-    if (!switches[behind]) continue
+    if (!switches[behind] || (behind === 'letters' && !switches.clientFolders)) continue
     await page.evaluate((hash) => {
       window.location.hash = hash
     }, `#/${screen}?${screen === 'clientFile' ? 'clientId=1&' : ''}tab=${id}`)

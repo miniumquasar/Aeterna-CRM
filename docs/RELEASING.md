@@ -325,6 +325,27 @@ The owner's *Installer* pass for onboarding (A30 in `06_Plan.md`; 08 §12.4), on
 
 Record it as §3c says.
 
+## 3i. Stage 7 on real PCs: proposals and letters
+
+The owner's *Installer* pass for proposals and letters (A31 in `06_Plan.md`; 08 §12.4), on a real Windows PC and on his Mac, before its switch goes on. Use a build from the branch that turns the switch on, made-up clients, and an email address of your own.
+
+1. **The wording.** Settings → Proposals and letters, as a partner. Paste the practice's own engagement terms in from Word, and put its services in the fee table.
+   *Pass if:* numbers, bullets and paragraphs came across, each kind says *Written* once no blank is left, and nothing else was lost that matters.
+2. **A proposal for an enquiry.** Write one, look at **How it reads**, make the PDF and open it.
+   *Pass if:* the page reads as the screen showed it; the firm's details are right; and it is in the enquiry's folder in File Explorer, or the Finder, under *Engagement and letters*.
+3. **On paper.** Print an engagement letter of more than one page.
+   *Pass if:* the pages are numbered, no heading stands alone at the foot of a page, and the place to sign is on the page of the words above it.
+4. **By email.** Send the proposal to your own address by the SMTP server, then another with the mail app chosen in Settings → Email.
+   *Pass if:* the first arrives with the PDF and is marked as sent; the second opens in the mail app with the PDF shown to be dragged in, and isn't marked until you say so.
+5. **Accepted.** Mark the proposal as accepted and make the enquiry a client.
+   *Pass if:* the services and fees are on the client's record, and the proposal and its PDF are the client's.
+6. **Signed.** Write their engagement letter, print it, sign it, photograph or scan it into the client's folder, and mark the letter as signed with that file.
+   *Pass if:* it can't be marked without the file or a word on where it is; the engagement date is on the record; and, with onboarding on, that step is settled.
+7. **As staff.** Sign in as somebody who is staff and looks after another client.
+   *Pass if:* Communications → Letters has their own clients' alone, and Settings has no *Proposals and letters*.
+
+Record it as §3c says.
+
 ## 4. Publishing
 
 1. Download the run's artifact, and put the installer on the download page with its SHA-256 from `SHA256SUMS.txt` and the release notes (what's new, from step 1). Keep the SBOM with the release's records, and give it to a firm that asks what the app is made of. The installer itself puts the third-party notices, `THIRD-PARTY-NOTICES.txt`, in the folder the app is installed in, beside Electron's `LICENSE.electron.txt` and Chromium's `LICENSES.chromium.html`, so a firm can read every package's licence there, with the code the database module compiles in (About and help says where, and holds the typefaces' licences); the download holds no separate copy. `SHA256SUMS.txt` doesn't list it: that file holds one line per installer, the file a firm checks before it installs, and the SBOM isn't installed.

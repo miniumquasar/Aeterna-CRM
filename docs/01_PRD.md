@@ -189,9 +189,9 @@ Password re-entry (`auth.reauth`, valid `REAUTH_MINUTES = 5`, `src/shared/contra
 | Read a client's emails with their files; answer one; send files | Own | All | All | `comms.timeline`, `files.open`, `email.send` |
 | Set how much files may come to with one email | — | Yes | Yes | `email.saveSettings` |
 
-**Proposals and letters (Target, block 11H; proposed by P11.332, OD-158).** Each row names the channel that will enforce it.
+**Proposals and letters (block 11H, OD-158; current behind `letters`).** Each row names the channel that enforces it.
 
-| Capability | Staff | Manager | Partner | Enforced at (target) |
+| Capability | Staff | Manager | Partner | Enforced at |
 |---|---|---|---|---|
 | Write, make, send and mark a client's letters | Own | All | All | `letters.start`, `.preview`, `.save`, `.remove`, `.make`, `.email`, `.send`, `.move` |
 | The same for an enquiry's proposals | Own | All | All | the same, by who works on the enquiry |
@@ -722,9 +722,9 @@ Acceptance criteria (each current behind the switch):
 - **It ends** when the client becomes Active, or is no longer a client; and it stays on their file.
 - **What stays out.** Anything sent by itself, anything verified by itself from a file, a portal where the client uploads, and an electronic signature (OD-158).
 
-### 4.22 intake — proposals and letters (Target, block 11H)
+### 4.22 intake — proposals and letters (block 11H; current behind its switch)
 
-Filed by P11.332 on 1 Jan 2027 from the owner's decision OD-158 (`08_Client_Files_Messages_Onboarding.md` §10). **Target** throughout: it stays behind the `letters` switch until P11.376, which closes GAP-33.
+Filed by P11.332 on 1 Jan 2027 from the owner's decision OD-158 (`08_Client_Files_Messages_Onboarding.md` §10). **Current** throughout since P11.370 (each story and criterion read against the code by P11.373), but only with the `letters` switch on, which P11.376 turns on, which closes GAP-33.
 
 | ID | Story |
 |---|---|
@@ -736,7 +736,7 @@ Filed by P11.332 on 1 Jan 2027 from the owner's decision OD-158 (`08_Client_File
 | US-LET-06 | As a manager, I want what follows to be done with it: the engagement date and that onboarding step, the services and fees that were accepted on the client's record. |
 | US-LET-07 | As anyone, I want one list of them all, with what is still to be sent, answered or has passed its day. |
 
-Acceptance criteria (each **Target**):
+Acceptance criteria (each current behind the switch):
 - **No wording is the app's own.** It ships headings, merge fields and the line `[Your own wording]` under each heading. A letter with one of those left, or with a field no record fills, can't be made; it says which (P11.345).
 - **The fee table** has up to 60 services, each one of the app's own services with the practice's name for it, what it includes, a usual fee or *To be agreed*, and how often it is charged (P11.341). A line can be changed in the letter without changing the table.
 - **An engagement letter** starts with the services running on the client's record, at the fees there.

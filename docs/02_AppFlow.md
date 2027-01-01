@@ -797,14 +797,14 @@ As built of the channel (P11.57, P11.58; `src/main/ipc/files.ts` with the rules 
 | Transitions | **Their checklist** → `clientFile { clientId, tab: 'onboarding' }` | current |
 | Loading / Empty / Error | "Loading whom to ask again…"; "Nobody to ask again today" with when somebody comes up; `LoadProblem` "Whom to ask again couldn't be loaded" | current |
 
-**Block 11H (target; behind `letters`, and client folders; P11.363, P11.364).** The strip gains *Letters* after *Chasers due*, chosen by `tab: 'letters'`.
+**Block 11H (current; behind `letters`, and client folders; P11.363, P11.364).** The strip gains *Letters* after *Chasers due*, chosen by `tab: 'letters'`.
 
 | Aspect (the Letters tab) | Detail | Status |
 |---|---|---|
-| Channels | `letters.list` (staff: their own clients' and enquiries'); event `letters.changed` | target |
-| Actions | *Open*, *To send*, *Waiting*, *Past their day*, *Closed*, each with its number; column sort | target |
-| Transitions | Row → `clientFile { clientId, tab: 'letters' }`, or `enquiry { enquiryId }` | target |
-| Loading / Empty / Error | Table `loading`; "No proposals or letters yet" with where one is written; "None of them" for a view; `LoadProblem` "The proposals and letters couldn't be loaded" | target |
+| Channels | `letters.list` (staff: their own clients' and enquiries'); event `letters.changed` | current |
+| Actions | *Open*, *To send*, *Waiting*, *Past their day*, *Closed*, each with its number; column sort | current |
+| Transitions | Row → `clientFile { clientId, tab: 'letters' }`, or `enquiry { enquiryId }` | current |
+| Loading / Empty / Error | Table `loading`; "No proposals or letters yet" with where one is written; "None of them" for a view; `LoadProblem` "The proposals and letters couldn't be loaded" | current |
 
 ### 11.6 `deadlines` — Deadlines
 
@@ -1040,14 +1040,14 @@ The `onboarding` tab (block 11G; behind `onboarding`; P11.315 to P11.318), after
 
 The checklist is read afresh each time the tab is shown: most of what settles a step is done on other screens.
 
-The `letters` tab (target, block 11H; behind `letters`, and client folders; P11.353 to P11.360), after *Files*:
+The `letters` tab (block 11H; behind `letters`, and client folders; P11.353 to P11.360), after *Files*:
 
 | Aspect | Detail | Status |
 |---|---|---|
-| Channels | `letters.list`, `.make`, `.remove`; `files.open`; event `letters.changed`. The dialogs' are in §13.17 to §13.19 | target |
-| Actions | **Proposal**, **Engagement letter**, **Clearance letter** write a new one (§13.17). A draft: **Make the PDF**, **Change**, **Remove**. One that is ready: **Send…** (§13.18), **Mark as sent…**, **Withdraw…**. One that was sent: **Accepted…**, **Signed…** or **Answered…**, **Declined…** for a proposal, **Send again…**, **Withdraw…** (§13.19). **Open** the PDF, and the signed copy or the answer | target |
-| Each letter | Its kind and how far it has got; when it was sent, answered or is open until; what its fees come to in a year; where the signed copy is kept | target |
-| Loading / Empty / Error | "Loading the proposals and letters…"; "None yet"; `LoadProblem` "The proposals and letters couldn't be loaded" | target |
+| Channels | `letters.list`, `.make`, `.remove`; `files.open`; event `letters.changed`. The dialogs' are in §13.17 to §13.19 | current |
+| Actions | **Proposal**, **Engagement letter**, **Clearance letter** write a new one (§13.17). A draft: **Make the PDF**, **Change**, **Remove**. One that is ready: **Send…** (§13.18), **Mark as sent…**, **Withdraw…**. One that was sent: **Accepted…**, **Signed…** or **Answered…**, **Declined…** for a proposal, **Send again…**, **Withdraw…** (§13.19). **Open** the PDF, and the signed copy or the answer | current |
+| Each letter | Its kind and how far it has got; when it was sent, answered or is open until; what its fees come to in a year; where the signed copy is kept | current |
+| Loading / Empty / Error | "Loading the proposals and letters…"; "None yet"; `LoadProblem` "The proposals and letters couldn't be loaded" | current |
 
 ### 11.17a The client file's HMRC tab
 
@@ -1174,7 +1174,7 @@ No sidebar entry of its own (*Clients* is marked while one is open: `within` in 
 | States | Open; won (links to its client; nothing can be changed); lost ("Erased on 30 Mar 2027", or "Due to be erased, once its folder can be reached" when its day has passed); not found; not yours | current |
 | Loading / Error | "Opening the enquiry…"; `ClientProblem` "The enquiry" | current |
 
-**Block 11H (target; P11.362).** While the app writes letters, a card *Proposals* stands between the timeline and the files, as on the client's Letters tab (§11.17) with proposals alone. A lost enquiry's are to be read; a won one's are the client's. A proposal that is sent takes the enquiry to *Proposal sent*.
+**Block 11H (current; P11.362).** While the app writes letters, a card *Proposals* stands between the timeline and the files, as on the client's Letters tab (§11.17) with proposals alone. A lost enquiry's are to be read; a won one's are the client's. A proposal that is sent takes the enquiry to *Proposal sent*.
 
 ## 12. Settings sections
 
@@ -1280,7 +1280,7 @@ In *Settings → Email*, for the SMTP server: *The most a client's files may com
 
 P11.324 to P11.326; after *Enquiries and messages*, for managers and partners, behind `onboarding`; partners change it. *The steps*: the practice's list in order, each moved up or down, or changed in its dialog (its name, what to ask for, whom it waits for, the days it usually takes, what it comes after, *Required*, *On the checklist*); **Add a step**; **Remove it**, which asks first, but not for the four the app settles itself. A change holds for checklists that start from then on. *Asking again*: the days between two reminders. Channels: `clientOnboarding.settings`, `.saveSettings`.
 
-### 12.6 Settings → Proposals and letters (target, block 11H)
+### 12.6 Settings → Proposals and letters (block 11H; behind `letters`)
 
 P11.366 to P11.369; after *Onboarding*, for managers and partners, behind `letters` and client folders; partners change it. *Fee table*: the services in the practice's order, each moved up or down or changed (§13.20); **Add a service**. *Your wording*: each kind, *Written* or *Still to be written*, with **Change** (§13.21). *Fees and proposals*: whether VAT is added to the fees, and the days a proposal stays open. A change holds for letters written from then on. Channels: `letters.settings`, `.saveSettings`.
 
@@ -1624,21 +1624,21 @@ In a client's conversation, for a client the practice acts for: the switch *Take
 
 A status changed to Active anywhere else (the client's Edit dialog, the client list's bulk change) is refused with the same words under *Status* while a required step is left. An import is held by nothing: a client takes the status the workbook has, and a checklist that is under way ends.
 
-### 13.17 Write a proposal or a letter (target, block 11H)
+### 13.17 Write a proposal or a letter (block 11H; behind `letters`)
 
 *Proposal for …*, *Engagement letter for …*, *Clearance letter for …* (`letters.start` or `.get`, `.settings`, `.preview`, `.save`; P11.355).
 
 | Part | Detail | Status |
 |---|---|---|
-| *Write* | The title; for a clearance letter the previous accountant's name, email and address, which start as the last one's; the services, chosen from the fee table or any other, each with its name, fee, frequency and what it includes; *VAT is added to these fees*; the text, with **Insert a field…**; for a proposal *Open until* | target |
-| *How it reads* | The letter filled in, with the table of fees and the place to sign as the PDF has them, and "Still missing: …" while something is. Nothing is stored by looking | target |
-| Saving | **Save the draft**. A refusal is shown at its box, and brings *Write* back | target |
+| *Write* | The title; for a clearance letter the previous accountant's name, email and address, which start as the last one's; the services, chosen from the fee table or any other, each with its name, fee, frequency and what it includes; *VAT is added to these fees*; the text, with **Insert a field…**; for a proposal *Open until* | current |
+| *How it reads* | The letter filled in, with the table of fees and the place to sign as the PDF has them, and "Still missing: …" while something is. Nothing is stored by looking | current |
+| Saving | **Save the draft**. A refusal is shown at its box, and brings *Write* back | current |
 
-### 13.18 Send a letter (target, block 11H)
+### 13.18 Send a letter (block 11H; behind `letters`)
 
 *Send the proposal for …* (`letters.get`, `.email`, `.send`; P11.356). *To*, *Cc*, *Subject* and *Message*, from the practice's wording, all to be changed; a line says how the PDF goes: with it, or shown in a window to be dragged in. One that wasn't sent stays open with why. While the way of sending takes no files, the dialog says what to do instead and has only **Close**.
 
-### 13.19 What became of a letter (target, block 11H)
+### 13.19 What became of a letter (block 11H; behind `letters`)
 
 (`letters.move`; `files.list` or `enquiryFiles.list`; P11.357.) *On* is today or before, and never before it was sent.
 
@@ -1650,11 +1650,11 @@ A status changed to Active anywhere else (the client's Edit dialog, the client l
 | Answered | The reply among their files, a note | The onboarding step *received*, for a person to look at |
 | Declined, Withdrawn | A note | Nothing |
 
-### 13.20 A service of the fee table (target, block 11H)
+### 13.20 A service of the fee table (block 11H; behind `letters`)
 
 *Add a service to the fee table*, *Change a service in the fee table* (`letters.saveSettings`; P11.366): the service, what a letter calls it, what it includes, the usual fee, how often it is charged, *Offered*. **Remove it** asks first.
 
-### 13.21 The practice's wording for a kind of letter (target, block 11H)
+### 13.21 The practice's wording for a kind of letter (block 11H; behind `letters`)
 
 *Proposal: your wording*, and so on (`letters.saveSettings`; P11.367): the title, the text with **Insert a field…**, the email it goes with, and how many blanks are left. **Back to the headings alone** puts back what the app ships, and is stored only by **Save**.
 
