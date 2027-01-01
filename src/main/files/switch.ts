@@ -7,8 +7,8 @@
  *   - A copy run from source can turn client folders on for itself with
  *     AETERNA_CLIENT_FOLDERS=1, enquiries with AETERNA_ENQUIRIES=1, the
  *     mailboxes with AETERNA_MAILBOXES=1, group reminders with
- *     AETERNA_GROUP_REMINDERS=1 and onboarding with AETERNA_ONBOARDING=1,
- *     for tests, the smoke test and the flows, as AETERNA_ROOT_KIND forces a
+ *     AETERNA_GROUP_REMINDERS=1, onboarding with AETERNA_ONBOARDING=1 and
+ *     proposals and letters with AETERNA_LETTERS=1, for tests, the smoke test and the flows, as AETERNA_ROOT_KIND forces a
  *     kind of data root (src/main/app/paths.ts). An installed copy ignores
  *     these variables and says so once in the log.
  *   - A test sets them with setFilesSwitches(), as it sets a platform
@@ -19,10 +19,10 @@
  * nothing. The intake and messages domains (block 11C) start theirs with
  * requireEnquiries() in the same way, and the mailboxes' channels (block 11D)
  * with requireMailboxes(), group reminders' (block 11E) with
- * requireGroupReminders() and onboarding's (block 11G) with
- * requireOnboarding(). Owned by the files domain.
+ * requireGroupReminders(), onboarding's (block 11G) with
+ * requireOnboarding() and the letters' (block 11H) with requireLetters(). Owned by the files domain.
  */
-import { CLIENT_FOLDERS_OVERRIDE, FILES_AND_MESSAGES, readsMailboxes, SWITCH_NAMES, SWITCH_OVERRIDES, type FilesAndMessagesSwitches } from '@shared/files-and-messages'
+import { CLIENT_FOLDERS_OVERRIDE, FILES_AND_MESSAGES, readsMailboxes, SWITCH_NAMES, SWITCH_OVERRIDES, writesLetters, type FilesAndMessagesSwitches } from '@shared/files-and-messages'
 import { log } from '../app/logger'
 import { runtimeInfo } from '../app/runtime'
 import { UserFacingError } from '../ipc/errors'
@@ -57,6 +57,12 @@ export const ONBOARDING_IGNORED_WARNING = 'AETERNA_ONBOARDING is set but ignored
 /** What a channel of onboarding's answers while the switch is off. */
 export const ONBOARDING_OFF = 'Onboarding checklists aren’t switched on in this version of AETERNA CRM.'
 
+/** The warning logged when an installed copy finds AETERNA_LETTERS set. */
+export const LETTERS_IGNORED_WARNING = 'AETERNA_LETTERS is set but ignored: an installed copy keeps proposals and letters switched as it was built.'
+
+/** What a channel of the letters' answers while the switch, or the client folders', is off. */
+export const LETTERS_OFF = 'Proposals and letters aren’t switched on in this version of AETERNA CRM.'
+
 /** What a channel of the mailboxes' answers while the switch, or the review list's, is off. */
 export const MAILBOXES_OFF = 'Reading mailboxes isn’t switched on in this version of AETERNA CRM.'
 
@@ -65,7 +71,8 @@ const IGNORED_WARNINGS: Readonly<Record<keyof FilesAndMessagesSwitches, string>>
   enquiries: ENQUIRIES_IGNORED_WARNING,
   mailboxes: MAILBOXES_IGNORED_WARNING,
   groupReminders: GROUP_REMINDERS_IGNORED_WARNING,
-  onboarding: ONBOARDING_IGNORED_WARNING
+  onboarding: ONBOARDING_IGNORED_WARNING,
+  letters: LETTERS_IGNORED_WARNING
 }
 
 export interface SwitchReading {
@@ -137,4 +144,9 @@ export function requireGroupReminders(switches: Pick<FilesAndMessagesSwitches, '
 /** Refuses, as `unavailable`, while onboarding checklists are switched off. */
 export function requireOnboarding(switches: Pick<FilesAndMessagesSwitches, 'onboarding'> = filesSwitches()): void {
   if (!switches.onboarding) throw new UserFacingError('unavailable', ONBOARDING_OFF)
+}
+
+/** Refuses, as `unavailable`, while the app writes no letters. */
+export function requireLetters(switches: Pick<FilesAndMessagesSwitches, 'clientFolders' | 'letters'> = filesSwitches()): void {
+  if (!writesLetters(switches)) throw new UserFacingError('unavailable', LETTERS_OFF)
 }
