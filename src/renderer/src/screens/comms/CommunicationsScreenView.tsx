@@ -11,7 +11,7 @@
  * useCommunicationsScreen(). Owned by the comms domain.
  */
 import { Suspense, lazy } from 'react'
-import { BellRing, CalendarClock, FileText, MailQuestion, MessagesSquare, Search, Send } from 'lucide-react'
+import { BellRing, CalendarClock, FilePen, FileText, MailQuestion, MessagesSquare, Search, Send } from 'lucide-react'
 import { CONVERSATION_FILTERS, CONVERSATION_FILTER_LABELS } from '@shared/domain/comms'
 import { EmptyState, GlassBadge, GlassCard, GlassPanel, Loading, LoadProblem, PageHeader, SearchInput, Segmented, Tabs, type TabItem } from '@renderer/components/ui'
 import { formatCount, formatDate, plural } from '@renderer/lib/format'
@@ -24,6 +24,7 @@ import type { CommunicationsScreenState } from './useCommunicationsScreen'
 const TemplatesTab = lazy(() => import('./TemplatesTab'))
 const ReviewTab = lazy(() => import('@renderer/screens/messages/ReviewTab'))
 const ChasersTab = lazy(() => import('@renderer/screens/onboarding/ChasersTab'))
+const LettersTab = lazy(() => import('@renderer/screens/letters/LettersTab'))
 const GroupTab = lazy(() => import('@renderer/screens/messages/GroupTab'))
 
 const TABS = [
@@ -32,10 +33,11 @@ const TABS = [
 ] as const
 
 /** Between them stand the review list, conversations not yet anyone's, whom to ask again, and the group reminders, where there are any. */
-const tabsFor = ({ reviews, waiting, onboards, toAsk, sendsToGroups }: CommunicationsScreenState): readonly TabItem[] => [
+const tabsFor = ({ reviews, waiting, onboards, toAsk, writes, sendsToGroups }: CommunicationsScreenState): readonly TabItem[] => [
   TABS[0],
   ...(reviews ? [{ id: 'review', label: 'Review list', icon: MailQuestion, ...(waiting ? { badge: formatCount(waiting) } : {}) }] : []),
   ...(onboards ? [{ id: 'chasers', label: 'Chasers due', icon: BellRing, ...(toAsk ? { badge: formatCount(toAsk) } : {}) }] : []),
+  ...(writes ? [{ id: 'letters', label: 'Letters', icon: FilePen }] : []),
   ...(sendsToGroups ? [{ id: 'group', label: 'Group reminders', icon: Send }] : []),
   TABS[1]
 ]
@@ -48,7 +50,7 @@ export function CommunicationsScreenView(s: CommunicationsScreenState): JSX.Elem
       <PageHeader title="Communications" subtitle="Every client conversation in one place: emails, WhatsApp messages, calls, meetings and notes, with follow-ups" icon={MessagesSquare} />
       <Tabs label="Communications" tabs={tabsFor(s)} value={s.tab} onChange={s.chooseTab}>
         {s.tab !== 'conversations' ? (
-          <Suspense fallback={<Loading />}>{s.tab === 'review' ? <ReviewTab /> : s.tab === 'chasers' ? <ChasersTab /> : s.tab === 'group' ? <GroupTab /> : <TemplatesTab />}</Suspense>
+          <Suspense fallback={<Loading />}>{s.tab === 'review' ? <ReviewTab /> : s.tab === 'chasers' ? <ChasersTab /> : s.tab === 'letters' ? <LettersTab /> : s.tab === 'group' ? <GroupTab /> : <TemplatesTab />}</Suspense>
         ) : (
           <Conversations {...s} />
         )}
