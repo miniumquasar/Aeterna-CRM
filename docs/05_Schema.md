@@ -197,6 +197,8 @@ Migrations are the only source of the schema (`src/main/db/migrate.ts:1`). Core'
 
 **Phase 11, block 11H.** *Current since P11.339:* the *intake* range gains `1403_letters`: `letters` and `letter_lines` (§6.7.24 and §6.7.25). No table before them changes; the fee table and the wording are settings of the group `letters`.
 
+**Target (Phase 11, block 11I).** The *messages* range gains `1504_microsoft_mailboxes` (P11.381): `mailboxes` gains `service` and `account` (§6.7.14), and `mailbox_folders` gains `mark` (§6.7.15). `service` says which of the two a mailbox is at, `account` who signed in at Microsoft, and `mark` where to go on in a folder there: the address the service gave. No table is new, and every row there is stays as it is: a mailbox read by IMAP.
+
 `schema_migrations` is not created by a migration: `ensureMigrationTable()` (`migrate.ts:58`) creates it on first use.
 
 ### 4.2 How `migrate()` applies and records them
@@ -2986,7 +2988,7 @@ Indexes: `message_senders_key` (UNIQUE on `channel`, `sender_key`), `message_sen
 |---|---|
 | Purpose | A mailbox the app reads, and what it is signed in to with (OD-150; 08 §7.1). |
 | Grain | One row per mailbox; at most ten, held by the code. |
-| Created by | `1502_mailboxes` (`src/main/db/migrations/1500_messages/1502_mailboxes.ts`), with its own pair of instant triggers (OD-9) |
+| Created by | `1502_mailboxes` (`src/main/db/migrations/1500_messages/1502_mailboxes.ts`), with its own pair of instant triggers (OD-9); `1504_microsoft_mailboxes` adds `service` and `account` (target, P11.381) |
 | Owning domain | messages |
 | STRICT | yes |
 | Primary key | `id` (INTEGER PRIMARY KEY, the rowid) |
@@ -3024,7 +3026,7 @@ Indexes: `mailboxes_account` (UNIQUE on `lower(host)`, `lower(username)`), `mail
 |---|---|
 | Purpose | The Inbox and the Sent folder of a mailbox, and the last message read of each (08 §7.2). |
 | Grain | One row per folder that has been read. |
-| Created by | `1502_mailboxes` (`src/main/db/migrations/1500_messages/1502_mailboxes.ts`), with its own pair of instant triggers (OD-9) |
+| Created by | `1502_mailboxes` (`src/main/db/migrations/1500_messages/1502_mailboxes.ts`), with its own pair of instant triggers (OD-9); `1504_microsoft_mailboxes` adds `mark` (target, P11.381) |
 | Owning domain | messages |
 | STRICT | yes |
 | Primary key | `id` (INTEGER PRIMARY KEY, the rowid) |

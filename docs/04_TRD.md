@@ -1152,6 +1152,18 @@ OD-147 changes OD-13 from P11.71: everyday client files are plain files in a pla
 - **Who sees whose:** as the client, or as the enquiry. The fee table and the wording can be read by anyone who writes.
 - **With either switch off** every channel answers `unavailable`. A client's record is held by letters that were made whichever way the switch stands.
 
+### 9.26 Mailboxes at Microsoft 365: a sign-in that can only read (target, block 11I)
+
+- **Reading alone.** The sign-in for a mailbox asks for `Mail.Read`, `Mail.Read.Shared` and `User.Read`, and never for a permission to send, move or delete. It is another sign-in than the one for sending (§10.3), kept apart from it, and sending asks for no more than it did (P11.382). Every call to a mailbox is a GET, so not even *read* is marked (P11.385).
+- **The password is never the app's.** It is typed in the PC's own browser, at Microsoft, where the practice's own sign-in rules hold; PKCE, the `state` check and the one-off loopback server are the ones sending uses.
+- **What it is given for staying signed in** is sealed with the field keys (§9.3) in `mailboxes.password_enc`, as a mailbox's password is, and given to no screen and no log. Microsoft gives a new one with each use, which takes the old one's place. The access token is in memory for one check.
+- **The token goes to Microsoft Graph and nowhere else.** To go on, the service gives whole addresses: one that doesn't begin with its own is refused and not called.
+- **What is new is the service's to say.** A delta query per folder, fifty messages at a time, for those that were added. The mark it gives is kept once those have been taken in, so a check that stops goes on from there and passes over what is known. A mark it no longer knows (410 or 400) starts from the mailbox's first day, once in a check (P11.389).
+- **The email itself** is fetched as it was sent (`$value`), and everything after that is §9.22's: the same parsing, matching, holding, filing, limits and log.
+- **A busy service** (429, 503, 504) is waited for as long as it asks, a minute at most, four times; then the next check tries again.
+- **An email the app sent through Graph** gets an id Microsoft doesn't say. While the client folders have a place, the app's own goes along in the header `X-Aeterna-Message`, and names nobody. In a Sent folder it says which email in the conversation this is, which takes Microsoft's id from then on; anywhere else the header means nothing, whoever wrote it (P11.383).
+- **The switch.** `microsoftMailboxes` does nothing without the mailboxes' own. With it off, `mailboxes.signIn` answers `unavailable`, and a mailbox that was set up before is left alone and says why.
+
 ---
 
 ## 10. Third-party integrations and network egress

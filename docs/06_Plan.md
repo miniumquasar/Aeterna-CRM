@@ -300,7 +300,7 @@ Only the code spans are the order; the words around them say what each group is.
   - **6A.** The rest of Phase 3, then Phase 4 (with P1.3b to P1.3g, the secret scan widened and `.gitignore` with it, straight after P4.1), ending in the release candidate: `P3.53–P3.59, P3.62, P3.62a, P3.63, P3.63a, P3.64, P3.64a, P3.66–P3.71a, P3.74–P3.81a, P3.86, P3.86a, P3.82–P3.85a, P3.87–P3.91a, P3.93, P3.93a, P3.95–P3.108a, P3.110, P3.110a, P3.111, P3.111c, P3.112, P3.112a, P3.114, P3.114a, P3.115, P3.115a, P3.115b, P3.117–P3.122b, P3.124, P3.124a, P3.124b, P3.125, P3.125a, P3.127, P3.127a, P3.128, P3.128a, P3.128b, P3.130–P3.140a, P3.142–P3.152a, P3.154, P3.154a, P3.156–P3.170va, P3.172, P3.172aa–P3.172dp, P3.173, P3.173a, P3.173b, P3.173c, P3.173d, P3.173e, P3.174, P4.1, P1.3b, P1.3c, P1.3d, P1.3e, P1.3f, P1.3g, P4.1a, P4.2, P4.2a, P4.17, P4.17a, P4.3–P4.16e, P4.18–P4.25d, P4.27, P4.27a, P4.27b, P4.27c, P4.27d, P4.27e, P4.27f, P4.27g, P4.27h, P4.27i, P4.27j, P4.27ja, P4.26, P4.28–P4.43, P4.32a, P4.31, P4.32`. Then S6.1.
   - **6B.** The evidence pack, which follows 6A's accessibility statement, then HMRC's approval and the pilot: `P8.93, P8.97, P8.100`. S6.2 to S6.4 come between HMRC's approval and the pilot, and S6.5 closes the stage.
 - **Stage 7.** `P8.99, P8.1b`, then S7.1 to S7.3.
-- **Stage 11. Phase 11 (OD-146), taken now.** The owner's approval of 25 Dec 2026. Block 11A first: the records; then the unzipper override, what else the audits report and the plan tools on one branch, merged with the first *Full check* since pass 346; then the Close of the fix branch that has waited on that check since 11 Dec 2026; then block 11B's design: `P11.1, P11.2, P11.2a, P11.2b, P11.2c, P11.3, P11.4, P11.5, P11.6`. Then block 11B, client folders and tags (filed by that design on 25 Dec 2026), branch by branch in the order of its table, each branch merged before the next is cut: `P11.7, P11.8, P11.8a, P11.8aa, P11.8ab, P11.8b, P11.8ba, P11.8bb, P11.8c, P11.8d, P11.9, P11.9a, P11.9b, P11.10, P11.11, P11.12, P11.13, P11.14, P11.14a, P11.15, P11.15a, P11.14b, P11.15b, P11.16, P11.16a, P11.16b, P11.17, P11.17a, P11.18, P11.18a, P11.18b, P11.19, P11.19a, P11.20, P11.21, P11.22, P11.23, P11.24, P11.24a, P11.24b, P11.24c, P11.25, P11.26, P11.27, P11.28, P11.28a, P11.28b, P11.28ba, P11.28c, P11.29, P11.29a, P11.29b, P11.29c, P11.30, P11.30a, P11.31, P11.31a, P11.31b, P11.32, P11.33, P11.34, P11.34a, P11.34b, P11.34c, P11.35, P11.36, P11.36a, P11.37, P11.38, P11.38a, P11.38b, P11.39, P11.39a, P11.40, P11.40a, P11.41, P11.41a, P11.42, P11.42a, P11.43, P11.43a, P11.43c, P11.43b, P11.44, P11.44a, P11.44b, P11.45, P11.45a, P11.46, P11.46a, P11.46b, P11.47, P11.47a, P11.47b, P11.48, P11.48a, P11.49, P11.49a, P11.49b, P11.50, P11.50a, P11.50b, P11.51, P11.51a, P11.51b, P11.51c, P11.51d, P11.52, P11.52a, P11.53, P11.53a, P11.53b, P11.53c, P11.53d, P11.54, P11.54a, P11.54b, P11.55, P11.55a, P11.56, P11.56a, P11.57, P11.57a, P11.58, P11.58a, P11.58b, P11.59, P11.59a, P11.59c, P11.59b, P11.59d, P11.60, P11.60a, P11.61, P11.61d, P11.61a, P11.61e, P11.61f, P11.61b, P11.61c, P11.62, P11.62a, P11.63c, P11.63d, P11.63, P11.63a, P11.63b, P11.63e, P11.64, P11.64a, P11.64b, P11.64c, P11.65, P11.65c, P11.65d, P11.65e, P11.65f, P11.65a, P11.65l, P11.65g, P11.65h, P11.65i, P11.65b, P11.65j, P11.65k, P11.66b, P11.66, P11.66a, P11.67, P11.68, P11.69, P11.70, P11.70a, P11.70b, P11.70c, P11.70d, P11.70e, P11.70f, P11.71, P11.71a, P11.71b, P11.72`. Then block 11C, enquiries and the review list (filed by P11.72 on 30 Dec 2026), the same way: `P11.73, P11.74, P11.75, P11.76, P11.77, P11.78, P11.79, P11.80, P11.81, P11.82, P11.83, P11.84, P11.85, P11.86, P11.87, P11.88, P11.89, P11.89a, P11.89b, P11.90, P11.91, P11.92, P11.93, P11.94, P11.95, P11.96, P11.97, P11.98, P11.99, P11.100, P11.101, P11.102, P11.102a, P11.103, P11.104, P11.105, P11.106, P11.107, P11.108, P11.109, P11.110, P11.111, P11.112, P11.113, P11.114, P11.115, P11.116, P11.117, P11.118, P11.119, P11.120, P11.121, P11.122, P11.123, P11.124, P11.125, P11.125a, P11.126, P11.127, P11.128, P11.129, P11.130, P11.131, P11.132, P11.133, P11.134, P11.135, P11.136, P11.137, P11.138, P11.139, P11.140, P11.141, P11.142, P11.143, P11.144, P11.145, P11.146, P11.147, P11.148, P11.149, P11.150, P11.151, P11.152, P11.153, P11.154, P11.155, P11.156, P11.157, P11.158, P11.159, P11.160, P11.161, P11.162, P11.163, P11.164, P11.165, P11.166, P11.167, P11.168, P11.169, P11.170, P11.171, P11.172, P11.173, P11.174, P11.175, P11.176, P11.177, P11.178, P11.178a, P11.178b, P11.178c, P11.179, P11.180, P11.181, P11.182, P11.183, P11.184, P11.185, P11.186, P11.187, P11.188, P11.189, P11.190, P11.191, P11.192, P11.193, P11.194, P11.195, P11.196, P11.197, P11.197a, P11.198, P11.199, P11.200, P11.201, P11.202, P11.203`. Then block 11D, email in and out (filed by P11.202 on 31 Dec 2026), the same way: `P11.204, P11.205, P11.206, P11.207, P11.208, P11.209, P11.210, P11.211, P11.212, P11.213, P11.214, P11.215, P11.216, P11.217, P11.218, P11.219, P11.220, P11.221, P11.222, P11.223, P11.224, P11.225, P11.226, P11.227, P11.228, P11.229, P11.230, P11.231, P11.232, P11.233, P11.234, P11.235, P11.236, P11.237, P11.238, P11.239, P11.240, P11.241, P11.242, P11.243, P11.244, P11.245, P11.246, P11.247, P11.248, P11.249, P11.250, P11.251, P11.252, P11.253, P11.254, P11.255, P11.256, P11.257`. Then block 11E, group reminders by email (filed by P11.256 on 31 Dec 2026), the same way: `P11.258, P11.259, P11.260, P11.261, P11.262, P11.263, P11.264, P11.264a, P11.265, P11.266, P11.267, P11.268, P11.269, P11.270, P11.271, P11.272, P11.273, P11.274, P11.275, P11.276, P11.277, P11.278, P11.279, P11.280, P11.281, P11.282, P11.283, P11.284, P11.285, P11.286, P11.287, P11.288, P11.289, P11.290, P11.291, P11.292, P11.293, P11.294, P11.295, P11.296`. Then block 11G, onboarding a client (filed by P11.295 on 31 Dec 2026), the same way: `P11.297, P11.298, P11.299, P11.300, P11.301, P11.301a, P11.302, P11.303, P11.304, P11.305, P11.306, P11.307, P11.308, P11.309, P11.310, P11.311, P11.312, P11.313, P11.314, P11.315, P11.316, P11.317, P11.318, P11.319, P11.320, P11.321, P11.322, P11.323, P11.324, P11.325, P11.326, P11.326a, P11.327, P11.328, P11.329, P11.330, P11.331, P11.332, P11.333`. Then block 11H, proposals and letters (filed by P11.332 on 1 Jan 2027), the same way: `P11.334, P11.335, P11.336, P11.337, P11.338, P11.339, P11.340, P11.341, P11.342, P11.343, P11.344, P11.345, P11.346, P11.347, P11.348, P11.349, P11.350, P11.351, P11.352, P11.353, P11.354, P11.355, P11.356, P11.357, P11.358, P11.359, P11.360, P11.361, P11.362, P11.363, P11.364, P11.365, P11.366, P11.367, P11.368, P11.369, P11.370, P11.371, P11.372, P11.373, P11.374, P11.375, P11.376`. The switch goes on with the last branch but one, after the owner's Installer pass on real PCs (A26); the design of block 11C can be done while that pass is awaited. Each later block's rows join this bullet when its design task files them.
+- **Stage 11. Phase 11 (OD-146), taken now.** The owner's approval of 25 Dec 2026. Block 11A first: the records; then the unzipper override, what else the audits report and the plan tools on one branch, merged with the first *Full check* since pass 346; then the Close of the fix branch that has waited on that check since 11 Dec 2026; then block 11B's design: `P11.1, P11.2, P11.2a, P11.2b, P11.2c, P11.3, P11.4, P11.5, P11.6`. Then block 11B, client folders and tags (filed by that design on 25 Dec 2026), branch by branch in the order of its table, each branch merged before the next is cut: `P11.7, P11.8, P11.8a, P11.8aa, P11.8ab, P11.8b, P11.8ba, P11.8bb, P11.8c, P11.8d, P11.9, P11.9a, P11.9b, P11.10, P11.11, P11.12, P11.13, P11.14, P11.14a, P11.15, P11.15a, P11.14b, P11.15b, P11.16, P11.16a, P11.16b, P11.17, P11.17a, P11.18, P11.18a, P11.18b, P11.19, P11.19a, P11.20, P11.21, P11.22, P11.23, P11.24, P11.24a, P11.24b, P11.24c, P11.25, P11.26, P11.27, P11.28, P11.28a, P11.28b, P11.28ba, P11.28c, P11.29, P11.29a, P11.29b, P11.29c, P11.30, P11.30a, P11.31, P11.31a, P11.31b, P11.32, P11.33, P11.34, P11.34a, P11.34b, P11.34c, P11.35, P11.36, P11.36a, P11.37, P11.38, P11.38a, P11.38b, P11.39, P11.39a, P11.40, P11.40a, P11.41, P11.41a, P11.42, P11.42a, P11.43, P11.43a, P11.43c, P11.43b, P11.44, P11.44a, P11.44b, P11.45, P11.45a, P11.46, P11.46a, P11.46b, P11.47, P11.47a, P11.47b, P11.48, P11.48a, P11.49, P11.49a, P11.49b, P11.50, P11.50a, P11.50b, P11.51, P11.51a, P11.51b, P11.51c, P11.51d, P11.52, P11.52a, P11.53, P11.53a, P11.53b, P11.53c, P11.53d, P11.54, P11.54a, P11.54b, P11.55, P11.55a, P11.56, P11.56a, P11.57, P11.57a, P11.58, P11.58a, P11.58b, P11.59, P11.59a, P11.59c, P11.59b, P11.59d, P11.60, P11.60a, P11.61, P11.61d, P11.61a, P11.61e, P11.61f, P11.61b, P11.61c, P11.62, P11.62a, P11.63c, P11.63d, P11.63, P11.63a, P11.63b, P11.63e, P11.64, P11.64a, P11.64b, P11.64c, P11.65, P11.65c, P11.65d, P11.65e, P11.65f, P11.65a, P11.65l, P11.65g, P11.65h, P11.65i, P11.65b, P11.65j, P11.65k, P11.66b, P11.66, P11.66a, P11.67, P11.68, P11.69, P11.70, P11.70a, P11.70b, P11.70c, P11.70d, P11.70e, P11.70f, P11.71, P11.71a, P11.71b, P11.72`. Then block 11C, enquiries and the review list (filed by P11.72 on 30 Dec 2026), the same way: `P11.73, P11.74, P11.75, P11.76, P11.77, P11.78, P11.79, P11.80, P11.81, P11.82, P11.83, P11.84, P11.85, P11.86, P11.87, P11.88, P11.89, P11.89a, P11.89b, P11.90, P11.91, P11.92, P11.93, P11.94, P11.95, P11.96, P11.97, P11.98, P11.99, P11.100, P11.101, P11.102, P11.102a, P11.103, P11.104, P11.105, P11.106, P11.107, P11.108, P11.109, P11.110, P11.111, P11.112, P11.113, P11.114, P11.115, P11.116, P11.117, P11.118, P11.119, P11.120, P11.121, P11.122, P11.123, P11.124, P11.125, P11.125a, P11.126, P11.127, P11.128, P11.129, P11.130, P11.131, P11.132, P11.133, P11.134, P11.135, P11.136, P11.137, P11.138, P11.139, P11.140, P11.141, P11.142, P11.143, P11.144, P11.145, P11.146, P11.147, P11.148, P11.149, P11.150, P11.151, P11.152, P11.153, P11.154, P11.155, P11.156, P11.157, P11.158, P11.159, P11.160, P11.161, P11.162, P11.163, P11.164, P11.165, P11.166, P11.167, P11.168, P11.169, P11.170, P11.171, P11.172, P11.173, P11.174, P11.175, P11.176, P11.177, P11.178, P11.178a, P11.178b, P11.178c, P11.179, P11.180, P11.181, P11.182, P11.183, P11.184, P11.185, P11.186, P11.187, P11.188, P11.189, P11.190, P11.191, P11.192, P11.193, P11.194, P11.195, P11.196, P11.197, P11.197a, P11.198, P11.199, P11.200, P11.201, P11.202, P11.203`. Then block 11D, email in and out (filed by P11.202 on 31 Dec 2026), the same way: `P11.204, P11.205, P11.206, P11.207, P11.208, P11.209, P11.210, P11.211, P11.212, P11.213, P11.214, P11.215, P11.216, P11.217, P11.218, P11.219, P11.220, P11.221, P11.222, P11.223, P11.224, P11.225, P11.226, P11.227, P11.228, P11.229, P11.230, P11.231, P11.232, P11.233, P11.234, P11.235, P11.236, P11.237, P11.238, P11.239, P11.240, P11.241, P11.242, P11.243, P11.244, P11.245, P11.246, P11.247, P11.248, P11.249, P11.250, P11.251, P11.252, P11.253, P11.254, P11.255, P11.256, P11.257`. Then block 11E, group reminders by email (filed by P11.256 on 31 Dec 2026), the same way: `P11.258, P11.259, P11.260, P11.261, P11.262, P11.263, P11.264, P11.264a, P11.265, P11.266, P11.267, P11.268, P11.269, P11.270, P11.271, P11.272, P11.273, P11.274, P11.275, P11.276, P11.277, P11.278, P11.279, P11.280, P11.281, P11.282, P11.283, P11.284, P11.285, P11.286, P11.287, P11.288, P11.289, P11.290, P11.291, P11.292, P11.293, P11.294, P11.295, P11.296`. Then block 11G, onboarding a client (filed by P11.295 on 31 Dec 2026), the same way: `P11.297, P11.298, P11.299, P11.300, P11.301, P11.301a, P11.302, P11.303, P11.304, P11.305, P11.306, P11.307, P11.308, P11.309, P11.310, P11.311, P11.312, P11.313, P11.314, P11.315, P11.316, P11.317, P11.318, P11.319, P11.320, P11.321, P11.322, P11.323, P11.324, P11.325, P11.326, P11.326a, P11.327, P11.328, P11.329, P11.330, P11.331, P11.332, P11.333`. Then block 11H, proposals and letters (filed by P11.332 on 1 Jan 2027), the same way: `P11.334, P11.335, P11.336, P11.337, P11.338, P11.339, P11.340, P11.341, P11.342, P11.343, P11.344, P11.345, P11.346, P11.347, P11.348, P11.349, P11.350, P11.351, P11.352, P11.353, P11.354, P11.355, P11.356, P11.357, P11.358, P11.359, P11.360, P11.361, P11.362, P11.363, P11.364, P11.365, P11.366, P11.367, P11.368, P11.369, P11.370, P11.371, P11.372, P11.373, P11.374, P11.375, P11.376`. Then block 11I, mailboxes at Microsoft 365 (filed by P11.375 on 1 Jan 2027), the same way: `P11.377, P11.378, P11.379, P11.380, P11.381, P11.382, P11.383, P11.384, P11.385, P11.386, P11.387, P11.388, P11.389, P11.390, P11.391, P11.392, P11.393, P11.394, P11.395, P11.396, P11.397, P11.398, P11.399, P11.400, P11.401, P11.402`. The switch goes on with the last branch but one, after the owner's Installer pass on real PCs (A26); the design of block 11C can be done while that pass is awaited. Each later block's rows join this bullet when its design task files them.
 
 ### Owner actions and stage steps
 
@@ -343,6 +343,7 @@ Only the code spans are the order; the words around them say what each group is.
 - [ ] **A29** (31 Dec 2026, P11.256; OD-153) The Installer pass for stage 4, group reminders, on a real Windows PC and on his Mac, sent through the practice's own mail service to addresses of its own, before P11.296 merges: `RELEASING.md` §3f's list, which P11.292 writes.
 - [ ] **A30** (31 Dec 2026, P11.295; OD-155) The Installer pass for stage 6, onboarding, on a real Windows PC and on his Mac, before P11.333 merges: `RELEASING.md` §3h's list, which P11.329 writes.
 - [ ] **A31** (1 Jan 2027, P11.332; OD-158) The Installer pass for stage 7, proposals and letters, on a real Windows PC and on his Mac, before P11.376 merges: `RELEASING.md` §3i's list, which P11.372 writes. The practice's own wording and fee table (A24) go into Settings → Proposals and letters once it is on.
+- [ ] **A32** (1 Jan 2027, P11.375; OD-150) The Installer pass for stage 8, mailboxes at Microsoft 365, on a real Windows PC and on his Mac, before P11.402 merges: `RELEASING.md` §3j's list, which P11.399 writes. It needs a Microsoft 365 organisation with a mailbox for tests and one shared with it, and its administrator, who allows the practice's app registration to read mail. Only if the practice, or one that buys the app, has its mail at Microsoft 365.
 - [x] **S2.1** Release Stage 2 (rule 5). *Closed (22 Nov 2026) by OD-119 (a): no practice data yet; no release before S4.5.*
 - [x] **S2.2** Take the health check before the re-import: A9's counts again, on a fresh copy, deleted afterwards as A9's is. The in-app panel arrives with P7.18b in Stage 4. *Closed (22 Nov 2026) by OD-118 (a): no practice data yet; S4.7 takes its place.*
 - [x] **S2.3** A partner re-imports the workbook (Settings → Import → *Import again, or load the passwords*), after a backup (Settings → Backups → **Back up now**). Before pressing Import, read the preview's warning "*N rows imported before were deleted here since and will be added again*" (07 §24). If N is not 0, stop and tell the developer: either wait for Part A's omission tools (P5.6–P5.9), or import and delete those rows again at once, and the pass says which. Then press Compliance → Onboarding gaps → **Recheck all clients** (07 §29.2). That button settles the onboarding marks; the deadline rules have already rerun at the import's commit for the clients it touched, and the background check reruns them for every client a minute after the app starts. *Closed (22 Nov 2026) by OD-118 (a): no practice data yet; one import, after S4.5 (OD-117 (a)).*
@@ -23323,6 +23324,259 @@ What every task of the block keeps to:
   - Verify: the full `npm test`; `npx electron-vite build`; `npm run smoke -- --flows`; the **Installer pass** (A31)
   - Branch: `feat/letters-switch`
   - Commit: `feat(intake): switch proposals and letters on`
+  - Documents in the same commit: `01_PRD.md`, `02_AppFlow.md`, `HANDOVER.md`, `08_Client_Files_Messages_Onboarding.md` §11
+
+### 11I. Mailboxes at Microsoft 365 (stage 8; OD-150)
+
+Stage 8 of 08 §11, filed by P11.375 on 1 Jan 2027. 08 §7.6 is the plan, with what this design settled. `01_PRD.md` §4.19, `02_AppFlow.md` (§12.4, §13.22), `03_UI_Spec.md` §7.12, `04_TRD.md` §9.26 and `05_Schema.md` §6.7.14 and §6.7.15 hold its stories, screens, rules and columns, all marked *target* until P11.400 reads each against the code. 26 tasks on 2 branches, the first cut from the integration branch once block 11H's have merged:
+
+| Branch | Tasks | What it brings |
+|---|---|---|
+| `feat/microsoft-mailboxes` | P11.377 to P11.401 (25) | Reading a mailbox at Microsoft 365: its switch, the sign-in, the reader, its place in the check, and its screens |
+| `feat/microsoft-mailboxes-switch` | P11.402 (1) | The switch, on a branch of its own that waits for the owner’s Installer pass |
+
+What every task of the block keeps to:
+
+- **Behind the switch.** `microsoftMailboxes` is off until P11.402, and does nothing without the mailboxes' own switch. With it off, `mailboxes.signIn` answers `unavailable`, no screen shows anything new, and mailboxes read by IMAP and sending through Microsoft 365 are as they were. A copy run from source turns it on with `AETERNA_MICROSOFT_MAILBOXES=1`.
+- **Reading alone.** No task asks for another permission or makes a call that isn't a GET.
+- **No test reaches Microsoft.** A stand-in answers what its documentation says; the real one is A32's.
+- **Made-up data only** in tests, fixtures and documents.
+
+- [ ] P11.377 Add the switch for Microsoft 365 mailboxes
+  - Why: OD-146 (2): each stage stays behind a switch of its own; 08 §7.6.
+  - Files: `src/shared/files-and-messages.ts`, `src/main/files/switch.ts`, `tests/shared/files/switches.test.ts`
+  - Depends on: P11.375, P11.374
+  - Acceptance: `microsoftMailboxes` is off, and does nothing while mailboxes aren’t read. `AETERNA_MICROSOFT_MAILBOXES=1` turns it on in a copy run from source; an installed copy ignores it and says so in its log.
+  - Verify: `npm run gate`; `npm test -- tests/shared/files tests/main/files/switch.test.ts`
+  - Branch: `feat/microsoft-mailboxes`
+  - Commit: `feat(messages): add the switch for Microsoft 365 mailboxes`
+
+- [ ] P11.378 Name its variable where the page reads the switches
+  - Why: The task before.
+  - Files: `src/renderer/src/lib/switches.ts`
+  - Depends on: P11.377
+  - Acceptance: The smoke test’s own reading of the screens agrees with the app it drives.
+  - Verify: `npm run gate`; `npm test -- tests/renderer/files/switches.test.ts`
+  - Branch: `feat/microsoft-mailboxes`
+  - Commit: `docs(messages): name the Microsoft switch where the page reads it`
+
+- [ ] P11.379 Say how a mailbox can be read, for both processes
+  - Why: OD-150; US-MAIL-08.
+  - Files: `src/shared/domain/mailboxes.ts`, `src/shared/domain/aml.ts`
+  - Depends on: P11.378
+  - Acceptance: By IMAP, or through Microsoft 365. Signing in again to one has words of its own in the audit log.
+  - Verify: `npm run gate`; `npm test -- tests/shared/aml`
+  - Branch: `feat/microsoft-mailboxes`
+  - Commit: `feat(messages): say how a mailbox can be read`
+
+- [ ] P11.380 Write the migration for them
+  - Why: `CLAUDE.md` (*Schema changes only through migrations*); OD-76: one unit with the row that follows.
+  - Files: `src/main/db/migrations/1500_messages/1504_microsoft_mailboxes.ts` (new)
+  - Depends on: P11.379
+  - Acceptance: A mailbox gains how it is read, `imap` for all there are, and who signed in to it; a folder gains the mark Microsoft gave to go on from. Nothing applies it yet.
+  - Verify: `npm run gate`; `npm test -- tests/main/migrate.test.ts`
+  - Branch: `feat/microsoft-mailboxes`
+  - Commit: `feat(messages): add what a Microsoft 365 mailbox needs`
+
+- [ ] P11.381 Apply it, and describe the three columns
+  - Why: OD-76: the second half of the pair; the branch does not merge with only the first done.
+  - Files: `src/main/db/migrations/1500_messages/index.ts`, `src/shared/contracts/import-dictionary.ts`, `tests/main/schema-enums.test.ts`; `src/main/db/schema.generated.ts` is regenerated
+  - Depends on: P11.380
+  - Acceptance: The dictionary names every new column in words. The enums test holds the list to the domain’s.
+  - Verify: `npm run gate`; `npm test -- tests/main/schema.test.ts tests/main/schema-enums.test.ts tests/main/import/explorer.test.ts tests/docs/schema-doc.test.ts tests/main/schema-generated.test.ts`
+  - Branch: `feat/microsoft-mailboxes`
+  - Commit: `feat(messages): apply what a Microsoft 365 mailbox needs, and describe it`
+  - Documents in the same commit: `05_Schema.md` (§4, §5.2, §6.7.14, §6.7.15), `04_TRD.md` §7
+
+- [ ] P11.382 Let a sign-in at Microsoft ask for what it needs
+  - Why: 08 §7.6; `04_TRD.md` §10.1.
+  - Files: `src/main/email/microsoft.ts`
+  - Depends on: P11.381
+  - Acceptance: To send, as before; or to read a mailbox, its own or a shared one, and nothing more. What an administrator has to allow is named for each. A body can be read as bytes, with a longer time for a whole email. An email can take the app’s own id along in a header.
+  - Verify: `npm run gate`; `npm test -- tests/main/comms`
+  - Branch: `feat/microsoft-mailboxes`
+  - Commit: `feat(email): let a sign-in at Microsoft ask for reading alone`
+
+- [ ] P11.383 Know the app’s own emails in Sent Items
+  - Why: 08 §7.6: Microsoft gives an email an id of its own and doesn’t say which, so its copy in Sent would be filed a second time.
+  - Files: `src/main/email/service.ts`, `src/main/messages/mail/parse.ts`, `src/main/messages/mail/take.ts`
+  - Depends on: P11.382
+  - Acceptance: An email the app sends through Microsoft 365 takes the app’s id along once the client folders have a place for its copy. Read in a Sent folder it is known by that, and takes Microsoft’s id from then on, so that an answer finds it. In what comes in, the header means nothing.
+  - Verify: `npm run gate`; `npm test -- tests/main/comms tests/main/messages`
+  - Branch: `feat/microsoft-mailboxes`
+  - Commit: `feat(messages): know the app's own emails in Sent Items`
+
+- [ ] P11.384 Register what reading a mailbox at Microsoft calls
+  - Why: `04_TRD.md` §10.1: a destination is registered before the code that calls it.
+  - Files: `src/main/app/egress.ts`, `tests/main/egress.test.ts`
+  - Depends on: P11.383
+  - Acceptance: The same host as sending through Microsoft 365, with the addresses reading adds and the file that names it.
+  - Verify: `npm run gate`; `npm test -- tests/main/egress.test.ts`
+  - Branch: `feat/microsoft-mailboxes`
+  - Commit: `feat(messages): register what reading a mailbox at Microsoft calls`
+  - Documents in the same commit: `04_TRD.md` (§10.1, §10.3)
+
+- [ ] P11.385 Read a mailbox through Microsoft Graph
+  - Why: US-MAIL-08; 08 §7.6.
+  - Files: `src/main/messages/mail/reader.ts`, `src/main/messages/mail/graph.ts` (new), `src/main/messages/mail/own.ts`
+  - Depends on: P11.384
+  - Acceptance: Only GETs, with a permission that can only read. What is new is asked of the service, one folder and fifty messages at a time, and it gives a mark to go on from. A mark is only ever followed back to Microsoft. A busy service is waited for as long as it asks, up to a minute, four times. Whoever signed in counts as the practice’s own.
+  - Verify: `npm run gate`; `npm test -- tests/main/messages`
+  - Branch: `feat/microsoft-mailboxes`
+  - Commit: `feat(messages): read a mailbox through Microsoft Graph`
+
+- [ ] P11.386 Test it against a stand-in for Microsoft
+  - Why: The three tasks before.
+  - Files: `tests/main/messages/mail/microsoft-365.ts` (new), `tests/main/messages/mail/graph.test.ts` (new), `tests/main/messages/mail/send.test.ts`
+  - Depends on: P11.385
+  - Acceptance: The stand-in answers what Microsoft’s documentation says and refuses anything but reading. What is asked, how it goes on, byte for byte, a shared mailbox, a busy service, a mark that is lost, and an address that isn’t Microsoft’s; and the header an email takes along.
+  - Verify: `npm run gate`; `npm test -- tests/main/messages`
+  - Branch: `feat/microsoft-mailboxes`
+  - Commit: `test(messages): reading a mailbox through Microsoft Graph`
+
+- [ ] P11.387 Keep a mailbox at Microsoft 365 beside the others
+  - Why: US-MAIL-08.
+  - Files: `src/shared/contracts/mailboxes.ts`, `src/main/messages/mail/mailboxes.ts`, `tests/main/messages/mail/mailboxes.test.ts`
+  - Depends on: P11.386
+  - Acceptance: Its name, whether what is sent is read, and whether it is paused can be changed; everything else is settled by signing in. What Microsoft gave for staying signed in is sealed as a password is, and given to no screen and no log.
+  - Verify: `npm run gate`; `npm test -- tests/main/messages`
+  - Branch: `feat/microsoft-mailboxes`
+  - Commit: `feat(messages): keep a mailbox at Microsoft 365 beside the others`
+
+- [ ] P11.388 Sign in to a mailbox at Microsoft 365
+  - Why: US-MAIL-08.
+  - Files: `src/main/messages/mail/microsoft-mailboxes.ts` (new), `tests/renderer/messages/mailboxes-section.test.tsx`
+  - Depends on: P11.387
+  - Acceptance: In the PC’s own browser, with the practice’s own app registration. The mailbox is tried before anything is stored, so one that isn’t shared with whoever signed in is refused with why. Signing in again changes nothing else. Each check uses, and keeps, the newest of what Microsoft gave.
+  - Verify: `npm run gate`; `npm test -- tests/renderer/messages`
+  - Branch: `feat/microsoft-mailboxes`
+  - Commit: `feat(messages): sign in to a mailbox at Microsoft 365`
+
+- [ ] P11.389 Read it in the hourly check
+  - Why: 08 §7.6: the same check, matching, filing and review list.
+  - Files: `src/main/messages/mail/check.ts`, `tests/main/messages/mail/check.test.ts`, `src/main/ipc/mailboxes.ts`
+  - Depends on: P11.388
+  - Acceptance: What was sent first, then what came. How far it was read is kept after each fifty, so a check that ends half way goes on from there; a mark Microsoft no longer knows starts from the first day once, and what is known is passed over. One mailbox that can’t be read holds up none of the others.
+  - Verify: `npm run gate`; `npm test -- tests/main/messages`
+  - Branch: `feat/microsoft-mailboxes`
+  - Commit: `feat(messages): read Microsoft 365 mailboxes in the hourly check`
+
+- [ ] P11.390 Test it from the sign-in to the record
+  - Why: The three tasks before.
+  - Files: `tests/main/messages/mail/microsoft-mailboxes.test.ts` (new)
+  - Depends on: P11.389
+  - Acceptance: Who may sign in and to what; what is refused before the browser opens; nothing kept when Microsoft says no; the order, the filing, the half-way end, the lost mark, one too large and one gone; and the app’s own emails.
+  - Verify: `npm run gate`; `npm test -- tests/main/messages`
+  - Branch: `feat/microsoft-mailboxes`
+  - Commit: `test(messages): a Microsoft 365 mailbox from the sign-in to the record`
+
+- [ ] P11.391 Give the sign-in its channel
+  - Why: `04_TRD.md` §5: a channel arrives with its handler and its class.
+  - Files: `src/shared/contracts/mailboxes.ts`, `src/main/ipc/mailboxes.ts`, `tests/main/access-matrix.test.ts`
+  - Depends on: P11.390
+  - Acceptance: `mailboxes.signIn`, for partners; `unavailable` while its switch, or the mailboxes’, is off. It has no client data in it.
+  - Verify: `npm run gate`; `npm test -- tests/main/access-matrix.test.ts tests/main/messages`
+  - Branch: `feat/microsoft-mailboxes`
+  - Commit: `feat(messages): let a partner sign in to a Microsoft 365 mailbox`
+
+- [ ] P11.392 Test the channel, and the switch taken off again
+  - Why: The task before.
+  - Files: `tests/main/messages/mail/channels.test.ts`
+  - Depends on: P11.391
+  - Acceptance: One that was set up before its switch went off is left alone, and says why.
+  - Verify: `npm run gate`; `npm test -- tests/main/messages`
+  - Branch: `feat/microsoft-mailboxes`
+  - Commit: `test(messages): the Microsoft 365 sign-in's channel`
+
+- [ ] P11.393 Hold the dialog of a Microsoft 365 mailbox
+  - Why: `03_UI_Spec.md` §7.1; US-MAIL-08.
+  - Files: `src/renderer/src/screens/settings/useMicrosoftMailboxDialog.ts` (new), `src/renderer/src/screens/settings/MailboxDialogView.tsx`
+  - Depends on: P11.392
+  - Acceptance: Signing in, which adds it or signs in again; changing it; and stopping to read it, which asks first. How far back a mailbox is read is one list for both dialogs.
+  - Verify: `npm run gate`; `npm test -- tests/repo`
+  - Branch: `feat/microsoft-mailboxes`
+  - Commit: `feat(messages): hold the dialog of a Microsoft 365 mailbox`
+
+- [ ] P11.394 Draw it
+  - Why: US-MAIL-08.
+  - Files: `src/renderer/src/screens/settings/MicrosoftMailboxDialog.tsx` (new), `src/renderer/src/screens/settings/MicrosoftMailboxDialogView.tsx` (new)
+  - Depends on: P11.393
+  - Acceptance: A shared mailbox’s address, or none for one’s own. While the browser is open it says to finish there. It never asks for a password.
+  - Verify: `npm run gate`; `npm test -- tests/renderer/presenter-ratchet.test.ts`
+  - Branch: `feat/microsoft-mailboxes`
+  - Commit: `feat(messages): draw the dialog of a Microsoft 365 mailbox`
+
+- [ ] P11.395 Offer it in Settings → Mailboxes, and test it
+  - Why: `02_AppFlow.md` §12.4.
+  - Files: `src/renderer/src/screens/settings/useMailboxesSection.ts`, `src/renderer/src/screens/settings/MailboxesSectionView.tsx`, `tests/renderer/messages/microsoft-mailbox.test.tsx` (new)
+  - Depends on: P11.394
+  - Acceptance: **Add one at Microsoft 365**, beside **Add a mailbox**, for partners and while the switch is on.
+  - Verify: `npm run gate`; `npm test -- tests/renderer/messages`; `npm run smoke`
+  - Branch: `feat/microsoft-mailboxes`
+  - Commit: `feat(settings): offer Microsoft 365 mailboxes`
+
+- [ ] P11.396 Let the practice’s registration be saved whichever way emails go out
+  - Why: US-MAIL-08. The two IDs could be saved only by a practice that sends through Microsoft 365 and has signed in for it.
+  - Files: `src/renderer/src/screens/settings/useEmailSection.ts`, `src/renderer/src/screens/settings/EmailSectionView.tsx`, `tests/renderer/messages/microsoft-registration.test.tsx` (new)
+  - Depends on: P11.395
+  - Acceptance: While mailboxes at Microsoft 365 can be read, Settings → Email asks for the two IDs with any way of sending, without the sign-in for sending, and its steps name the two permissions for reading. With the switch off it is as it was.
+  - Verify: `npm run gate`; `npm test -- tests/renderer/messages tests/renderer/comms`; `npm run smoke`
+  - Branch: `feat/microsoft-mailboxes`
+  - Commit: `feat(settings): save the Microsoft registration whichever way emails go out`
+
+- [ ] P11.397 See in the built app what one needs first
+  - Why: `CLAUDE.md` (*Verification gates, exactly*). Signing in goes to Microsoft itself, so a flow stops there; a real one is A32’s.
+  - Files: `e2e/flows/mailbox.mjs`
+  - Depends on: P11.396
+  - Acceptance: The mailbox flow opens the dialog, is told where the practice’s two IDs go, and saves them there while emails open in the mail app.
+  - Verify: `npx electron-vite build`; `npm run smoke -- --flows`
+  - Branch: `feat/microsoft-mailboxes`
+  - Commit: `test(messages): see what a Microsoft 365 mailbox needs first`
+
+- [ ] P11.398 Write Microsoft 365 mailboxes into the guides
+  - Why: `01_PRD.md` §4.19.
+  - Files: `docs/USER-GUIDE.md`, `docs/ADMIN-GUIDE.md` — documentation only
+  - Depends on: P11.397
+  - Acceptance: How the practice lets its own app registration read mail, signs in to its own and a shared mailbox, and what to do when Microsoft asks for a new sign-in.
+  - Verify: `node scripts/secret-scan.mjs --all`
+  - Branch: `feat/microsoft-mailboxes`
+  - Commit: `docs(messages): write Microsoft 365 mailboxes into the guides`
+
+- [ ] P11.399 List their checks for a real Microsoft 365 organisation
+  - Why: 08 §12.4.
+  - Files: `docs/RELEASING.md` — documentation only
+  - Depends on: P11.398
+  - Acceptance: §3j: a mailbox and a shared one of a real organisation, read, answered and signed out of.
+  - Verify: `node scripts/secret-scan.mjs --all`
+  - Branch: `feat/microsoft-mailboxes`
+  - Commit: `docs(messages): list the checks for a real Microsoft 365 organisation`
+
+- [ ] P11.400 Bring the specifications in line with Microsoft 365 mailboxes as built
+  - Why: `CLAUDE.md`; 08 §12.1.
+  - Files: `docs/01_PRD.md`, `docs/02_AppFlow.md`, `docs/03_UI_Spec.md`, `docs/04_TRD.md`, `docs/05_Schema.md`, `docs/DOMAINS.md`, `docs/08_Client_Files_Messages_Onboarding.md` — documentation only
+  - Depends on: P11.399
+  - Acceptance: Every *target* entry of this design read against the code and made *current*, or corrected; 08 §7.6 gains what was learnt.
+  - Verify: `npm test -- tests/docs`
+  - Branch: `feat/microsoft-mailboxes`
+  - Commit: `docs(messages): bring the specifications in line with Microsoft 365 mailboxes`
+
+- [ ] P11.401 Review Microsoft 365 mailboxes before they are switched on
+  - Why: As P11.70 for stage 1.
+  - Files: `docs/PASSES.md`, `docs/06_Plan.md` — documentation only
+  - Depends on: P11.400
+  - Acceptance: A clean-slate review, recorded as a *Review* pass: the code against 08 §7.6 and `01` to `05`; that nothing but reading is asked for or done; where the token can go; what a lost mark, a stopped check and a refused sign-in leave behind; the switch off changes nothing, sending through Microsoft 365 included. Each deviation is filed as a lettered task and closed first.
+  - Verify: `git diff --stat <last-pass-commit> HEAD -- . ':!docs/PASSES.md'` before recording
+  - Branch: `feat/microsoft-mailboxes`
+  - Commit: `docs(passes): record the review of Microsoft 365 mailboxes`
+
+- [ ] P11.402 Switch Microsoft 365 mailboxes on
+  - Why: OD-146 (2); 08 §12.1 step 4.
+  - Files: `src/shared/files-and-messages.ts` (`microsoftMailboxes: true`), `tests/shared/files/switches.test.ts`
+  - Depends on: P11.401, P11.257, A32
+  - Acceptance: After stage 3 has been switched on and the owner has run `RELEASING.md` §3j (A32): the switch is on, and every test passes with it on.
+  - Verify: the full `npm test`; `npx electron-vite build`; `npm run smoke -- --flows`; the **Installer pass** (A32)
+  - Branch: `feat/microsoft-mailboxes-switch`
+  - Commit: `feat(messages): switch Microsoft 365 mailboxes on`
   - Documents in the same commit: `01_PRD.md`, `02_AppFlow.md`, `HANDOVER.md`, `08_Client_Files_Messages_Onboarding.md` §11
 
 ## Parked until Phases 1 and 2 are complete

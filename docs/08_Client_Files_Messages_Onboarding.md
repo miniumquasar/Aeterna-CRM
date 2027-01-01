@@ -303,6 +303,15 @@ Where §7.1 to §7.4 left it open; `04_TRD.md` §9.22 has the detail.
 
 Read through Microsoft's own sign-in, which the app already uses for sending (`src/main/email/microsoft.ts`, whose scopes are `offline_access User.Read Mail.Send`), with permission to read mail added. The messages feed the same hourly check, matching, filing and review list.
 
+**What block 11I's design settled (1 Jan 2027, P11.375).**
+
+- **The practice's own app registration**, the one it sends with: its two IDs stay in Settings → Email, and an administrator allows it two more permissions, `Mail.Read` and `Mail.Read.Shared`, both for reading alone. Nothing of Bitopi's stands between the practice and its mail.
+- **A sign-in for each mailbox**, apart from the one for sending: reading and sending can be different people's, and either can end without the other.
+- **A shared mailbox** is read through somebody it is shared with, whose name is on it. That is how info@ and accounts@ are kept at most practices.
+- **No service account and no permission over every mailbox.** An app that signs in as itself could read the whole organisation's mail; this one reads what the person who signed in may open.
+- **Microsoft says what is new** (a delta query), and the message is fetched whole, as it was sent, so that it is filed as one read by IMAP is.
+- **Its own emails are known by a header**, since Microsoft doesn't tell the app what id it gave one.
+
 ## 8. The WhatsApp link (stage 5, block 11F)
 
 **Today.** The app opens a `wa.me` link in WhatsApp itself (`src/main/records/comms/whatsapp.ts`). It reads nothing.
@@ -433,7 +442,7 @@ Nine stages, client folders and tags first (OD-156). Each stage is useful by its
 | 11F | 5. WhatsApp link | The trial, then linking, reading, filing and sending, and group reminders by WhatsApp | 90 to 115 | After the trial passes |
 | 11G | 6. Onboarding | The checklist, Chasers due, stalled steps, the gate with its override | 60 to 80; *(31 Dec 2026, P11.295)* 37 filed, P11.297 to P11.333 | After stage 2 |
 | 11H | 7. Proposals and letters | The fee table, the proposal, the engagement letter, the clearance letter | 50 to 60; *(1 Jan 2027, P11.332)* 43 filed, P11.334 to P11.376 | After stage 6 |
-| 11I | 8. Microsoft 365 mailboxes | Reading through Microsoft's own sign-in, feeding the same hourly check and review list | 30 to 40 | After stage 3 |
+| 11I | 8. Microsoft 365 mailboxes | Reading through Microsoft's own sign-in, feeding the same hourly check and review list | 30 to 40; *(1 Jan 2027, P11.375)* 26 filed, P11.377 to P11.402 | After stage 3 |
 
 That is roughly 550 to 650 tasks in this repository. The sizes are estimates, made by comparison with phases already in the plan (the import corrections took 90 tasks and the deadline corrections 139); each block's tasks are counted when its design task files them.
 

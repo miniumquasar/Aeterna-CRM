@@ -1272,9 +1272,12 @@ P11.239 to P11.250; after *Email*, for managers and partners, behind `mailboxes`
 | The list | Each mailbox's name and address, what is read, its state (*Read*, *Not read yet*, *Paused*, or *Problem* with why under it) and when it was last read to the end | current |
 | **Add a mailbox**, or a row (partners) | The address, what it is called, the server, the security and the port, the user name, the password (kept, never shown), how far back (a new one only), *Read what is sent from it too*, *Pause it*; **Try it**, which signs in and says what is there; **Stop reading it**, which asks first | current |
 | **Check now** | What it brought is said once: "2 emails went on a record and 1 email waits on the review list." | current |
+| **Add one at Microsoft 365** (partners; block 11I, behind `microsoftMailboxes`; P11.395), or the row of one | Beside **Add a mailbox**, and the dialog of §13.22 | target |
 | States | None yet (a partner has **Add a mailbox**, a manager is told a partner adds it); something in the way of all of them, above the list: this PC isn't connected to the client folders, or they can't be reached | current |
 
 In *Settings → Email*, for the SMTP server: *The most a client's files may come to with one email (MB)*, 1 to 50.
+
+Target, block 11I (P11.396): while mailboxes at Microsoft 365 can be read, *Settings → Email* has the practice's two IDs there with any way of sending, without the sign-in for sending, and its steps name the two permissions reading needs.
 
 ### 12.5 Settings → Onboarding (block 11G; behind `onboarding`)
 
@@ -1657,6 +1660,18 @@ A status changed to Active anywhere else (the client's Edit dialog, the client l
 ### 13.21 The practice's wording for a kind of letter (block 11H; behind `letters`)
 
 *Proposal: your wording*, and so on (`letters.saveSettings`; P11.367): the title, the text with **Insert a field…**, the email it goes with, and how many blanks are left. **Back to the headings alone** puts back what the app ships, and is stored only by **Save**.
+
+### 13.22 A mailbox at Microsoft 365 (target, block 11I)
+
+*Add a Microsoft 365 mailbox*, or its name and address for one that is there (`mailboxes.signIn`, `.save`, `.remove`; P11.393, P11.394).
+
+| Part | Detail | Status |
+|---|---|---|
+| Adding one | *A shared mailbox's address*, empty for the mailbox of whoever signs in; *What you call it*; *How far back it is read*; *Read what is sent from it too*. **Sign in at Microsoft** opens the browser, and the dialog says to finish there; at most five minutes | target |
+| One that is there | Who signed in to it. Its name, *Read what is sent from it too* and *Pause it* can be changed. Its address and how far back it is read can't: it is removed and added again | target |
+| **Sign in again** | The same sign-in. It changes nothing else, and reading goes on from where it was | target |
+| **Stop reading it** | Asks first; what came from it stays | target |
+| Refused | In the dialog, in words that say what to put right: the practice's two IDs are missing, an administrator has to allow the app to read mail, the mailbox isn't shared with whoever signed in, it is set up already | target |
 
 ## 14. Notifications and the bell
 
