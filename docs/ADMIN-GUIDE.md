@@ -165,6 +165,25 @@ What they are and how to send one is in [USER-GUIDE.md](USER-GUIDE.md) §8e. The
 
 **Reminders, not marketing.** An email that sells or promotes something falls under the marketing rules (PECR): many clients have to have agreed to it, and each has to be able to refuse. The app has no unsubscribe link, because these are reminders about work you do for the client. Whoever asks not to have them is switched off in their conversation.
 
+## 6c. The onboarding checklist — Settings → Onboarding (partners)
+
+*Being finished behind a switch and not yet offered in the released app; this section describes it as it will work.*
+
+What the checklist does is in [USER-GUIDE.md](USER-GUIDE.md) §8f. A manager sees the practice's list here, and a partner changes it.
+
+- **Order, wording and days.** Move a step with the arrows; press the pencil to change what it is called (the client reads it in a reminder), what to ask for, how many days it usually takes and what it comes after.
+- **Required** holds the client until the step is settled. **On the checklist**, turned off, leaves a step out without losing it.
+- **Your own steps.** **Add a step** for anything else you do for a new client. Only your own and the ones settled by hand can be removed; the four the app reads off the record can be switched off.
+- **Asking again:** the days before a client comes up under Chasers due, and between two reminders, from 1 to 60.
+
+A change holds for the clients who start from then on. Those under way keep the list they started with.
+
+**When this is first switched on**, every client whose status is already Onboarding gets a checklist, and can't be made active before it is settled. Look through that list first, and correct the status of anyone who is really active.
+
+**Bringing a workbook in** isn't held by the checklist: a client takes the status the workbook has. The checklist of one it makes Active, or no longer a client, ends there, and the audit log says so.
+
+**Who let somebody through early:** Security → Audit log, action *Made active before the onboarding checklist was finished*; the checklist itself keeps the reason and what was left.
+
 ## 7. The Companies House key — Settings → Companies House (managers)
 
 Companies House look-ups (searching the register, a company's profile, officers, people with significant control, filing history) and the check of every live client company (at start and every four hours while the app is open, with its own watch screen: [COMPANIES-HOUSE.md](COMPANIES-HOUSE.md)) use the firm's own, free API key. The app sends only company numbers and search terms to Companies House, and nothing else leaves the computer.
