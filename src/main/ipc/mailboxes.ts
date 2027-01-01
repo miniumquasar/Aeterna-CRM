@@ -16,22 +16,24 @@
  */
 import type { MailCheck, MailStatus } from '@shared/contracts/mailboxes'
 import type { Actor } from '@shared/domain/roles'
-import { readsMailboxes } from '@shared/files-and-messages'
+import { readsMailboxes, readsMicrosoft } from '@shared/files-and-messages'
 import { requireRole } from '../access/policy'
 import type { Logger } from '../app/logger'
 import { dataPaths } from '../app/paths'
 import type { Db } from '../db/connection'
 import type { Emit } from '../events'
 import { locationState } from '../files/location'
-import { filesSwitches, requireMailboxes } from '../files/switch'
+import { MICROSOFT_MAILBOXES_OFF, filesSwitches, requireMailboxes } from '../files/switch'
 import { intervalJob, registerJob, type Job } from '../jobs'
 import { isReadOnly } from '../licence/gate'
 import { checkMailboxes } from '../messages/mail/check'
 import { openMailbox } from '../messages/mail/imap'
 import { listMailboxes, mailboxRows, removeMailbox, saveMailbox, tryMailbox } from '../messages/mail/mailboxes'
+import { openMicrosoftMailbox, type MicrosoftDeps } from '../messages/mail/microsoft-mailboxes'
 import { ownAddresses } from '../messages/mail/own'
 import { MailError, type OpenMailbox } from '../messages/mail/reader'
 import { many } from '../records/comms/common'
+import { commsPlatform } from '../records/comms/platform'
 import type { HandlerContext } from './context'
 import { conflict, UserFacingError } from './errors'
 import { errorWord, placePaths, type NotReady } from './files-jobs'
@@ -54,6 +56,16 @@ const CANNOT_READ: Record<Exclude<NotReady, 'unset'>, string> = {
 let open: OpenMailbox = openMailbox
 export function setOpenMailbox(stand: OpenMailbox | null): void {
   open = stand ?? openMailbox
+}
+
+/** A test's stand-in for Microsoft; null for the real one. */
+let microsoft: MicrosoftDeps['endpoints'] | null = null
+export function setMicrosoft(stand: MicrosoftDeps['endpoints'] | null): void {
+  microsoft = stand
+}
+const microsoftDeps = (): MicrosoftDeps => {
+  const platform = commsPlatform()
+  return { fetch: platform.fetch, openBrowser: (url) => platform.openBrowser(url), ...(microsoft ? { endpoints: microsoft } : {}) }
 }
 
 /** The check that is running. */
@@ -83,6 +95,11 @@ async function check(ctx: CheckContext): Promise<MailCheck> {
     dataRoot: dataPaths().root,
     own: ownAddresses(ctx.db),
     open,
+    follow: (mailbox) => {
+      // One that was set up before the switch went off again is left alone, with why.
+      if (!readsMicrosoft(filesSwitches())) throw new MailError(MICROSOFT_MAILBOXES_OFF, 'account')
+      return openMicrosoftMailbox(ctx.db, mailbox, microsoftDeps())
+    },
     now: () => ctx.now(),
     mayGoOn: () => !stopping && !isReadOnly() && performance.now() - started < MOST_MS && (ctx.mayRun?.(MAIL_JOB.name) ?? true),
     onTaken({ clientId, enquiryId, cameBack = false }) {

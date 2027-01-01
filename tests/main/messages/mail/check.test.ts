@@ -25,7 +25,7 @@ beforeEach(async () => {
 })
 afterEach(() => p.done())
 
-const deps = (): CheckDeps => ({ ...p.takeDeps(), open: server.open, now: () => NOW, mayGoOn: () => goOn, onTaken: () => void taken++ })
+const deps = (): CheckDeps => ({ ...p.takeDeps(), open: server.open, follow: () => Promise.reject(new Error('none is at Microsoft 365')), now: () => NOW, mayGoOn: () => goOn, onTaken: () => void taken++ })
 const check = (): Promise<MailCheck> => checkMailboxes(p.db, deps())
 const from = (n: number, over: Parameters<typeof email>[0] = {}) => ({ uid: n, raw: email({ id: `m${n}@example.com`, from: `p${n}@example.com`, ...over }) })
 const inbox = () => readSoFar(p.db, p.mailboxId, 'inbox')
