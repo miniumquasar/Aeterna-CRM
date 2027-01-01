@@ -346,6 +346,35 @@ The owner's *Installer* pass for proposals and letters (A31 in `06_Plan.md`; 08 
 
 Record it as §3c says.
 
+## 3j. Stage 8 on real PCs, with a real Microsoft 365 organisation
+
+The owner's *Installer* pass for mailboxes at Microsoft 365 (A32 in `06_Plan.md`; 08 §12.4), on a real Windows PC and on his Mac, before its switch goes on. It needs a Microsoft 365 organisation with a mailbox for tests, a shared mailbox, and its administrator. Use a build from the branch that turns the switch on, client folders already chosen, and a second mailbox somewhere else to write from, whose address is on a made-up client's record. Type passwords at Microsoft and nowhere else.
+
+1. **The registration.** Follow Settings → Email's own steps as the administrator, with **Mail app** chosen as the way emails go out. Save the two IDs.
+   *Pass if:* the steps match what the Entra admin centre shows today, the IDs are saved, and emails still open in the mail app.
+2. **Without the permission.** Before granting **Mail.Read**, press **Add one at Microsoft 365** and sign in.
+   *Pass if:* Microsoft or the app refuses, in words that say an administrator has to allow it. Then grant it.
+3. **Your own mailbox.** Add it, reading from 7 days ago.
+   *Pass if:* the browser opens at Microsoft and asks for reading alone; the page it ends on says to go back to the app; the mailbox is in the list, with who signed in.
+4. **A client's email.** From the second mailbox send an email with a PDF and a Word document. **Check now**.
+   *Pass if:* it is in the client's conversation with both files, and the files and the email are in the client's folder. In Outlook it is **still unread**.
+5. **The shared mailbox.** Add it by its address, signed in as somebody it is shared with; then try it as somebody it isn't.
+   *Pass if:* the first is read; the second is refused and says it has to be shared with them.
+6. **Sent from Outlook.** Answer the client from Outlook. **Check now**.
+   *Pass if:* it is in the conversation as sent.
+7. **Sent from the app.** Choose Microsoft 365 in Settings → Email, sign in for sending, and write to the client from their record. **Check now** twice. Then answer that email from the second mailbox, and check.
+   *Pass if:* what was sent is in the conversation once, not twice; and the answer is on the client's record.
+8. **The network goes.** With more than fifty emails waiting, press **Check now** and turn Wi-Fi off a few seconds later. Turn it on and check again.
+   *Pass if:* the app says Microsoft couldn't be reached; the second check brings in the rest, and none twice.
+9. **A new sign-in.** Change the account's password, or have the administrator revoke its sessions, and check an hour later.
+   *Pass if:* the list says Microsoft asks for a new sign-in; **Sign in again** puts it right, and what came meanwhile is read.
+10. **A move.** In Outlook move a client's email from the Inbox to another folder and back.
+    *Pass if:* it isn't on their record twice.
+11. **Nothing changed.** Look at the mailboxes in Outlook, and at the app's permissions in the Entra admin centre.
+    *Pass if:* every message is where it was, unread ones are unread, and the app has no permission that writes, but for *Mail.Send* where you send through Microsoft 365.
+
+Record it as §3c says. Then stop reading the test mailboxes, and remove the registration if it was made for the test.
+
 ## 4. Publishing
 
 1. Download the run's artifact, and put the installer on the download page with its SHA-256 from `SHA256SUMS.txt` and the release notes (what's new, from step 1). Keep the SBOM with the release's records, and give it to a firm that asks what the app is made of. The installer itself puts the third-party notices, `THIRD-PARTY-NOTICES.txt`, in the folder the app is installed in, beside Electron's `LICENSE.electron.txt` and Chromium's `LICENSES.chromium.html`, so a firm can read every package's licence there, with the code the database module compiles in (About and help says where, and holds the typefaces' licences); the download holds no separate copy. `SHA256SUMS.txt` doesn't list it: that file holds one line per installer, the file a firm checks before it installs, and the SBOM isn't installed.
