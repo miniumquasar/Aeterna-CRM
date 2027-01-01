@@ -95,7 +95,7 @@ import { CLIENT_FILE_SOURCES, CLIENT_FILE_STATES, FILE_FOLDER_KINDS, FILE_SCAN_C
 import { DEADLINE_KINDS, HMRC_SUBMISSION_KINDS, ITSA_YEAR_STATUSES } from '@shared/domain/deadlines'
 import { ENQUIRY_ENTRY_KINDS, ENQUIRY_SOURCES, ENQUIRY_STATUSES, LOST_REASONS } from '@shared/domain/intake'
 import { GROUP_ITEM_STATES, GROUP_STATES, LEFT_OUT_FOR, PAUSED_FOR } from '@shared/domain/group-messages'
-import { MAIL_FOLDERS, MAIL_SECURITIES } from '@shared/domain/mailboxes'
+import { MAIL_FOLDERS, MAIL_SECURITIES, MAIL_SERVICES } from '@shared/domain/mailboxes'
 import { LETTER_KINDS, LETTER_STATES } from '@shared/domain/letters'
 import { ONBOARDING_STATES, STEP_ASKED, STEP_KINDS, STEP_STATES } from '@shared/domain/onboarding'
 import { MESSAGE_CHANNELS, MESSAGE_FILE_STATES, MESSAGE_PARTS, MESSAGE_SOURCES, MESSAGE_STATES, MESSAGE_WAITS, SENDER_RULES } from '@shared/domain/messages'
@@ -200,6 +200,7 @@ const SHARED: Record<string, readonly string[]> = {
   'letters.state': LETTER_STATES,
   'mailbox_folders.role': MAIL_FOLDERS,
   'mailboxes.security': MAIL_SECURITIES,
+  'mailboxes.service': MAIL_SERVICES,
   'message_files.category': DOCUMENT_CATEGORIES,
   'message_files.part': MESSAGE_PARTS,
   'message_files.state': MESSAGE_FILE_STATES,

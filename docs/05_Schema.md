@@ -82,7 +82,7 @@ AETERNA CRM is a local-first desktop app with no web server and no database serv
 
 ### 3.1 STRICT tables
 
-**All 101 tables are `STRICT`** (verified on every `CREATE TABLE` in the dump). STRICT makes SQLite refuse a value whose storage class does not match the declared type instead of silently coercing it: `'12.50'` into an `INTEGER` column fails (`tests/main/schema.test.ts:13`). The schema uses three types only: `TEXT` (910 columns), `INTEGER` (498) and `REAL` (2: `backup_document_hashes.mtime_ms`, `ctime_ms`). There are no `BLOB` or `ANY` columns.
+**All 101 tables are `STRICT`** (verified on every `CREATE TABLE` in the dump). STRICT makes SQLite refuse a value whose storage class does not match the declared type instead of silently coercing it: `'12.50'` into an `INTEGER` column fails (`tests/main/schema.test.ts:13`). The schema uses three types only: `TEXT` (913 columns), `INTEGER` (498) and `REAL` (2: `backup_document_hashes.mtime_ms`, `ctime_ms`). There are no `BLOB` or `ANY` columns.
 
 ### 3.2 Column conventions
 
@@ -181,7 +181,7 @@ Migrations are the only source of the schema (`src/main/db/migrate.ts:1`). Core'
 | integrations | 1200–1299 | `1200_integrations/` | `1201_companies_house`, `1202_assistant`, `1203_conversation_client`, `1210_hmrc_connections`, `1211_hmrc_api_log`, `1212_hmrc_relationships`, `1213_hmrc_invitations`, `1214_vat_obligations`, `1215_vat_liabilities`, `1216_vat_payments`, `1217_vat_penalties`, `1218_vat_customer_info`, `1219_vat_returns`, `1220_hmrc_payment_journeys`, `1221_hmrc_sync_runs`, `1222_hmrc_sync_client_results`, `1223_hmrc_snapshots`, `1224_itsa_status`, `1225_itsa_businesses`, `1226_itsa_obligations`, `1227_itsa_calculations`, `1228_sa_account_snapshots`, `1229_sa_penalties`, `1230_vat_return_drafts`, `1231_hmrc_identity_fp`, `1232_itsa_biss`, `1233_instant_shape` | `ch_company_state`, `ch_changes`, `assistant_conversations`, `assistant_messages`, `hmrc_connections`, `hmrc_api_log`, `hmrc_relationships`, `hmrc_invitations`, `vat_obligations`, `vat_liabilities`, `vat_payments`, `vat_penalties`, `vat_customer_info`, `vat_returns`, `hmrc_payment_journeys`, `hmrc_sync_runs`, `hmrc_sync_client_results`, `hmrc_snapshots`, `itsa_status`, `itsa_businesses`, `itsa_obligations`, `itsa_calculations`, `sa_account_snapshots`, `sa_penalties`, `vat_return_drafts`, `itsa_biss` | `assistant_conversations` (`assistant_conversations_client` in 1203); the two instant triggers (OD-9) on every table of 1200–1299 with an `*_at` column the app writes, 25 tables, in 1233 |
 | files | 1300–1399 | `1300_files/` | `1301_client_files`, `1302_file_tags` | `file_folders`, `client_files`, `file_scans` (1301); `file_tags` (seeded with the sixteen ready-made tags), `client_file_tags` (1302); each with its own two instant triggers (OD-9) | — |
 | intake | 1400–1499 | `1400_intake/` | `1401_enquiries`, `1402_onboarding`, `1403_letters` | `enquiries`, `enquiry_entries`, `client_onboardings`, `client_onboarding_steps`, `client_onboarding_files`, `letters`, `letter_lines`, each with its own two instant triggers (OD-9; `client_onboarding_files` has `created_at` alone, `letter_lines` no instant and no trigger) | — |
-| messages | 1500–1599 | `1500_messages/` | `1501_messages`, `1502_mailboxes`, `1503_group_messages` | `messages`, `message_files`, `message_senders`, `mailboxes`, `mailbox_folders`, `communication_files`, `group_messages`, `group_message_clients`, `group_opt_outs`, `communication_returns`, each with its own two instant triggers (OD-9; `communication_files` and `communication_returns` have `created_at` alone) | — |
+| messages | 1500–1599 | `1500_messages/` | `1501_messages`, `1502_mailboxes`, `1503_group_messages`, `1504_microsoft_mailboxes` (columns alone) | `messages`, `message_files`, `message_senders`, `mailboxes`, `mailbox_folders`, `communication_files`, `group_messages`, `group_message_clients`, `group_opt_outs`, `communication_returns`, each with its own two instant triggers (OD-9; `communication_files` and `communication_returns` have `created_at` alone) | — |
 
 **HMRC's tables and what is still to come (P8.104).** Every table of `docs/07_Onboarding_Corrections.md` §27.2, integrations 1210 to 1230 and 1232, is in the code and has its full entry below (§6.3.5 to §6.3.19, §6.8.7 and §6.8.8, §6.9.7 to §6.9.11); so is `1231_hmrc_identity_fp`, which adds a column and triggers to `hmrc_relationships` and no table (§6.8.7, OD-72 (b)); so are clients `0414_vat_registered_on` (OD-35 (a)) and compliance `0503_deadline_historic` (OD-21 (b)). Clients `0415_client_stop_dates` (`ceased_on`, `trading_ceased_on`; §6.1.1, P7.38) is in the code too. So is compliance `0505_accounting_periods` (§6.3.20, P7.45; 0504 went to the instant triggers), with `0506_ct_notice_served`, which adds `ct_notice_served_on` to it and no table (§6.3.20, P7.46b; OD-54, row 12 as corrected). So is import `1003_import_held_rows` (§6.10.4, P5.1; it makes its own instant triggers, as `1103_instant_shape` ran its fixed list without it). So is aml `0704_issue_params` (`data_issues.params_json`, §6.5.2, P5.37; the plan proposed 0703, which went to the instant triggers). The deadline rule markers (`manual`, `manual:override:`, `retired:`) need no migration; they are values of `deadlines.rule` (§6.3.1).
 
@@ -197,7 +197,7 @@ Migrations are the only source of the schema (`src/main/db/migrate.ts:1`). Core'
 
 **Phase 11, block 11H.** *Current since P11.339:* the *intake* range gains `1403_letters`: `letters` and `letter_lines` (§6.7.24 and §6.7.25). No table before them changes; the fee table and the wording are settings of the group `letters`.
 
-**Target (Phase 11, block 11I).** The *messages* range gains `1504_microsoft_mailboxes` (P11.381): `mailboxes` gains `service` and `account` (§6.7.14), and `mailbox_folders` gains `mark` (§6.7.15). `service` says which of the two a mailbox is at, `account` who signed in at Microsoft, and `mark` where to go on in a folder there: the address the service gave. No table is new, and every row there is stays as it is: a mailbox read by IMAP.
+**Phase 11, block 11I.** *Current since P11.381:* the *messages* range gains `1504_microsoft_mailboxes`: `mailboxes` gains `service` and `account` (§6.7.14), and `mailbox_folders` gains `mark` (§6.7.15). `service` says which of the two a mailbox is at, `account` who signed in at Microsoft, and `mark` where to go on in a folder there: the address the service gave. No table is new, and every row there is stays as it is: a mailbox read by IMAP.
 
 `schema_migrations` is not created by a migration: `ensureMigrationTable()` (`migrate.ts:58`) creates it on first use.
 
@@ -2988,7 +2988,7 @@ Indexes: `message_senders_key` (UNIQUE on `channel`, `sender_key`), `message_sen
 |---|---|
 | Purpose | A mailbox the app reads, and what it is signed in to with (OD-150; 08 §7.1). |
 | Grain | One row per mailbox; at most ten, held by the code. |
-| Created by | `1502_mailboxes` (`src/main/db/migrations/1500_messages/1502_mailboxes.ts`), with its own pair of instant triggers (OD-9); `1504_microsoft_mailboxes` adds `service` and `account` (target, P11.381) |
+| Created by | `1502_mailboxes` (`src/main/db/migrations/1500_messages/1502_mailboxes.ts`), with its own pair of instant triggers (OD-9); `1504_microsoft_mailboxes` adds `service` and `account` |
 | Owning domain | messages |
 | STRICT | yes |
 | Primary key | `id` (INTEGER PRIMARY KEY, the rowid) |
@@ -3013,6 +3013,8 @@ Columns:
 | `last_checked_at` | TEXT |  |  |  | instant |
 | `last_read_at` | TEXT |  |  |  | instant; when it was last read to the end |
 | `problem` | TEXT |  |  |  | What went wrong at the last check, in words; NULL when nothing did. |
+| `service` | TEXT | yes | `'imap'` | one of `imap`, `microsoft365` | One at Microsoft 365 has its address as `username`, `graph.microsoft.com` as `host`, and in `password_enc` what Microsoft gave for staying signed in. |
+| `account` | TEXT |  |  | not blank | Who signed in at Microsoft; NULL for one read by IMAP. |
 | `created_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant |
 | `updated_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant |
 | `created_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL |  |
@@ -3026,7 +3028,7 @@ Indexes: `mailboxes_account` (UNIQUE on `lower(host)`, `lower(username)`), `mail
 |---|---|
 | Purpose | The Inbox and the Sent folder of a mailbox, and the last message read of each (08 §7.2). |
 | Grain | One row per folder that has been read. |
-| Created by | `1502_mailboxes` (`src/main/db/migrations/1500_messages/1502_mailboxes.ts`), with its own pair of instant triggers (OD-9); `1504_microsoft_mailboxes` adds `mark` (target, P11.381) |
+| Created by | `1502_mailboxes` (`src/main/db/migrations/1500_messages/1502_mailboxes.ts`), with its own pair of instant triggers (OD-9); `1504_microsoft_mailboxes` adds `mark` |
 | Owning domain | messages |
 | STRICT | yes |
 | Primary key | `id` (INTEGER PRIMARY KEY, the rowid) |
@@ -3043,6 +3045,7 @@ Columns:
 | `path` | TEXT | yes |  | not empty | Its name on the server. |
 | `uid_validity` | TEXT | yes |  | not empty | The server’s own numbering: another value, and the folder is read again from `read_from`. |
 | `last_uid` | INTEGER | yes | `0` | ≥ 0 | Read up to and with this number. |
+| `mark` | TEXT |  |  | not empty | For a mailbox at Microsoft 365, where to go on: the address the service gave. Its `uid_validity` is `mark` and its `last_uid` 0. |
 | `created_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant |
 | `updated_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant |
 
